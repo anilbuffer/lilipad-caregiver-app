@@ -506,7 +506,7 @@ function Rule({ ok, title, line }: { ok: boolean; title: string; line: string })
  */
 function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: number }) {
   const router = useRouter();
-  const { clockIn, clockOut } = useStore();
+  const { clockIn } = useStore();
   const [located, setLocated] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -646,7 +646,12 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
             // A slow ring breathes behind the button once it can be used.
             <Halo active={allowed} color={colors.white}>
               <Tap
-                onPress={() => (phase === 'in' ? clockIn(v.id) : clockOut(v.id))}
+                // Clocking out goes through three short steps: the note, the location check, then the confirmation.
+                onPress={() =>
+                  phase === 'in'
+                    ? clockIn(v.id)
+                    : router.navigate({ pathname: '/clock-out/[id]', params: { id: v.id } })
+                }
                 disabled={!allowed}
                 accessibilityLabel={phase === 'in' ? 'Clock in' : 'Clock out'}
                 accessibilityState={{ disabled: !allowed }}
@@ -668,7 +673,9 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
             {missed
               ? 'The time window has passed. Send a correction to your agency instead.'
               : allowed
-                ? 'One tap only. The time cannot be changed afterwards.'
+                ? phase === 'in'
+                  ? 'One tap only. The time cannot be changed afterwards.'
+                  : 'Next: your note, a location check, then you confirm.'
                 : 'Unlocks when both checks above are met.'}
           </Text>
         </>

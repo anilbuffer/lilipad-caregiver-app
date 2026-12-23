@@ -262,6 +262,7 @@ export function Screen({
   heroIcon,
   hero,
   back,
+  onBack,
   scrollRef,
   children,
 }: {
@@ -277,6 +278,8 @@ export function Screen({
   hero?: ReactNode;
   /** Shows a back arrow instead of the greeting. */
   back?: boolean;
+  /** What the back arrow does, for a screen with its own steps. Without it, Back leaves the screen. */
+  onBack?: () => void;
   /** Lets a screen scroll back to the top, for example to show a message after an action. */
   scrollRef?: RefObject<ScrollRef | null>;
   children: ReactNode;
@@ -318,7 +321,11 @@ export function Screen({
                   // A screen opened directly (a link, or after a reload) has nothing to go back to,
                   // so Back goes to Today instead of doing nothing.
                   onPress={() =>
-                    router.canGoBack() ? router.back() : router.replace("/today")
+                    onBack
+                      ? onBack()
+                      : router.canGoBack()
+                        ? router.back()
+                        : router.replace("/today")
                   }
                   accessibilityRole="button"
                   accessibilityLabel="Back"
