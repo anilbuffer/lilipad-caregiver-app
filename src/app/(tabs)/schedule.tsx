@@ -63,7 +63,7 @@ export default function Schedule() {
               <Text weight="semibold" size={11} color={isToday ? colors.tealDark : softWhite} style={styles.caps}>
                 {name}
               </Text>
-              <Text weight="bold" size={17} color={isToday ? colors.header : colors.white}>
+              <Text weight="bold" size={16} color={isToday ? colors.header : colors.white}>
                 {day.getDate()}
               </Text>
               <View
@@ -100,7 +100,7 @@ export default function Schedule() {
               <Text weight="bold" size={11} color={isToday ? colors.white : colors.tealDark} style={styles.caps}>
                 {WEEKDAYS[(day.getDay() + 6) % 7]}
               </Text>
-              <Text weight="bold" size={24} color={isToday ? colors.white : colors.header}>
+              <Text weight="bold" size={21} color={isToday ? colors.white : colors.header}>
                 {day.getDate()}
               </Text>
               {isToday ? (
@@ -115,7 +115,7 @@ export default function Schedule() {
                 <View key={v.id}>
                   {i > 0 ? <Divider /> : null}
                   <View style={[styles.visit, i > 0 && { paddingTop: 14 }, i < list.length - 1 && { paddingBottom: 14 }]}>
-                    <Text weight="bold" size={17} color={colors.text}>
+                    <Text weight="bold" size={16} color={colors.text}>
                       {v.client}
                     </Text>
                     <View style={styles.line}>

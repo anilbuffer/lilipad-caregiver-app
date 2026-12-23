@@ -1,8 +1,21 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowRight, Bell, ChevronLeft, type LucideIcon } from 'lucide-react-native';
-import { Children, isValidElement, useCallback, useEffect, useState, useRef } from 'react';
-import type { ComponentRef, ReactNode, RefObject } from 'react';
+import { LinearGradient } from "expo-linear-gradient";
+import { useFocusEffect, useRouter } from "expo-router";
+import {
+  ArrowRight,
+  Bell,
+  ChevronLeft,
+  Sparkle,
+  type LucideIcon,
+} from "lucide-react-native";
+import {
+  Children,
+  isValidElement,
+  useCallback,
+  useEffect,
+  useState,
+  useRef,
+} from "react";
+import type { ComponentRef, ReactNode, RefObject } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -18,11 +31,11 @@ import {
   type TextProps,
   type TextStyle,
   type ViewStyle,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HeroArt, HeroGlow } from '@/components/OnboardingArt';
-import { caregiver, greeting } from '@/data/mock';
+import { HeroArt, HeroGlow } from "@/components/OnboardingArt";
+import { caregiver, greeting } from "@/data/mock";
 import {
   colors,
   fonts,
@@ -35,16 +48,16 @@ import {
   touch,
   type,
   type Tone,
-} from '@/theme';
+} from "@/theme";
 
 type Weight = keyof typeof fonts;
 
 /** Quiet white text on the dark picture. */
-export const softWhite = 'rgba(255,255,255,0.72)';
+export const softWhite = "rgba(255,255,255,0.72)";
 
 export type ScrollRef = ComponentRef<typeof ScrollView>;
 
-const native = Platform.OS !== 'web';
+const native = Platform.OS !== "web";
 
 // People who turn on "reduce motion" on their phone get the screens without the entrance movement.
 let reduceMotion = false;
@@ -70,7 +83,7 @@ export function Tap({
   pressedStyle,
   children,
   ...rest
-}: Omit<PressableProps, 'style' | 'children'> & {
+}: Omit<PressableProps, "style" | "children"> & {
   style?: StyleProp<ViewStyle>;
   /** Added while the finger is down, for example a darker background. */
   pressedStyle?: StyleProp<ViewStyle>;
@@ -80,7 +93,12 @@ export function Tap({
   const [pressed, setPressed] = useState(false);
   const off = disabled || !onPress;
   const to = (toValue: number) =>
-    Animated.spring(scale, { toValue, friction: 6, tension: 240, useNativeDriver: native }).start();
+    Animated.spring(scale, {
+      toValue,
+      friction: 6,
+      tension: 240,
+      useNativeDriver: native,
+    }).start();
 
   return (
     <AnimatedPressable
@@ -98,7 +116,13 @@ export function Tap({
       }}
       onHoverIn={() => (off ? undefined : to(1.02))}
       onHoverOut={() => to(1)}
-      style={[style, pressed && pressedStyle, { transform: [{ scale }] }, !native && !off && styles.pointer]}>
+      style={[
+        style,
+        pressed && pressedStyle,
+        { transform: [{ scale }] },
+        !native && !off && styles.pointer,
+      ]}
+    >
       {children}
     </AnimatedPressable>
   );
@@ -170,28 +194,58 @@ export function FadeIn({
       style={[
         style,
         {
-          opacity: shown.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0, 1, 1] }),
+          opacity: shown.interpolate({
+            inputRange: [0, 0.7, 1],
+            outputRange: [0, 1, 1],
+          }),
           transform: [
-            { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) },
-            { scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.975, 1] }) },
+            {
+              translateY: shown.interpolate({
+                inputRange: [0, 1],
+                outputRange: [26, 0],
+              }),
+            },
+            {
+              scale: shown.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.975, 1],
+              }),
+            },
           ],
         },
-      ]}>
+      ]}
+    >
       {children}
     </Animated.View>
   );
 }
 
 export function Text({
-  weight = 'regular',
+  weight = "regular",
   size = type.body,
   color = colors.body,
   style,
   ...rest
 }: TextProps & { weight?: Weight; size?: number; color?: string }) {
-  // Large Inter reads better set slightly tighter.
-  const letterSpacing = size >= 20 ? -0.5 : 0;
-  return <RNText {...rest} style={[{ fontFamily: fonts[weight], fontSize: size, color, letterSpacing }, style]} />;
+  // Inter reads crisper set slightly tighter, more so the larger it gets.
+  const letterSpacing =
+    size >= 24 ? -0.6 : size >= 17 ? -0.3 : size >= 14 ? -0.1 : 0;
+  return (
+    <RNText
+      {...rest}
+      // Android pads every line of text top and bottom by default, which makes rows look loose.
+      style={[
+        {
+          fontFamily: fonts[weight],
+          fontSize: size,
+          color,
+          letterSpacing,
+          includeFontPadding: false,
+        },
+        style,
+      ]}
+    />
+  );
 }
 
 /**
@@ -202,6 +256,7 @@ export function Screen({
   eyebrow,
   title,
   intro,
+  heroIcon,
   hero,
   back,
   scrollRef,
@@ -213,6 +268,8 @@ export function Screen({
   title?: string;
   /** One or two plain sentences under the headline. */
   intro?: string;
+  /** A large icon in a mint medal, shown to the right of the headline. */
+  heroIcon?: LucideIcon;
   /** Anything else for the picture, under the headline: glass tiles, a switch, a profile. */
   hero?: ReactNode;
   /** Shows a back arrow instead of the greeting. */
@@ -234,13 +291,20 @@ export function Screen({
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         bounces={false}
-        showsVerticalScrollIndicator={false}>
-        <LinearGradient {...headerGradient} style={[styles.heroHeader, { paddingTop: insets.top + 12 }]}>
+        showsVerticalScrollIndicator={false}
+      >
+        <LinearGradient
+          {...headerGradient}
+          style={[styles.heroHeader, { paddingTop: insets.top + 12 }]}
+        >
           <View style={styles.heroArt} pointerEvents="none">
             <HeroGlow />
           </View>
           {/* The rings and sparkles from the welcome screens, kept very faint so text stays clear. */}
-          <View style={[styles.heroArt, styles.heroRings, { top: insets.top }]} pointerEvents="none">
+          <View
+            style={[styles.heroArt, styles.heroRings, { top: insets.top }]}
+            pointerEvents="none"
+          >
             <HeroArt />
           </View>
 
@@ -252,49 +316,91 @@ export function Screen({
                   accessibilityRole="button"
                   accessibilityLabel="Back"
                   hitSlop={8}
-                  style={styles.headerButton}>
+                  style={styles.headerButton}
+                >
                   <ChevronLeft size={22} color={colors.white} />
                 </Pressable>
                 <View style={styles.headerTitle} />
               </>
             ) : (
-              <View style={styles.headerTitle}>
-                <Text weight="medium" size={type.helper} color={softWhite} numberOfLines={1}>
-                  {greeting(new Date())}
-                </Text>
-                <Text weight="bold" size={21} color={colors.white} numberOfLines={1}>
-                  {caregiver.firstName}
-                </Text>
-              </View>
+              <>
+                {/* Who is signed in, on the left as in the phone's own apps. */}
+                <View style={styles.avatar}>
+                  <Text weight="bold" size={13} color={colors.header}>
+                    {caregiver.initials}
+                  </Text>
+                </View>
+                <View style={styles.headerTitle}>
+                  <Text
+                    weight="medium"
+                    size={type.label}
+                    color={softWhite}
+                    numberOfLines={1}
+                  >
+                    {greeting(new Date())}
+                  </Text>
+                  <Text
+                    weight="bold"
+                    size={17}
+                    color={colors.white}
+                    numberOfLines={1}
+                  >
+                    {caregiver.firstName}
+                  </Text>
+                </View>
+              </>
             )}
-            <View style={styles.headerButton} accessibilityLabel="Notifications, 1 new">
-              <Bell size={20} color={colors.white} />
+            <View
+              style={styles.headerButton}
+              accessibilityLabel="Notifications, 1 new"
+            >
+              <Bell size={19} color={colors.white} />
               <View style={styles.bellDot} />
             </View>
-            <View style={styles.avatar}>
-              <Text weight="bold" size={13} color={colors.header}>
-                {caregiver.initials}
-              </Text>
-            </View>
+            {back ? (
+              <View style={styles.avatar}>
+                <Text weight="bold" size={13} color={colors.header}>
+                  {caregiver.initials}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {eyebrow || title || intro ? (
-            <FadeIn trigger={seen} soft={!back} style={styles.heroText}>
-              {eyebrow ? (
-                <Text weight="bold" size={type.label} color={colors.mint} style={styles.heroCaps}>
-                  {eyebrow}
-                </Text>
-              ) : null}
-              {title ? (
-                <Text weight="bold" size={32} color={colors.white} style={styles.heroTitle} accessibilityRole="header">
-                  {title}
-                </Text>
-              ) : null}
-              {intro ? (
-                <Text size={type.body} color={softWhite} style={styles.heroIntro}>
-                  {intro}
-                </Text>
-              ) : null}
+            <FadeIn trigger={seen} soft={!back} style={styles.heroRow}>
+              <View style={styles.heroText}>
+                {eyebrow ? (
+                  <Text
+                    weight="bold"
+                    size={type.label}
+                    color={colors.mint}
+                    style={styles.heroCaps}
+                  >
+                    {eyebrow}
+                  </Text>
+                ) : null}
+                {title ? (
+                  <Text
+                    weight="bold"
+                    size={24}
+                    color={colors.white}
+                    style={styles.heroTitle}
+                    accessibilityRole="header"
+                  >
+                    {title}
+                  </Text>
+                ) : null}
+                {intro ? (
+                  <Text
+                    size={type.body}
+                    color={softWhite}
+                    style={styles.heroIntro}
+                  >
+                    {intro}
+                  </Text>
+                ) : null}
+              </View>
+              {heroIcon ? <HeroMedal icon={heroIcon} /> : null}
             </FadeIn>
           ) : null}
           {hero ? (
@@ -308,7 +414,12 @@ export function Screen({
           <LinearGradient {...pageGradient} style={StyleSheet.absoluteFill} />
           {/* A tab screen leaves room for the floating tab bar, which the page scrolls behind.
               A screen with a back arrow has no tab bar, so it only keeps clear of the home bar. */}
-          <View style={[styles.content, { paddingBottom: (back ? 32 : 116) + insets.bottom }]}>
+          <View
+            style={[
+              styles.content,
+              { paddingBottom: (back ? 28 : 98) + insets.bottom },
+            ]}
+          >
             {/* Each block rises in a moment after the one above it. */}
             {Children.toArray(children).map((child, i) => (
               <FadeIn
@@ -316,7 +427,8 @@ export function Screen({
                 trigger={seen}
                 soft={!back}
                 delay={140 + Math.min(i, 6) * 55}
-                style={styles.block}>
+                style={styles.block}
+              >
                 {child}
               </FadeIn>
             ))}
@@ -327,19 +439,64 @@ export function Screen({
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+/** The icon beside the headline: a mint disc inside two faint glass rings, with a small sparkle. */
+function HeroMedal({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <View style={styles.medal} pointerEvents="none">
+      <View style={styles.medalRing}>
+        <LinearGradient
+          colors={["#9AF0D2", colors.mint, "#22CFA8"]}
+          start={{ x: 0.1, y: 0 }}
+          end={{ x: 0.9, y: 1 }}
+          style={styles.medalDisc}
+        >
+          <Icon size={24} color={colors.header} strokeWidth={2.2} />
+        </LinearGradient>
+      </View>
+      <View style={styles.medalSpark}>
+        <Sparkle size={13} color={colors.white} fill={colors.white} />
+      </View>
+    </View>
+  );
+}
+
+export function Card({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
 /** List card: title on the left, teal link with an arrow on the right. */
-export function CardHeader({ title, link, onLink }: { title: string; link?: string; onLink?: () => void }) {
+export function CardHeader({
+  title,
+  link,
+  onLink,
+}: {
+  title: string;
+  link?: string;
+  onLink?: () => void;
+}) {
   return (
     <View style={styles.cardHeader}>
-      <Text weight="bold" size={type.cardTitle} color={colors.text} style={{ flex: 1 }}>
+      <Text
+        weight="bold"
+        size={type.cardTitle}
+        color={colors.text}
+        style={{ flex: 1 }}
+      >
         {title}
       </Text>
       {link ? (
-        <Pressable onPress={onLink} accessibilityRole="link" hitSlop={12} style={styles.link}>
+        <Pressable
+          onPress={onLink}
+          accessibilityRole="link"
+          hitSlop={12}
+          style={styles.link}
+        >
           <Text weight="semibold" size={type.helper} color={colors.tealDark}>
             {link}
           </Text>
@@ -369,10 +526,11 @@ export function Glass({
   return (
     <Tap
       onPress={onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={accessibilityLabel}
       style={[styles.glass, style]}
-      pressedStyle={styles.glassPressed}>
+      pressedStyle={styles.glassPressed}
+    >
       {children}
     </Tap>
   );
@@ -397,7 +555,11 @@ export function GlassTile({
   const counted = useCountUp(whole ?? 0);
 
   return (
-    <Glass onPress={onPress} accessibilityLabel={`${label}: ${value}. ${line}`} style={styles.glassTile}>
+    <Glass
+      onPress={onPress}
+      accessibilityLabel={`${label}: ${value}. ${line}`}
+      style={styles.glassTile}
+    >
       <View style={styles.tileTop}>
         <View style={[styles.tileDot, { backgroundColor: color }]} />
         <Text
@@ -407,18 +569,20 @@ export function GlassTile({
           style={[styles.tileCaps, { flexShrink: 1 }]}
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.7}>
+          minimumFontScale={0.7}
+        >
           {label}
         </Text>
       </View>
       <Text
         weight="bold"
-        size={28}
+        size={24}
         color={colors.white}
         style={styles.number}
         numberOfLines={1}
         adjustsFontSizeToFit
-        minimumFontScale={0.6}>
+        minimumFontScale={0.6}
+      >
         {whole === null ? value : String(Math.round(counted))}
       </Text>
       <Text
@@ -427,7 +591,8 @@ export function GlassTile({
         color={color}
         numberOfLines={1}
         adjustsFontSizeToFit
-        minimumFontScale={0.7}>
+        minimumFontScale={0.7}
+      >
         {line}
       </Text>
     </Glass>
@@ -444,16 +609,19 @@ export function StatusTag({ label, tone }: { label: string; tone: Tone }) {
   );
 }
 
-type ButtonKind = 'main' | 'soft' | 'danger' | 'dark';
+type ButtonKind = "main" | "soft" | "danger" | "dark";
 
-const buttonColors: Record<ButtonKind, { bg: string; pressed: string; fg: string; shadow?: string }> = {
+const buttonColors: Record<
+  ButtonKind,
+  { bg: string; pressed: string; fg: string; shadow?: string }
+> = {
   main: {
     bg: colors.teal,
     pressed: colors.tealPressed,
     fg: colors.white,
     shadow: shadow.teal,
   },
-  soft: { bg: colors.tealSoft, pressed: '#D5EFE7', fg: colors.tealDark },
+  soft: { bg: colors.tealSoft, pressed: "#D5EFE7", fg: colors.tealDark },
   danger: {
     bg: colors.danger,
     pressed: colors.dangerPressed,
@@ -470,7 +638,7 @@ const buttonColors: Record<ButtonKind, { bg: string; pressed: string; fg: string
 export function Button({
   label,
   onPress,
-  kind = 'main',
+  kind = "main",
   icon: Icon,
   iconAfter: IconAfter,
   disabled,
@@ -496,18 +664,25 @@ export function Button({
         c.shadow && !disabled ? { boxShadow: c.shadow } : null,
         style,
       ]}
-      pressedStyle={{ backgroundColor: c.pressed }}>
-      {Icon ? <Icon size={18} color={c.fg} /> : null}
-      <Text weight="semibold" size={16} color={c.fg}>
+      pressedStyle={{ backgroundColor: c.pressed }}
+    >
+      {Icon ? <Icon size={17} color={c.fg} /> : null}
+      <Text weight="semibold" size={15} color={c.fg}>
         {label}
       </Text>
-      {IconAfter ? <IconAfter size={18} color={c.fg} /> : null}
+      {IconAfter ? <IconAfter size={17} color={c.fg} /> : null}
     </Tap>
   );
 }
 
 /** Lucide icon in a 42 px soft-teal square. */
-export function IconSquare({ icon: Icon, tone = 'teal' }: { icon: LucideIcon; tone?: Tone }) {
+export function IconSquare({
+  icon: Icon,
+  tone = "teal",
+}: {
+  icon: LucideIcon;
+  tone?: Tone;
+}) {
   return (
     <View style={[styles.iconSquare, { backgroundColor: tones[tone].bg }]}>
       <Icon size={20} color={tones[tone].fg} />
@@ -516,7 +691,17 @@ export function IconSquare({ icon: Icon, tone = 'teal' }: { icon: LucideIcon; to
 }
 
 /** Small white card shown after an action: colored icon, short title, one short line. */
-export function Message({ icon, tone, title, line }: { icon: LucideIcon; tone: Tone; title: string; line: string }) {
+export function Message({
+  icon,
+  tone,
+  title,
+  line,
+}: {
+  icon: LucideIcon;
+  tone: Tone;
+  title: string;
+  line: string;
+}) {
   return (
     <Card style={styles.message}>
       <IconSquare icon={icon} tone={tone} />
@@ -532,9 +717,20 @@ export function Message({ icon, tone, title, line }: { icon: LucideIcon; tone: T
   );
 }
 
-export function Label({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
+export function Label({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<TextStyle>;
+}) {
   return (
-    <Text weight="semibold" size={type.helper} color={colors.text} style={[{ marginBottom: 6 }, style]}>
+    <Text
+      weight="semibold"
+      size={type.helper}
+      color={colors.text}
+      style={[{ marginBottom: 6 }, style]}
+    >
       {children}
     </Text>
   );
@@ -545,60 +741,96 @@ export const styles = StyleSheet.create({
   headerTitle: { flex: 1 },
   heroHeader: {
     paddingHorizontal: space.page,
-    paddingBottom: 54,
-    overflow: 'hidden',
+    paddingBottom: 48,
+    overflow: "hidden",
   },
   heroArt: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
   },
   heroRings: { opacity: 0.2 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  heroText: { marginTop: 26, gap: 4 },
-  heroCaps: { textTransform: 'uppercase', letterSpacing: 1.4 },
-  heroTitle: { letterSpacing: -0.9, lineHeight: 38 },
-  heroIntro: { lineHeight: 22, marginTop: 2 },
-  glass: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.34)',
-    borderRadius: 22,
-    boxShadow: '0 12px 28px rgba(4,27,28,0.3)',
+  heroTop: { flexDirection: "row", alignItems: "center", gap: 10 },
+  heroRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 18,
   },
-  pointer: { cursor: 'pointer' },
+  heroText: { flex: 1, gap: 3 },
+  medal: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+  },
+  medalRing: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.22)",
+  },
+  medalDisc: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow:
+      "0 8px 20px rgba(94,224,181,0.45), inset 0 1px 0 rgba(255,255,255,0.6)",
+  },
+  medalSpark: { position: "absolute", top: 6, right: 8 },
+  heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },
+  heroTitle: { letterSpacing: -0.6, lineHeight: 29 },
+  heroIntro: { lineHeight: 20, marginTop: 2 },
+  glass: {
+    backgroundColor: "rgba(255,255,255,0.15)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.34)",
+    borderRadius: 22,
+    boxShadow: "0 12px 28px rgba(4,27,28,0.3)",
+  },
+  pointer: { cursor: "pointer" },
   // A block of the page; keeps the page's spacing between the things inside it.
   block: { gap: space.gap },
-  glassPressed: { backgroundColor: 'rgba(255,255,255,0.24)' },
+  glassPressed: { backgroundColor: "rgba(255,255,255,0.24)" },
   // On a narrow phone the text in a tile shrinks to fit; it is never cut off.
   glassTile: { flex: 1, paddingVertical: 14, paddingHorizontal: 12, gap: 2 },
-  tileTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tileTop: { flexDirection: "row", alignItems: "center", gap: 6 },
   tileDot: { width: 7, height: 7, borderRadius: 4 },
-  tileCaps: { textTransform: 'uppercase', letterSpacing: 0.6 },
+  tileCaps: { textTransform: "uppercase", letterSpacing: 0.6 },
   sheet: {
     flexGrow: 1,
     marginTop: -28,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    overflow: 'hidden',
+    overflow: "hidden",
     backgroundColor: colors.cream,
   },
   headerButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.1)",
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: "rgba(255,255,255,0.14)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   bellDot: {
-    position: 'absolute',
-    top: 9,
-    right: 10,
+    position: "absolute",
+    top: 8,
+    right: 9,
     width: 9,
     height: 9,
     borderRadius: 5,
@@ -607,18 +839,18 @@ export const styles = StyleSheet.create({
     borderColor: colors.header,
   },
   avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: colors.white,
     borderWidth: 2,
     borderColor: colors.mint,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   content: {
     padding: space.page,
-    paddingTop: 24,
+    paddingTop: 20,
     gap: space.gap,
     paddingBottom: 32,
   },
@@ -626,40 +858,40 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.9)',
+    borderColor: "rgba(255,255,255,0.9)",
     boxShadow: shadow.card,
   },
   cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: space.card,
     minHeight: touch,
     gap: 10,
   },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  link: { flexDirection: "row", alignItems: "center", gap: 4 },
   divider: { height: 1, backgroundColor: colors.line },
-  caps: { textTransform: 'uppercase', letterSpacing: 0.6 },
-  number: { fontVariant: ['tabular-nums'] },
+  caps: { textTransform: "uppercase", letterSpacing: 0.6 },
+  number: { fontVariant: ["tabular-nums"] },
   tag: { borderRadius: radius.tag, paddingHorizontal: 10, paddingVertical: 4 },
   button: {
     minHeight: touch,
     borderRadius: 999,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
     paddingHorizontal: 18,
   },
   iconSquare: {
     width: 42,
     height: 42,
     borderRadius: radius.control,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   message: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     padding: space.card,
   },

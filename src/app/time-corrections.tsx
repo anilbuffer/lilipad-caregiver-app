@@ -5,7 +5,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Button, Card, Divider, Label, Message, Screen, StatusTag, Text } from '@/components/ui';
 import { formatDay, formatRange, formatTime, statusLabel, statusTone, type Visit } from '@/data/mock';
 import { useStore } from '@/store';
-import { colors, fonts, radius, space, touch, type } from '@/theme';
+import { colors, fonts, radius, space, touch, type, noOutline } from '@/theme';
 
 export default function TimeCorrections() {
   const { visits, timesToFix } = useStore();
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   body: { padding: space.card },
   input: {
     // No browser focus ring; the teal border shows focus instead.
-    outlineWidth: 0,
+    ...noOutline,
     minHeight: touch,
     fontFamily: fonts.regular,
     fontSize: 16,

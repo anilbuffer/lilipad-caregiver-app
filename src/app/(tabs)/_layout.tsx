@@ -6,7 +6,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-n
 
 import { prefersReducedMotion, Text } from '@/components/ui';
 import { useStore } from '@/store';
-import { colors, fonts, headerGradient } from '@/theme';
+import { colors, fonts, headerGradient, noOutline } from '@/theme';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -96,7 +96,7 @@ function NavBar({ state, descriptors, navigateToTab, insets }: TabBarProps) {
   }, [rowWidth, state.index, target, unit, left, right, squash]);
 
   return (
-    <View style={[styles.wrap, { bottom: Math.max(insets.bottom, 10) + 6 }]} pointerEvents="box-none">
+    <View style={[styles.wrap, { bottom: Math.max(insets.bottom, 8) + 4 }]} pointerEvents="box-none">
       <LinearGradient {...headerGradient} style={styles.bar}>
         <View
           style={styles.row}
@@ -173,7 +173,7 @@ function NavItem({
               { scale: on.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.86, 1] }) },
             ],
           }}>
-          <Icon size={22} color={focused ? colors.header : 'rgba(255,255,255,0.78)'} />
+          <Icon size={20} color={focused ? colors.header : 'rgba(255,255,255,0.78)'} strokeWidth={focused ? 2.4 : 2} />
           {badge ? (
             <View style={[styles.badge, { borderColor: focused ? colors.mint : colors.header }]}>
               <Text weight="bold" size={10} color={colors.white}>
@@ -207,40 +207,40 @@ const styles = StyleSheet.create({
   bar: {
     width: '100%',
     maxWidth: 460,
-    padding: 8,
-    borderRadius: 36,
+    padding: 6,
+    borderRadius: 29,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.14)',
     boxShadow: '0 16px 36px rgba(4,27,28,0.42), 0 2px 6px rgba(4,27,28,0.2)',
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: GAP },
   item: {
-    height: 54,
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    borderRadius: 27,
+    gap: 7,
+    borderRadius: 23,
     // No browser focus ring; the mint pill shows which tab is chosen.
-    outlineWidth: 0,
+    ...noOutline,
     ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
   },
   pill: {
     position: 'absolute',
     top: 0,
     bottom: 0,
-    borderRadius: 27,
+    borderRadius: 23,
     backgroundColor: colors.mint,
     boxShadow: '0 6px 16px rgba(94,234,212,0.32), inset 0 1px 0 rgba(255,255,255,0.45)',
   },
-  label: { fontFamily: fonts.bold, fontSize: 14, color: colors.header, letterSpacing: -0.2 },
+  label: { fontFamily: fonts.bold, fontSize: 13, color: colors.header, letterSpacing: -0.2, includeFontPadding: false },
   badge: {
     position: 'absolute',
-    top: -8,
-    right: -12,
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
+    top: -7,
+    right: -10,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     paddingHorizontal: 4,
     backgroundColor: colors.coral,
     borderWidth: 2,

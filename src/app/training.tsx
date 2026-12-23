@@ -47,7 +47,7 @@ export default function Training() {
             />
           </Svg>
           <View style={styles.ringText}>
-            <Text weight="bold" size={26} color={colors.white} style={styles.number}>
+            <Text weight="bold" size={23} color={colors.white} style={styles.number}>
               {Math.round(filled * 100)}%
             </Text>
           </View>
@@ -56,7 +56,7 @@ export default function Training() {
           <Text weight="semibold" size={11} color={softWhite} style={styles.caps}>
             In-service hours
           </Text>
-          <Text weight="bold" size={28} color={colors.white} style={styles.number}>
+          <Text weight="bold" size={24} color={colors.white} style={styles.number}>
             {inService.done} of {inService.required} h
           </Text>
           <Text weight="semibold" size={type.helper} color={left ? gold : colors.mint}>

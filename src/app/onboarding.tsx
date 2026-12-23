@@ -49,6 +49,10 @@ const slides: Slide[] = [
 ];
 
 const native = Platform.OS !== 'web';
+// The page bars at the bottom: how wide each is, the gap between them, and so how far apart they sit.
+const DOT_WIDTH = 18;
+const DOT_GAP = 6;
+const DOT_STEP = DOT_WIDTH + DOT_GAP;
 // The whole screen is one deep teal; the picture melts into it at the bottom.
 const deep = '#072628';
 const soft = 'rgba(255,255,255,0.72)';
@@ -114,19 +118,23 @@ export default function Onboarding() {
         {slides.map((s, i) => {
           // -1 while this slide waits on the right, 0 when it is on screen, 1 once it has left.
           const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
-          const move = (px: number) => scrollX.interpolate({ inputRange, outputRange: [px, 0, -px], extrapolate: 'clamp' });
+          const move = (px: number) =>
+            scrollX.interpolate({ inputRange, outputRange: [px, 0, -px], extrapolate: 'clamp' });
           const fade = scrollX.interpolate({ inputRange, outputRange: [0, 1, 0], extrapolate: 'clamp' });
           return (
             <View key={s.key} style={{ width, height: native ? height : '100%' }}>
               {/* The picture's color runs edge to edge under the status bar and melts into the page color.
                   The drawing itself starts below the logo and Skip, so they never sit on top of it. */}
               <LinearGradient {...headerGradient} style={styles.hero}>
-                <Animated.View style={[styles.layer, { top: insets.top + 64, transform: [{ translateX: move(-18) }] }]}>
+                <Animated.View style={[styles.layer, { top: insets.top + 56, transform: [{ translateX: move(-18) }] }]}>
                   <Scene name={s.key} layer="back" />
                 </Animated.View>
-                <Animated.View
-                  style={[styles.layer, { top: insets.top + 64, transform: [{ translateX: move(44) }, { translateY: drift }] }]}>
-                  <Scene name={s.key} layer="front" />
+                {/* Two views on purpose. The sideways slide follows the finger and runs in JavaScript; the
+                    slow drift runs natively. A phone refuses one view that mixes the two. */}
+                <Animated.View style={[styles.layer, { top: insets.top + 56, transform: [{ translateX: move(44) }] }]}>
+                  <Animated.View style={[styles.fillBox, { transform: [{ translateY: drift }] }]}>
+                    <Scene name={s.key} layer="front" />
+                  </Animated.View>
                 </Animated.View>
                 <LinearGradient
                   colors={['rgba(7,38,40,0)', 'rgba(7,38,40,0.78)', deep]}
@@ -138,7 +146,7 @@ export default function Onboarding() {
               <Animated.View style={[styles.copy, { opacity: fade, transform: [{ translateX: move(36) }] }]}>
                 {/* One line; on a narrow phone the type shrinks to fit instead of wrapping. */}
                 <Text
-                  size={30}
+                  size={22}
                   color={colors.white}
                   style={styles.title}
                   accessibilityRole="header"
@@ -146,11 +154,11 @@ export default function Onboarding() {
                   adjustsFontSizeToFit
                   minimumFontScale={0.75}>
                   {s.lead}{' '}
-                  <Text weight="bold" size={30} color={colors.mint}>
+                  <Text weight="bold" size={22} color={colors.mint}>
                     {s.accent}
                   </Text>
                 </Text>
-                <Text weight="regular" size={17} color={soft} style={styles.body}>
+                <Text weight="regular" size={15} color={soft} style={styles.body}>
                   {s.body}
                 </Text>
               </Animated.View>
@@ -162,7 +170,7 @@ export default function Onboarding() {
       {/* Over the picture: the mark on the left, Skip on the right. */}
       <View style={[styles.top, { top: insets.top + 10 }]} pointerEvents="box-none">
         <View style={styles.mark}>
-          <LogoMark width={44} />
+          <LogoMark width={34} />
         </View>
         {last ? null : (
           <Pressable onPress={finish} accessibilityRole="button" hitSlop={12} style={styles.skip}>
@@ -174,27 +182,38 @@ export default function Onboarding() {
       </View>
 
       {/* Dots on the left, the way forward on the right. */}
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 26 }]}>
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + 20 }]}>
+        {/* Three faint bars with one mint bar that slides over them. The mint bar only moves and
+            stretches (a transform), which every phone can animate. Its size and color never change, so
+            the phone has nothing to refuse. */}
         <View style={styles.dots} accessibilityLabel={`Step ${index + 1} of ${slides.length}`}>
-          {slides.map((s, i) => {
-            const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
-            return (
-              <Animated.View
-                key={s.key}
-                style={[
-                  styles.dot,
+          {slides.map((s) => (
+            <View key={s.key} style={styles.dot} />
+          ))}
+          <Animated.View
+            style={[
+              styles.dotOn,
+              {
+                transform: [
                   {
-                    width: scrollX.interpolate({ inputRange, outputRange: [7, 30, 7], extrapolate: 'clamp' }),
-                    backgroundColor: scrollX.interpolate({
-                      inputRange,
-                      outputRange: ['rgba(255,255,255,0.28)', colors.mint, 'rgba(255,255,255,0.28)'],
+                    translateX: scrollX.interpolate({
+                      inputRange: [0, (slides.length - 1) * width],
+                      outputRange: [0, (slides.length - 1) * DOT_STEP],
                       extrapolate: 'clamp',
                     }),
                   },
-                ]}
-              />
-            );
-          })}
+                  {
+                    // Stretches a little between two slides, like a drop being pulled along.
+                    scaleX: scrollX.interpolate({
+                      inputRange: slides.flatMap((_, i) => (i ? [(i - 0.5) * width, i * width] : [0])),
+                      outputRange: slides.flatMap((_, i) => (i ? [1.5, 1] : [1])),
+                      extrapolate: 'clamp',
+                    }),
+                  },
+                ],
+              },
+            ]}
+          />
         </View>
         <Tap
           onPress={next}
@@ -202,7 +221,7 @@ export default function Onboarding() {
           style={[styles.go, last && styles.goWide]}
           pressedStyle={{ backgroundColor: colors.white }}>
           {last ? <Text style={styles.goLabel}>Get started</Text> : null}
-          <ArrowRight size={24} color={colors.header} />
+          <ArrowRight size={20} color={colors.header} />
         </Tap>
       </View>
     </View>
@@ -212,14 +231,15 @@ export default function Onboarding() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: deep },
   fill: { height: '100%' },
+  fillBox: { flex: 1 },
   // The picture takes all the room the words do not need.
   hero: { flex: 1, overflow: 'hidden' },
   layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   heroFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '22%' },
   // The words sit at the bottom of the page, right above the dots.
-  copy: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 26, marginTop: -22 },
-  title: { lineHeight: 38, letterSpacing: -0.9, textAlign: 'center' },
-  body: { lineHeight: 25, marginTop: 10, textAlign: 'center' },
+  copy: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 44, marginTop: -22 },
+  title: { lineHeight: 27, letterSpacing: -0.5, textAlign: 'center' },
+  body: { lineHeight: 20, marginTop: 6, textAlign: 'center' },
   top: {
     position: 'absolute',
     left: 20,
@@ -229,18 +249,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   mark: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: shadow.dark,
   },
   skip: {
-    minHeight: 40,
+    minHeight: 34,
     justifyContent: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     borderRadius: 20,
     backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
@@ -253,23 +273,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 28,
-    paddingTop: 6,
+    paddingHorizontal: 24,
+    paddingTop: 4,
   },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { height: 7, borderRadius: 4 },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: DOT_GAP },
+  dot: { width: DOT_WIDTH, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.26)' },
+  dotOn: { position: 'absolute', left: 0, width: DOT_WIDTH, height: 6, borderRadius: 3, backgroundColor: colors.mint },
   // A mint circle with an arrow; on the last slide it widens to hold "Get started".
   go: {
-    height: 64,
-    minWidth: 64,
-    borderRadius: 32,
+    height: 48,
+    minWidth: 48,
+    borderRadius: 24,
     backgroundColor: colors.mint,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    boxShadow: '0 10px 28px rgba(94,224,181,0.35)',
+    gap: 8,
+    boxShadow: '0 8px 20px rgba(94,224,181,0.3)',
   },
-  goWide: { paddingHorizontal: 26 },
-  goLabel: { fontFamily: fonts.bold, fontSize: 17, color: colors.header },
+  goWide: { paddingHorizontal: 20 },
+  goLabel: { fontFamily: fonts.bold, fontSize: 15, color: colors.header },
 });

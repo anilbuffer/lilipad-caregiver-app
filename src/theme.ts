@@ -57,19 +57,19 @@ export const headerGradient = {
   end: { x: 1, y: 1 },
 };
 
-// Phone sizes: larger than the portal's 12-13 px.
+// Phone sizes, close to what the phone's own apps use: 14 px to read, 12-13 px for small print.
 export const type = {
-  pageTitle: 26,
-  cardTitle: 17,
-  body: 15,
+  pageTitle: 23,
+  cardTitle: 16,
+  body: 14,
   helper: 13,
   label: 12,
-  bigNumber: 26,
+  bigNumber: 23,
 } as const;
 
 export const radius = { card: 20, control: 14, tag: 999 } as const;
-export const space = { gap: 12, card: 18, page: 20 } as const;
-export const touch = 52;
+export const space = { gap: 12, card: 16, page: 16 } as const;
+export const touch = 48;
 
 // Soft, teal-tinted shadows: a tight one for the edge and a wide one for depth.
 export const shadow = {
@@ -78,3 +78,9 @@ export const shadow = {
   teal: '0 8px 20px rgba(14,163,131,0.32)',
   dark: '0 8px 20px rgba(11,59,60,0.28)',
 } as const;
+
+/**
+ * Hides the browser's own black focus outline. A zero width alone is not enough: browsers ignore
+ * the width while the outline style is their default one, so the style is set too.
+ */
+export const noOutline = { outlineStyle: 'solid', outlineWidth: 0, outlineColor: 'transparent' } as const;

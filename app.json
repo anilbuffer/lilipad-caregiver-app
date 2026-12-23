@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "LiliPad Caregiver",
+    "name": "LiliPad OS",
     "slug": "lilipad-caregiver-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -26,12 +26,18 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F7F3EC",
+          "backgroundColor": "#0B3B3C",
           "image": "./assets/splash-icon.png",
           "imageWidth": 200
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location to clock you in and out of visits."
+        }
+      ]
     ],
     "scheme": "lilipadcaregiver",
     "experiments": {

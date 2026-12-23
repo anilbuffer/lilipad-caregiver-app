@@ -21,7 +21,9 @@ const white = colors.white;
 export function Scene({ name, layer }: { name: SceneName; layer: SceneLayer }) {
   const Layer = scenes[name][layer];
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 320 372" preserveAspectRatio="xMidYMid meet">
+    // The drawing is 320 by 372. The frame is wider and taller than that, so the drawing sits in the
+    // middle with room around it and the soft glows behind it fade out before they reach the edge.
+    <Svg width="100%" height="100%" viewBox="-46 -40 412 480" preserveAspectRatio="xMidYMid meet">
       <Layer />
     </Svg>
   );

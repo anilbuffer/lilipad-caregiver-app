@@ -49,7 +49,7 @@ export default function More() {
       <View style={styles.profile}>
         <View style={styles.avatarRing}>
           <View style={styles.avatar}>
-            <Text weight="bold" size={26} color={colors.header}>
+            <Text weight="bold" size={23} color={colors.header}>
               {caregiver.initials}
             </Text>
           </View>
@@ -57,7 +57,7 @@ export default function More() {
         <View style={{ flex: 1, gap: 3 }}>
           <Text
             weight="bold"
-            size={26}
+            size={23}
             color={colors.white}
             numberOfLines={1}
             adjustsFontSizeToFit
@@ -151,7 +151,7 @@ export default function More() {
         style={styles.signOut}
         pressedStyle={{ backgroundColor: tones.red.bg }}>
         <LogOut size={18} color={tones.red.fg} />
-        <Text weight="semibold" size={16} color={tones.red.fg}>
+        <Text weight="semibold" size={15} color={tones.red.fg}>
           Sign out
         </Text>
       </Tap>

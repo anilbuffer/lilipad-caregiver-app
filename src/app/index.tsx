@@ -8,6 +8,7 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, RadialGradient,
 
 import { LogoMark } from '@/components/Logo';
 import { Text } from '@/components/ui';
+import { getServer } from '@/account';
 import { hasSeenOnboarding } from '@/onboardingSeen';
 import { colors, headerGradient, shadow, type } from '@/theme';
 
@@ -40,7 +41,10 @@ export default function Splash() {
     );
     breathe.start();
 
-    const timer = setTimeout(() => router.replace(hasSeenOnboarding() ? '/login' : '/onboarding'), SHOW_FOR_MS);
+    const timer = setTimeout(
+      () => router.replace(!hasSeenOnboarding() ? '/onboarding' : getServer() ? '/login' : '/server'),
+      SHOW_FOR_MS,
+    );
     return () => {
       breathe.stop();
       clearTimeout(timer);
@@ -98,7 +102,10 @@ export default function Splash() {
           <Animated.View
             style={[
               styles.badge,
-              { opacity: logo, transform: [{ scale: logo.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] },
+              {
+                opacity: logo,
+                transform: [{ scale: logo.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
+              },
             ]}>
             <LogoMark width={86} />
           </Animated.View>
@@ -107,11 +114,14 @@ export default function Splash() {
         <Animated.View
           style={[
             styles.words,
-            { opacity: words, transform: [{ translateY: words.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] },
+            {
+              opacity: words,
+              transform: [{ translateY: words.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
+            },
           ]}>
-          <Text weight="bold" size={42} color={colors.white} style={styles.name} accessibilityRole="header">
+          <Text weight="bold" size={30} color={colors.white} style={styles.name} accessibilityRole="header">
             LiliPad{' '}
-            <Text weight="bold" size={42} color={colors.mint}>
+            <Text weight="bold" size={30} color={colors.mint}>
               OS
             </Text>
           </Text>

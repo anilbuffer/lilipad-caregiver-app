@@ -6,7 +6,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, TextInput, View } fr
 import { Button, Card, Divider, Message, Screen, softWhite, Tap, Text, type ScrollRef } from '@/components/ui';
 import { applyFlag, coachCheck, formatRange, sampleDictation, type CoachFlag } from '@/data/mock';
 import { useStore } from '@/store';
-import { colors, fonts, radius, shadow, space, tones, type } from '@/theme';
+import { colors, fonts, radius, shadow, space, tones, type, noOutline } from '@/theme';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const STEPS = ['Dictate', 'Check', 'Approve'];
@@ -33,9 +33,12 @@ export default function Notes() {
     if (params.visit) setPicked(params.visit);
   }
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   // After a save the page gets shorter, so go back up to where the "Note saved" message is.
   useEffect(() => {
@@ -95,7 +98,12 @@ export default function Notes() {
         const done = n < step;
         return (
           <View key={name} style={[styles.step, active && styles.stepActive]}>
-            <View style={[styles.stepNo, active && { backgroundColor: colors.teal }, done && { backgroundColor: colors.mint }]}>
+            <View
+              style={[
+                styles.stepNo,
+                active && { backgroundColor: colors.teal },
+                done && { backgroundColor: colors.mint },
+              ]}>
               {done ? (
                 <Check size={13} color={colors.header} strokeWidth={3} />
               ) : (
@@ -156,12 +164,12 @@ export default function Notes() {
                     <Text weight="bold" size={11} color={active ? colors.white : colors.tealDark} style={styles.caps}>
                       {WEEKDAYS[v.day.getDay()]}
                     </Text>
-                    <Text weight="bold" size={24} color={active ? colors.white : colors.header}>
+                    <Text weight="bold" size={21} color={active ? colors.white : colors.header}>
                       {v.day.getDate()}
                     </Text>
                   </View>
                   <View style={styles.visitText}>
-                    <Text weight="bold" size={17} color={colors.text}>
+                    <Text weight="bold" size={16} color={colors.text}>
                       {v.client}
                     </Text>
                     <View style={styles.line}>
@@ -214,7 +222,10 @@ export default function Notes() {
                     onPress={dictate}
                     accessibilityRole="button"
                     accessibilityLabel="Tap to dictate"
-                    style={({ pressed }) => [styles.mic, (pressed || listening) && { backgroundColor: colors.tealPressed }]}>
+                    style={({ pressed }) => [
+                      styles.mic,
+                      (pressed || listening) && { backgroundColor: colors.tealPressed },
+                    ]}>
                     <Mic size={34} color={colors.white} />
                   </Pressable>
                 </View>
@@ -312,7 +323,7 @@ export default function Notes() {
             icon={CircleCheck}
             disabled={!hasText || !checked}
             onPress={approve}
-            style={{ minHeight: 58 }}
+            style={{ minHeight: 50 }}
           />
           {hasText && !checked ? (
             <Text size={type.helper} color={colors.secondary} style={{ textAlign: 'center' }}>
@@ -438,7 +449,7 @@ const styles = StyleSheet.create({
   },
   input: {
     // No browser focus ring; the teal border shows focus instead.
-    outlineWidth: 0,
+    ...noOutline,
     alignSelf: 'stretch',
     minHeight: 124,
     textAlignVertical: 'top',
@@ -456,8 +467,23 @@ const styles = StyleSheet.create({
   },
   inputFocus: { borderColor: colors.teal, backgroundColor: colors.white, boxShadow: '0 0 0 4px rgba(14,163,131,0.12)' },
 
-  good: { flexDirection: 'row', alignItems: 'center', gap: 10, margin: space.card, padding: 14, borderRadius: 14, backgroundColor: tones.green.bg },
+  good: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    margin: space.card,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: tones.green.bg,
+  },
   flag: { padding: space.card, gap: 10 },
   phrase: { gap: 4, padding: 14, borderRadius: 14, backgroundColor: tones.amber.bg },
-  better: { gap: 4, padding: 14, borderRadius: 14, backgroundColor: colors.tealRow, borderWidth: 1, borderColor: 'rgba(14,163,131,0.2)' },
+  better: {
+    gap: 4,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: colors.tealRow,
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.2)',
+  },
 });

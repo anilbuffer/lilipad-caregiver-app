@@ -46,6 +46,47 @@ export type Visit = {
   clockIn?: string;
   clockOut?: string;
   needsNote: boolean;
+  /** The client's home, where the visit takes place. */
+  address: string;
+  /** Only some clients can be called from the app. */
+  phone?: string;
+
+  // What the caregiver enters for the visit.
+  adls?: string[];
+  note?: string;
+  breaks?: VisitBreak[];
+  /** Set while a break timer is running: when it started, in milliseconds. */
+  breakStartedAt?: number;
+  /** The kind of break the running timer is for. */
+  breakType?: BreakType;
+  miles?: number;
+  expenses?: number;
+  /** Minutes spent traveling to this visit from the one before. */
+  travelMinutes?: number;
+  /** Set while the travel timer is running: when it started, in milliseconds. */
+  travelStartedAt?: number;
+};
+
+export type BreakType = 'Meal break' | 'Rest break';
+export const breakTypes: BreakType[] = ['Meal break', 'Rest break'];
+export type VisitBreak = { type: BreakType; minutes: number };
+
+/** Activities of daily living a caregiver can tick off for a visit. */
+export const adlList = [
+  'Bathing',
+  'Dressing',
+  'Grooming',
+  'Toileting',
+  'Moving and transfers',
+  'Meal preparation',
+  'Eating',
+  'Medication reminder',
+  'Light housekeeping',
+];
+
+/** A visit nobody is assigned to yet, offered to this caregiver. */
+export type OpenVisit = Pick<Visit, 'id' | 'client' | 'service' | 'day' | 'start' | 'end' | 'address'> & {
+  why: string;
 };
 
 export const caregiver = {
@@ -57,6 +98,11 @@ export const caregiver = {
 };
 
 const CLIENT = 'Emma Rodriguez';
+// Made-up addresses and phone numbers (555-01xx numbers are never real).
+const HOME = '1420 Maple Street, Missoula, MT 59801';
+const PHONE = '(406) 555-0142';
+const SECOND_CLIENT = 'Walter Brooks';
+const SECOND_HOME = '88 Cedar Lane, Missoula, MT 59802';
 const PERSONAL_CARE = 'CFC – Personal Care';
 const HOMEMAKER = 'CFC – Homemaker';
 
@@ -82,8 +128,13 @@ export function sameDay(a: Date, b: Date) {
  * Builds the demo visits around the given day, so the prototype always has
  * a visit in progress today, one clock-out to fix yesterday and notes to write.
  */
-export function buildVisits(today: Date): Visit[] {
+export function buildVisits(today: Date, now = new Date()): Visit[] {
   const t = startOfDay(today);
+  // Today's visits are placed around the current time, so the demo always has one visit that can be
+  // clocked out of now and a later one whose clock-in window has not opened yet.
+  const minute = Math.round((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
+  const endsSoon = Math.min(minute + 10, 24 * 60 - 5);
+  const startedAt = Math.max(0, endsSoon - 4 * 60);
   const monday = startOfWeek(t);
   const first = addDays(t, -3) < monday ? addDays(t, -3) : monday;
   const last = addDays(monday, 13);
@@ -98,13 +149,30 @@ export function buildVisits(today: Date): Visit[] {
       client: CLIENT,
       service: PERSONAL_CARE,
       day,
-      start: 8 * 60,
-      end: 12 * 60,
+      start: diff === 0 ? startedAt : 8 * 60,
+      end: diff === 0 ? endsSoon : 12 * 60,
       status: diff < 0 ? 'evv_verified' : diff === 0 ? 'in_progress' : 'scheduled',
-      clockIn: diff < 0 ? '8:00 AM' : diff === 0 ? '8:02 AM' : undefined,
+      clockIn: diff < 0 ? '8:00 AM' : diff === 0 ? formatTime(startedAt + 2) : undefined,
       clockOut: diff < 0 ? '12:00 PM' : undefined,
       needsNote: diff === -3 || diff === 0,
+      address: HOME,
+      phone: PHONE,
     });
+
+    // A second client later today, to travel to after the first visit.
+    if (diff === 0 && minute + 30 + 120 < 24 * 60) {
+      visits.push({
+        id: `${key}-next`,
+        client: SECOND_CLIENT,
+        service: HOMEMAKER,
+        day,
+        start: minute + 30,
+        end: minute + 30 + 120,
+        status: 'scheduled',
+        needsNote: false,
+        address: SECOND_HOME,
+      });
+    }
 
     if (diff === -1) {
       visits.push({
@@ -117,10 +185,39 @@ export function buildVisits(today: Date): Visit[] {
         status: 'missing_clock_out',
         clockIn: '3:01 PM',
         needsNote: true,
+        address: HOME,
+        phone: PHONE,
       });
     }
   }
   return visits;
+}
+
+/** Visits without a caregiver yet that suit this one. Made up for the demo. */
+export function buildOpenVisits(today: Date): OpenVisit[] {
+  const t = startOfDay(today);
+  return [
+    {
+      id: 'open-1',
+      client: 'Rosa Delgado',
+      service: PERSONAL_CARE,
+      day: addDays(t, 1),
+      start: 13 * 60,
+      end: 16 * 60,
+      address: '305 Orchard Avenue, Missoula, MT 59801',
+      why: 'Close to your morning visit',
+    },
+    {
+      id: 'open-2',
+      client: 'Harold Finch',
+      service: HOMEMAKER,
+      day: addDays(t, 2),
+      start: 14 * 60,
+      end: 17 * 60,
+      address: '17 Birchwood Court, Missoula, MT 59803',
+      why: 'Fits a free afternoon',
+    },
+  ];
 }
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

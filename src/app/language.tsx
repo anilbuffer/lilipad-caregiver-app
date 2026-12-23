@@ -12,7 +12,7 @@ import { Button, FadeIn, softWhite, Tap, Text } from '@/components/ui';
 import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/language';
 import { colors, headerGradient, shadow } from '@/theme';
 
-/** Shown after the welcome slides: pick a language, then go on to sign in. */
+/** Shown after the welcome slides: pick a language, then go on to the agency server number. */
 export default function Language() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -20,7 +20,7 @@ export default function Language() {
 
   function next() {
     saveLanguage(picked);
-    router.push('/login');
+    router.push('/server');
   }
 
   return (
@@ -41,13 +41,13 @@ export default function Language() {
             style={styles.back}>
             <ChevronLeft size={22} color={colors.white} />
           </Pressable>
-          <Text size={36} color={colors.white} style={styles.title} accessibilityRole="header">
+          <Text size={27} color={colors.white} style={styles.title} accessibilityRole="header">
             Select{'\n'}
-            <Text weight="bold" size={36} color={colors.mint}>
+            <Text weight="bold" size={27} color={colors.mint}>
               Language
             </Text>
           </Text>
-          <Text size={16} color={softWhite} style={styles.body}>
+          <Text size={15} color={softWhite} style={styles.body}>
             Choose your preferred language to continue.
           </Text>
         </View>
@@ -71,7 +71,7 @@ export default function Language() {
                   accessibilityLabel={l.name}
                   style={[styles.row, active && styles.rowActive]}>
                   <Flag code={l.code} />
-                  <Text weight={active ? 'bold' : 'medium'} size={17} color={colors.text} style={styles.name}>
+                  <Text weight={active ? 'bold' : 'medium'} size={16} color={colors.text} style={styles.name}>
                     {l.name}
                   </Text>
                   <View style={[styles.radio, active && styles.radioActive]}>
@@ -84,7 +84,7 @@ export default function Language() {
         </ScrollView>
 
         <View style={[styles.column, styles.bottom, { paddingBottom: insets.bottom + 22 }]}>
-          <Button label="Continue" iconAfter={ArrowRight} kind="dark" onPress={next} style={{ minHeight: 58 }} />
+          <Button label="Continue" iconAfter={ArrowRight} kind="dark" onPress={next} style={{ minHeight: 50 }} />
         </View>
       </View>
     </View>
@@ -108,8 +108,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 24,
   },
-  title: { lineHeight: 42, letterSpacing: -1.2 },
-  body: { lineHeight: 24, marginTop: 10 },
+  title: { lineHeight: 32, letterSpacing: -0.8 },
+  body: { lineHeight: 21, marginTop: 8 },
   sheet: {
     flex: 1,
     marginTop: -32,
@@ -122,8 +122,8 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    minHeight: 64,
+    gap: 12,
+    minHeight: 56,
     paddingHorizontal: 16,
     borderRadius: 20,
     backgroundColor: colors.fill,
