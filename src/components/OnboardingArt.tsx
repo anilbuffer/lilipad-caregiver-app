@@ -1,0 +1,396 @@
+import type { ReactElement, ReactNode } from 'react';
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+
+import { colors } from '@/theme';
+
+/**
+ * The three welcome pictures. Each one is drawn in two layers, back and front, so the screen can
+ * move them at different speeds. The back is light: soft glows, a field of dots and two orbits.
+ * The front is one glossy object on a lit floor with a few glass cards floating around it.
+ * Both layers are drawn in a 320 x 320 area, scaled to fit whole; the frame is a little taller
+ * than that, which keeps the main shapes clear of the fade at the bottom.
+ */
+export type SceneName = 'morning' | 'voice' | 'time';
+export type SceneLayer = 'back' | 'front';
+
+const ink = colors.header;
+const gold = '#FFD9A0';
+const shade = '#041B1C';
+const white = colors.white;
+
+export function Scene({ name, layer }: { name: SceneName; layer: SceneLayer }) {
+  const Layer = scenes[name][layer];
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 320 372" preserveAspectRatio="xMidYMid meet">
+      <Layer />
+    </Svg>
+  );
+}
+
+/** A four-point sparkle centered on x, y. */
+function Sparkle({ x, y, s, color = white, opacity = 0.7 }: { x: number; y: number; s: number; color?: string; opacity?: number }) {
+  const d = `M${x} ${y - s} Q${x} ${y} ${x + s} ${y} Q${x} ${y} ${x} ${y + s} Q${x} ${y} ${x - s} ${y} Q${x} ${y} ${x} ${y - s}Z`;
+  return <Path d={d} fill={color} opacity={opacity} />;
+}
+
+// A 13 x 13 grid of points; each scene shows the ones near its center, fading with distance.
+const grid = Array.from({ length: 169 }, (_, i) => ({ x: 16 + (i % 13) * 24, y: 16 + Math.floor(i / 13) * 24 }));
+
+/** The light behind a scene: three glows, a fading field of dots, two tilted orbits with a bead each. */
+function Backdrop({ id, cx, cy, warm }: { id: string; cx: number; cy: number; warm: { x: number; y: number } }) {
+  // A point on a tilted ellipse, for the bead that rides the orbit.
+  const bead = (rx: number, ry: number, tilt: number, at: number) => {
+    const t = (tilt * Math.PI) / 180;
+    const x = rx * Math.cos(at);
+    const y = ry * Math.sin(at);
+    return { x: cx + x * Math.cos(t) - y * Math.sin(t), y: cy + x * Math.sin(t) + y * Math.cos(t) };
+  };
+  const b1 = bead(134, 50, -18, -0.5);
+  const b2 = bead(108, 40, 24, 2.6);
+  return (
+    <>
+      <Defs>
+        <RadialGradient id={`${id}-a`} cx={cx} cy={cy} r={170} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.4} />
+          <Stop offset="0.55" stopColor={colors.mint} stopOpacity={0.12} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id={`${id}-b`} cx={warm.x} cy={warm.y} r={110} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.coral} stopOpacity={0.36} />
+          <Stop offset="1" stopColor={colors.coral} stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id={`${id}-c`} cx={320 - warm.x} cy={300} r={130} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor="#2FB896" stopOpacity={0.3} />
+          <Stop offset="1" stopColor="#2FB896" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={320 - warm.x} cy={300} r={130} fill={`url(#${id}-c)`} />
+      <Circle cx={warm.x} cy={warm.y} r={110} fill={`url(#${id}-b)`} />
+      <Circle cx={cx} cy={cy} r={170} fill={`url(#${id}-a)`} />
+      {grid.map((p) => {
+        const d = Math.hypot(p.x - cx, p.y - cy);
+        return d < 165 ? <Circle key={`${p.x}-${p.y}`} cx={p.x} cy={p.y} r={1.1} fill={white} opacity={0.24 * (1 - d / 165)} /> : null;
+      })}
+      <Ellipse cx={cx} cy={cy} rx={134} ry={50} transform={`rotate(-18 ${cx} ${cy})`} stroke={white} strokeOpacity={0.16} strokeWidth={1} fill="none" />
+      <Ellipse cx={cx} cy={cy} rx={108} ry={40} transform={`rotate(24 ${cx} ${cy})`} stroke={colors.mint} strokeOpacity={0.3} strokeWidth={1} strokeDasharray="2 7" strokeLinecap="round" fill="none" />
+      <Circle cx={b1.x} cy={b1.y} r={7} fill={colors.mint} opacity={0.25} />
+      <Circle cx={b1.x} cy={b1.y} r={3} fill={colors.mint} />
+      <Circle cx={b2.x} cy={b2.y} r={6} fill={gold} opacity={0.25} />
+      <Circle cx={b2.x} cy={b2.y} r={2.5} fill={gold} />
+    </>
+  );
+}
+
+/** The lit floor under the main object: a pool of light, two rings and the object's shadow. */
+function Floor({ id, cx, y }: { id: string; cx: number; y: number }) {
+  return (
+    <>
+      <Defs>
+        <RadialGradient id={`${id}-floor`} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.5} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Ellipse cx={cx} cy={y} rx={96} ry={20} fill={`url(#${id}-floor)`} />
+      <Ellipse cx={cx} cy={y} rx={78} ry={15} stroke={colors.mint} strokeOpacity={0.4} strokeWidth={1} fill="none" />
+      <Ellipse cx={cx} cy={y} rx={112} ry={23} stroke={colors.mint} strokeOpacity={0.16} strokeWidth={1} fill="none" />
+      <Ellipse cx={cx} cy={y} rx={30} ry={6} fill={shade} opacity={0.45} />
+    </>
+  );
+}
+
+/** A floating pane of frosted glass with a soft shadow and a bright top edge. */
+function GlassCard({
+  x,
+  y,
+  w,
+  h,
+  r = 16,
+  tilt = 0,
+  children,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r?: number;
+  tilt?: number;
+  children?: ReactNode;
+}) {
+  return (
+    <G transform={`rotate(${tilt} ${x + w / 2} ${y + h / 2})`}>
+      <Rect x={x + 4} y={y + 8} width={w} height={h} rx={r} fill={shade} opacity={0.28} />
+      <Rect x={x} y={y} width={w} height={h} rx={r} fill="#15524F" />
+      <Rect x={x} y={y} width={w} height={h} rx={r} fill={white} fillOpacity={0.16} stroke={white} strokeOpacity={0.42} strokeWidth={1} />
+      <Rect x={x + r} y={y + 0.6} width={w - 2 * r} height={1.2} rx={0.6} fill={white} opacity={0.7} />
+      {children}
+    </G>
+  );
+}
+
+/** A small glossy ball, used as an accent. */
+function Bead({ id, x, y, r, from, to }: { id: string; x: number; y: number; r: number; from: string; to: string }) {
+  return (
+    <>
+      <Defs>
+        <RadialGradient id={id} cx="35%" cy="30%" r="75%">
+          <Stop offset="0" stopColor={from} />
+          <Stop offset="1" stopColor={to} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={x} cy={y} r={r * 1.9} fill={to} opacity={0.18} />
+      <Circle cx={x} cy={y} r={r} fill={`url(#${id})`} />
+    </>
+  );
+}
+
+// 1. Before the visit: a glossy pin for the client's home, the visit time and the week.
+
+function MorningBack() {
+  return (
+    <>
+      <Backdrop id="m" cx={160} cy={150} warm={{ x: 262, y: 70 }} />
+      <Sparkle x={52} y={70} s={7} color={gold} opacity={0.9} />
+      <Sparkle x={286} y={182} s={5} opacity={0.5} />
+      <Sparkle x={44} y={266} s={4} opacity={0.4} />
+    </>
+  );
+}
+
+function MorningFront() {
+  return (
+    <>
+      <Defs>
+        <LinearGradient id="m-pin" x1="0.2" y1="0" x2="0.8" y2="1">
+          <Stop offset="0" stopColor="#A6F5DA" />
+          <Stop offset="0.45" stopColor="#2FCFA8" />
+          <Stop offset="1" stopColor="#0B8F73" />
+        </LinearGradient>
+      </Defs>
+      <Floor id="m" cx={160} y={262} />
+
+      {/* The pin, with the client's home in it */}
+      <Path d="M160 246 C160 246 110 190 110 138 A50 50 0 1 1 210 138 C210 190 160 246 160 246 Z" fill="url(#m-pin)" />
+      <Path d="M160 246 C160 246 110 190 110 138 A50 50 0 1 1 210 138 C210 190 160 246 160 246 Z" stroke={white} strokeOpacity={0.5} strokeWidth={1.2} fill="none" />
+      <Ellipse cx={138} cy={112} rx={11} ry={22} transform="rotate(32 138 112)" fill={white} opacity={0.3} />
+      <Circle cx={160} cy={138} r={30} fill={white} />
+      <Path d="M144 139 L160 124 L176 139 V153 H165 V143 H155 V153 H144 Z" fill={ink} stroke={ink} strokeWidth={3} strokeLinejoin="round" />
+      <Circle cx={160} cy={134} r={2.2} fill={colors.mint} />
+
+      {/* Visit time */}
+      <GlassCard x={206} y={66} w={96} h={46} tilt={7}>
+        <Circle cx={228} cy={89} r={10} stroke={colors.mint} strokeWidth={2.4} fill="none" />
+        <Path d="M228 83.5 V89 L232 91.5" stroke={colors.mint} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <Rect x={246} y={80} width={42} height={7} rx={3.5} fill={white} opacity={0.95} />
+        <Rect x={246} y={93} width={28} height={5} rx={2.5} fill={white} opacity={0.5} />
+      </GlassCard>
+
+      {/* The week, with today lit */}
+      <GlassCard x={18} y={176} w={104} h={56} tilt={-7}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <Rect key={i} x={30 + i * 17} y={190} width={12} height={28} rx={6} fill={i === 2 ? colors.mint : white} opacity={i === 2 ? 1 : 0.28} />
+        ))}
+      </GlassCard>
+
+      <Bead id="m-bead" x={250} y={206} r={9} from="#FFC9B5" to={colors.coral} />
+    </>
+  );
+}
+
+// 2. During the visit: the caregiver speaks and the words become a checked note.
+
+const bars = [16, 38, 24, 54, 32];
+
+function VoiceBack() {
+  return (
+    <>
+      <Backdrop id="v" cx={160} cy={176} warm={{ x: 60, y: 76 }} />
+      <Sparkle x={274} y={108} s={6} color={colors.coral} opacity={0.9} />
+      <Sparkle x={40} y={250} s={4} opacity={0.4} />
+      <Sparkle x={280} y={282} s={5} opacity={0.45} />
+    </>
+  );
+}
+
+function VoiceFront() {
+  return (
+    <>
+      <Defs>
+        <RadialGradient id="v-orb" cx="36%" cy="28%" r="80%">
+          <Stop offset="0" stopColor="#B4F7E0" />
+          <Stop offset="0.4" stopColor="#22CFA8" />
+          <Stop offset="1" stopColor="#0A7A63" />
+        </RadialGradient>
+        <LinearGradient id="v-bar" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#A6F5DA" />
+          <Stop offset="1" stopColor={colors.teal} />
+        </LinearGradient>
+      </Defs>
+      <Floor id="v" cx={160} y={268} />
+
+      {/* Sound bars on both sides of the microphone */}
+      {bars.map((h, i) => (
+        <Rect key={`l${i}`} x={30 + i * 15} y={180 - h / 2} width={8} height={h} rx={4} fill="url(#v-bar)" opacity={0.4 + i * 0.15} />
+      ))}
+      {bars.map((h, i) => (
+        <Rect key={`r${i}`} x={282 - i * 15} y={180 - h / 2} width={8} height={h} rx={4} fill="url(#v-bar)" opacity={0.4 + i * 0.15} />
+      ))}
+
+      {/* Microphone */}
+      <Circle cx={160} cy={180} r={66} fill={white} opacity={0.08} />
+      <Circle cx={160} cy={180} r={56} fill="url(#v-orb)" />
+      <Circle cx={160} cy={180} r={56} stroke={white} strokeOpacity={0.5} strokeWidth={1.2} fill="none" />
+      <Ellipse cx={138} cy={152} rx={11} ry={20} transform="rotate(38 138 152)" fill={white} opacity={0.3} />
+      <Rect x={150} y={154} width={20} height={34} rx={10} fill={white} />
+      <Path d="M142 179 a18 18 0 0 0 36 0" stroke={white} strokeWidth={4} strokeLinecap="round" fill="none" />
+      <Line x1={160} y1={197} x2={160} y2={206} stroke={white} strokeWidth={4} strokeLinecap="round" />
+      <Line x1={150} y1={206} x2={170} y2={206} stroke={white} strokeWidth={4} strokeLinecap="round" />
+
+      {/* The note the words turn into */}
+      <GlassCard x={90} y={34} w={140} h={72} tilt={-5}>
+        <Rect x={106} y={52} width={64} height={7} rx={3.5} fill={white} opacity={0.95} />
+        <Rect x={106} y={68} width={106} height={6} rx={3} fill={white} opacity={0.5} />
+        <Rect x={106} y={82} width={82} height={6} rx={3} fill={white} opacity={0.5} />
+        <Circle cx={226} cy={38} r={15} fill={colors.mint} stroke={white} strokeWidth={2.5} />
+        <Path d="M219 38 l5 5 l9 -10" stroke={ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </GlassCard>
+
+      {/* The coach */}
+      <GlassCard x={206} y={238} w={86} h={34} r={17} tilt={5}>
+        <Sparkle x={224} y={255} s={7} color={gold} opacity={1} />
+        <Rect x={238} y={251} width={40} height={7} rx={3.5} fill={white} opacity={0.9} />
+      </GlassCard>
+    </>
+  );
+}
+
+// 3. After the visit: the missing clock-out is put right and Compliance approves it.
+
+const ticks = Array.from({ length: 12 }, (_, i) => {
+  const a = (i * Math.PI) / 6;
+  return { i, x1: 156 + 68 * Math.cos(a), y1: 168 + 68 * Math.sin(a), x2: 156 + 75 * Math.cos(a), y2: 168 + 75 * Math.sin(a) };
+});
+
+function TimeBack() {
+  return (
+    <>
+      <Backdrop id="t" cx={156} cy={168} warm={{ x: 266, y: 64 }} />
+      <Sparkle x={48} y={118} s={6} opacity={0.5} />
+      <Sparkle x={290} y={170} s={4} opacity={0.4} />
+      <Sparkle x={64} y={282} s={4} opacity={0.35} />
+    </>
+  );
+}
+
+function TimeFront() {
+  return (
+    <>
+      <Defs>
+        <RadialGradient id="t-face" cx="36%" cy="26%" r="85%">
+          <Stop offset="0" stopColor="#2A8F82" />
+          <Stop offset="0.5" stopColor="#12544F" />
+          <Stop offset="1" stopColor="#082C2E" />
+        </RadialGradient>
+        <LinearGradient id="t-arc" x1="1" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#A6F5DA" />
+          <Stop offset="1" stopColor={colors.teal} />
+        </LinearGradient>
+        <LinearGradient id="t-badge" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#5EE0B5" />
+          <Stop offset="1" stopColor="#0B8F73" />
+        </LinearGradient>
+      </Defs>
+      <Floor id="t" cx={156} y={272} />
+
+      {/* Clock: the worked hours run from 3 to 7, and the coral dot is the clock-out that was missing */}
+      <Circle cx={156} cy={168} r={96} fill={white} opacity={0.08} />
+      <Circle cx={156} cy={168} r={86} fill="url(#t-face)" />
+      <Circle cx={156} cy={168} r={86} stroke={white} strokeOpacity={0.45} strokeWidth={1.4} fill="none" />
+      <Ellipse cx={120} cy={118} rx={14} ry={30} transform="rotate(40 120 118)" fill={white} opacity={0.14} />
+      {ticks.map((t) => (
+        <Line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={white} strokeOpacity={t.i % 3 === 0 ? 0.95 : 0.4} strokeWidth={3} strokeLinecap="round" />
+      ))}
+      <Path d="M210 168 A54 54 0 0 1 129 214.8" stroke={colors.mint} strokeOpacity={0.3} strokeWidth={20} strokeLinecap="round" fill="none" />
+      <Path d="M210 168 A54 54 0 0 1 129 214.8" stroke="url(#t-arc)" strokeWidth={10} strokeLinecap="round" fill="none" />
+      <Line x1={156} y1={168} x2={156} y2={114} stroke={white} strokeWidth={4.5} strokeLinecap="round" />
+      <Line x1={156} y1={168} x2={138.5} y2={198.3} stroke={white} strokeWidth={6} strokeLinecap="round" />
+      <Circle cx={129} cy={214.8} r={8.5} fill={colors.coral} stroke={white} strokeWidth={3} />
+      <Circle cx={156} cy={168} r={7} fill={colors.mint} />
+      <Circle cx={156} cy={168} r={2.6} fill={ink} />
+
+      {/* Approved */}
+      <Circle cx={240} cy={238} r={38} fill={colors.mint} opacity={0.2} />
+      <Circle cx={240} cy={238} r={31} fill="url(#t-badge)" stroke={white} strokeWidth={3.5} />
+      <Path d="M240 220 l15 5.5 v10.5 c0 9.5 -6.5 16 -15 19 c-8.5 -3 -15 -9.5 -15 -19 v-10.5 z" fill={white} />
+      <Path d="M233 238 l5 5 l9 -10" stroke={colors.teal} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+
+      {/* The correction on its way */}
+      <GlassCard x={16} y={40} w={98} h={46} tilt={-7}>
+        <Path d="M30 66 L54 54 L46 76 L42 67 Z" fill={white} />
+        <Rect x={62} y={55} width={38} height={7} rx={3.5} fill={white} opacity={0.95} />
+        <Rect x={62} y={68} width={26} height={5} rx={2.5} fill={white} opacity={0.5} />
+      </GlassCard>
+
+      <Bead id="t-bead" x={266} y={84} r={8} from="#FFF1D6" to={gold} />
+    </>
+  );
+}
+
+const scenes: Record<SceneName, Record<SceneLayer, () => ReactElement>> = {
+  morning: { back: MorningBack, front: MorningFront },
+  voice: { back: VoiceBack, front: VoiceFront },
+  time: { back: TimeBack, front: TimeFront },
+};
+
+/** The backdrop behind the logo on the sign-in screen: a glow, rings, sparkles and two hills. */
+export function HeroArt() {
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid meet">
+      <Defs>
+        <RadialGradient id="h-glow" cx="160" cy="116" r="160" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.36} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id="h-hill" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#1E8A78" />
+          <Stop offset="1" stopColor="#12584F" />
+        </LinearGradient>
+      </Defs>
+      <Circle cx={160} cy={116} r={160} fill="url(#h-glow)" />
+      <Circle cx={160} cy={116} r={64} stroke={colors.mint} strokeWidth={1.5} fill="none" opacity={0.32} />
+      <Circle cx={160} cy={116} r={96} stroke={colors.mint} strokeWidth={1.5} fill="none" opacity={0.18} />
+      <Circle cx={160} cy={116} r={130} stroke={colors.mint} strokeWidth={1.5} fill="none" opacity={0.09} />
+      <Sparkle x={50} y={74} s={7} color={gold} opacity={0.9} />
+      <Sparkle x={272} y={60} s={5} opacity={0.5} />
+      <Sparkle x={288} y={150} s={4} color={colors.coral} opacity={0.9} />
+      <Sparkle x={34} y={168} s={4} opacity={0.4} />
+      <Path d="M-600 236 L-40 236 C40 206 110 224 170 230 C230 236 280 212 360 224 L920 224 L920 900 L-600 900 Z" fill="#14605A" />
+      <Path d="M-600 266 L-40 266 C60 246 150 256 210 262 C262 266 300 254 360 260 L920 260 L920 900 L-600 900 Z" fill="url(#h-hill)" />
+    </Svg>
+  );
+}
+
+/** Clean light behind the top of a signed-in screen: three soft glows and nothing else, so text stays clear. */
+export function HeroGlow() {
+  return (
+    <Svg width="100%" height="100%">
+      <Defs>
+        <RadialGradient id="hg-mint" cx="92%" cy="0%" r="75%">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.42} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id="hg-teal" cx="0%" cy="100%" r="70%">
+          <Stop offset="0" stopColor="#2FB896" stopOpacity={0.34} />
+          <Stop offset="1" stopColor="#2FB896" stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id="hg-coral" cx="100%" cy="82%" r="46%">
+          <Stop offset="0" stopColor={colors.coral} stopOpacity={0.2} />
+          <Stop offset="1" stopColor={colors.coral} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#hg-teal)" />
+      <Rect width="100%" height="100%" fill="url(#hg-coral)" />
+      <Rect width="100%" height="100%" fill="url(#hg-mint)" />
+    </Svg>
+  );
+}

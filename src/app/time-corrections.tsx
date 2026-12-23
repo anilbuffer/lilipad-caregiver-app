@@ -12,11 +12,11 @@ export default function TimeCorrections() {
   const pending = visits.filter((v) => v.status === 'correction_pending');
 
   return (
-    <Screen title="Fix my clock times" back>
-      <Text size={type.body} color={colors.body}>
-        Forgot to clock out? Send the right time. Compliance checks it and approves.
-      </Text>
-
+    <Screen
+      back
+      eyebrow="Clock times"
+      title="Fix my clock times"
+      intro="Forgot to clock out? Send the right time. Compliance checks it and approves.">
       {timesToFix.length === 0 && pending.length === 0 ? (
         <Message icon={CircleCheck} tone="green" title="Nothing to fix" line="All your clock times are complete." />
       ) : null}
@@ -67,6 +67,7 @@ function FixCard({ visit }: { visit: Visit }) {
   const { sendCorrection } = useStore();
   const [time, setTime] = useState(formatTime(visit.end));
   const [reason, setReason] = useState('');
+  const [focus, setFocus] = useState<'time' | 'reason' | null>(null);
   const ready = time.trim().length > 0 && reason.trim().length > 0;
 
   return (
@@ -81,7 +82,9 @@ function FixCard({ visit }: { visit: Visit }) {
           placeholder="7:00 PM"
           placeholderTextColor={colors.empty}
           accessibilityLabel="Clock-out time"
-          style={styles.input}
+          onFocus={() => setFocus('time')}
+          onBlur={() => setFocus(null)}
+          style={[styles.input, focus === 'time' && styles.inputFocus]}
         />
         <Label style={{ marginTop: 14 }}>Why was it missed?</Label>
         <TextInput
@@ -91,7 +94,9 @@ function FixCard({ visit }: { visit: Visit }) {
           placeholder="For example: my phone had no signal"
           placeholderTextColor={colors.empty}
           accessibilityLabel="Reason"
-          style={[styles.input, styles.reason]}
+          onFocus={() => setFocus('reason')}
+          onBlur={() => setFocus(null)}
+          style={[styles.input, styles.reason, focus === 'reason' && styles.inputFocus]}
         />
         <Button
           label="Send correction"
@@ -110,6 +115,8 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   body: { padding: space.card },
   input: {
+    // No browser focus ring; the teal border shows focus instead.
+    outlineWidth: 0,
     minHeight: touch,
     fontFamily: fonts.regular,
     fontSize: 16,
@@ -121,5 +128,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  inputFocus: { borderColor: colors.teal, boxShadow: '0 0 0 4px rgba(14,163,131,0.12)' },
   reason: { minHeight: 84, textAlignVertical: 'top' },
 });

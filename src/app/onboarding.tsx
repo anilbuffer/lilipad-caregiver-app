@@ -1,9 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowDown, ArrowRight, CircleCheck, Clock, MapPin, Mic } from 'lucide-react-native';
-import { useRef, useState, type ReactNode } from 'react';
+import { ArrowRight } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,32 +18,40 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/Logo';
-import { Button, Card, NumberTile, StatusTag, Text, type ScrollRef } from '@/components/ui';
+import { Scene, type SceneName } from '@/components/OnboardingArt';
+import { Tap, Text, type ScrollRef } from '@/components/ui';
 import { markOnboardingSeen } from '@/onboardingSeen';
-import { colors, pageGradient, space, type } from '@/theme';
+import { colors, fonts, headerGradient, shadow, type } from '@/theme';
 
-type Slide = { key: string; title: string; body: string; art: ReactNode };
+/** The headline is one line: `lead` in light white type, then `accent` in bold mint. */
+type Slide = { key: SceneName; lead: string; accent: string; body: string };
 
+// The three slides follow one visit: before, during and after.
 const slides: Slide[] = [
   {
-    key: 'day',
-    title: 'Your day, in one place',
-    body: "See today's visits, your week ahead and what still needs doing.",
-    art: <DayArt />,
+    key: 'morning',
+    lead: 'Welcome to',
+    accent: 'LiliPad OS',
+    body: 'Your whole day, in one place.',
   },
   {
-    key: 'notes',
-    title: 'Say it, don’t type it',
-    body: 'Dictate your care note. The AI coach checks the wording, and you approve it.',
-    art: <NotesArt />,
+    key: 'voice',
+    lead: 'Say it,',
+    accent: 'don’t type it',
+    body: 'Speak your care note. You approve it.',
   },
   {
-    key: 'times',
-    title: 'Forgot to clock out?',
-    body: 'Send the right time in a few taps. Compliance checks it and approves.',
-    art: <TimesArt />,
+    key: 'time',
+    lead: 'Forgot to',
+    accent: 'clock out?',
+    body: 'Fix it in a few taps.',
   },
 ];
+
+const native = Platform.OS !== 'web';
+// The whole screen is one deep teal; the picture melts into it at the bottom.
+const deep = '#072628';
+const soft = 'rgba(255,255,255,0.72)';
 
 export default function Onboarding() {
   const router = useRouter();
@@ -48,13 +59,27 @@ export default function Onboarding() {
   const { width } = useWindowDimensions();
   const pager = useRef<ScrollRef>(null);
   const [index, setIndex] = useState(0);
-  // A sideways list does not stretch its pages to full height, so the height is measured.
+  // On a phone a sideways list does not stretch its pages to full height, so the height is measured.
+  // In a browser the measurement can go stale when the window changes, so the pages use 100% there.
   const [height, setHeight] = useState(0);
   const last = index === slides.length - 1;
 
+  // useAnimatedValue is missing on web, so the values are kept in state.
+  const [scrollX] = useState(() => new Animated.Value(0));
+  const [float] = useState(() => new Animated.Value(0));
+
+  // The front of each picture drifts up and down slowly.
+  useEffect(() => {
+    const step = (toValue: number) =>
+      Animated.timing(float, { toValue, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: native });
+    const loop = Animated.loop(Animated.sequence([step(1), step(0)]));
+    loop.start();
+    return () => loop.stop();
+  }, [float]);
+
   function finish() {
     markOnboardingSeen();
-    router.replace('/login');
+    router.replace('/language');
   }
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -67,179 +92,184 @@ export default function Onboarding() {
     pager.current?.scrollTo({ x: (index + 1) * width, animated: true });
   }
 
+  const drift = float.interpolate({ inputRange: [0, 1], outputRange: [-5, 5] });
+
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
-      <LinearGradient {...pageGradient} style={StyleSheet.absoluteFill} />
-
-      <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
-        <LogoMark width={56} />
-        {last ? null : (
-          <Pressable onPress={finish} accessibilityRole="button" hitSlop={12} style={styles.skip}>
-            <Text weight="semibold" size={type.body} color={colors.tealDark}>
-              Skip
-            </Text>
-          </Pressable>
-        )}
-      </View>
+      <StatusBar style="light" />
 
       <ScrollView
         ref={pager}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onScroll={onScroll}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+          useNativeDriver: false,
+          listener: onScroll,
+        })}
         scrollEventThrottle={16}
         onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+        contentContainerStyle={native ? undefined : styles.fill}
         style={{ flex: 1 }}>
-        {slides.map((s) => (
-          <View key={s.key} style={[styles.slide, { width, height }]}>
-            <View style={styles.art}>{s.art}</View>
-            <Text weight="bold" size={28} color={colors.text} style={styles.title} accessibilityRole="header">
-              {s.title}
-            </Text>
-            <Text size={17} color={colors.body} style={styles.body}>
-              {s.body}
-            </Text>
-          </View>
-        ))}
+        {slides.map((s, i) => {
+          // -1 while this slide waits on the right, 0 when it is on screen, 1 once it has left.
+          const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
+          const move = (px: number) => scrollX.interpolate({ inputRange, outputRange: [px, 0, -px], extrapolate: 'clamp' });
+          const fade = scrollX.interpolate({ inputRange, outputRange: [0, 1, 0], extrapolate: 'clamp' });
+          return (
+            <View key={s.key} style={{ width, height: native ? height : '100%' }}>
+              {/* The picture's color runs edge to edge under the status bar and melts into the page color.
+                  The drawing itself starts below the logo and Skip, so they never sit on top of it. */}
+              <LinearGradient {...headerGradient} style={styles.hero}>
+                <Animated.View style={[styles.layer, { top: insets.top + 64, transform: [{ translateX: move(-18) }] }]}>
+                  <Scene name={s.key} layer="back" />
+                </Animated.View>
+                <Animated.View
+                  style={[styles.layer, { top: insets.top + 64, transform: [{ translateX: move(44) }, { translateY: drift }] }]}>
+                  <Scene name={s.key} layer="front" />
+                </Animated.View>
+                <LinearGradient
+                  colors={['rgba(7,38,40,0)', 'rgba(7,38,40,0.78)', deep]}
+                  locations={[0, 0.6, 1]}
+                  style={styles.heroFade}
+                />
+              </LinearGradient>
+
+              <Animated.View style={[styles.copy, { opacity: fade, transform: [{ translateX: move(36) }] }]}>
+                {/* One line; on a narrow phone the type shrinks to fit instead of wrapping. */}
+                <Text
+                  size={30}
+                  color={colors.white}
+                  style={styles.title}
+                  accessibilityRole="header"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}>
+                  {s.lead}{' '}
+                  <Text weight="bold" size={30} color={colors.mint}>
+                    {s.accent}
+                  </Text>
+                </Text>
+                <Text weight="regular" size={17} color={soft} style={styles.body}>
+                  {s.body}
+                </Text>
+              </Animated.View>
+            </View>
+          );
+        })}
       </ScrollView>
 
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
+      {/* Over the picture: the mark on the left, Skip on the right. */}
+      <View style={[styles.top, { top: insets.top + 10 }]} pointerEvents="box-none">
+        <View style={styles.mark}>
+          <LogoMark width={44} />
+        </View>
+        {last ? null : (
+          <Pressable onPress={finish} accessibilityRole="button" hitSlop={12} style={styles.skip}>
+            <Text weight="semibold" size={type.helper} color={colors.white}>
+              Skip
+            </Text>
+          </Pressable>
+        )}
+      </View>
+
+      {/* Dots on the left, the way forward on the right. */}
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + 26 }]}>
         <View style={styles.dots} accessibilityLabel={`Step ${index + 1} of ${slides.length}`}>
-          {slides.map((s, i) => (
-            <View key={s.key} style={[styles.dot, i === index && styles.dotActive]} />
-          ))}
+          {slides.map((s, i) => {
+            const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
+            return (
+              <Animated.View
+                key={s.key}
+                style={[
+                  styles.dot,
+                  {
+                    width: scrollX.interpolate({ inputRange, outputRange: [7, 30, 7], extrapolate: 'clamp' }),
+                    backgroundColor: scrollX.interpolate({
+                      inputRange,
+                      outputRange: ['rgba(255,255,255,0.28)', colors.mint, 'rgba(255,255,255,0.28)'],
+                      extrapolate: 'clamp',
+                    }),
+                  },
+                ]}
+              />
+            );
+          })}
         </View>
-        <Button
-          label={last ? 'Get started' : 'Next'}
-          iconAfter={ArrowRight}
-          kind={last ? 'dark' : 'main'}
+        <Tap
           onPress={next}
-          style={{ minHeight: 52 }}
-        />
+          accessibilityLabel={last ? 'Get started' : 'Next'}
+          style={[styles.go, last && styles.goWide]}
+          pressedStyle={{ backgroundColor: colors.white }}>
+          {last ? <Text style={styles.goLabel}>Get started</Text> : null}
+          <ArrowRight size={24} color={colors.header} />
+        </Tap>
       </View>
-    </View>
-  );
-}
-
-/** Small copies of the app's own pieces, used as the picture on each slide. */
-function DayArt() {
-  return (
-    <View style={styles.artBox}>
-      <View style={styles.tiles}>
-        <NumberTile label="Visits today" value="1" line="8:00 AM" tone="blue" />
-        <NumberTile label="Notes to write" value="3" line="Write them today" tone="amber" />
-      </View>
-      <Card style={styles.artCard}>
-        <View style={styles.row}>
-          <Text weight="semibold" size={type.cardTitle} color={colors.text} style={{ flex: 1 }}>
-            Your client
-          </Text>
-          <StatusTag label="In progress" tone="blue" />
-        </View>
-        <View style={styles.line}>
-          <MapPin size={15} color={colors.secondary} />
-          <Text size={type.body} color={colors.secondary}>
-            Personal Care
-          </Text>
-        </View>
-        <View style={styles.line}>
-          <Clock size={15} color={colors.secondary} />
-          <Text size={type.body} color={colors.secondary}>
-            8:00 AM – 12:00 PM
-          </Text>
-        </View>
-      </Card>
-    </View>
-  );
-}
-
-function NotesArt() {
-  return (
-    <View style={[styles.artBox, { alignItems: 'center' }]}>
-      <View style={styles.micRing}>
-        <View style={styles.mic}>
-          <Mic size={40} color={colors.white} />
-        </View>
-      </View>
-      <Card style={[styles.artCard, styles.coach]}>
-        <CircleCheck size={20} color={colors.teal} />
-        <View style={{ flex: 1 }}>
-          <Text weight="bold" size={type.body} color={colors.text}>
-            AI coach
-          </Text>
-          <Text size={type.helper} color={colors.secondary}>
-            The wording looks good
-          </Text>
-        </View>
-      </Card>
-    </View>
-  );
-}
-
-function TimesArt() {
-  return (
-    <View style={[styles.artBox, { alignItems: 'center' }]}>
-      <Card style={[styles.artCard, styles.timeRow]}>
-        <Text weight="semibold" size={type.body} color={colors.text} style={{ flex: 1 }}>
-          3:00 PM – 7:00 PM
-        </Text>
-        <StatusTag label="Missing clock-out" tone="red" />
-      </Card>
-      <ArrowDown size={22} color={colors.empty} />
-      <Card style={[styles.artCard, styles.timeRow]}>
-        <Text weight="semibold" size={type.body} color={colors.text} style={{ flex: 1 }}>
-          3:00 PM – 7:00 PM
-        </Text>
-        <StatusTag label="Correction pending" tone="amber" />
-      </Card>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.cream },
+  root: { flex: 1, backgroundColor: deep },
+  fill: { height: '100%' },
+  // The picture takes all the room the words do not need.
+  hero: { flex: 1, overflow: 'hidden' },
+  layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  heroFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '22%' },
+  // The words sit at the bottom of the page, right above the dots.
+  copy: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 26, marginTop: -22 },
+  title: { lineHeight: 38, letterSpacing: -0.9, textAlign: 'center' },
+  body: { lineHeight: 25, marginTop: 10, textAlign: 'center' },
   top: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    minHeight: 56,
   },
-  skip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
-  slide: { paddingHorizontal: 24, paddingBottom: 8 },
-  art: { flex: 1, justifyContent: 'center' },
-  title: { lineHeight: 34 },
-  body: { lineHeight: 25, marginTop: 10 },
-  bottom: { paddingHorizontal: 24, paddingTop: 20, gap: 20 },
-  dots: { flexDirection: 'row', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.border },
-  dotActive: { width: 24, backgroundColor: colors.teal },
-
-  artBox: { gap: space.gap },
-  tiles: { flexDirection: 'row', gap: space.gap },
-  artCard: { alignSelf: 'stretch', padding: space.card, gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  micRing: {
-    width: 136,
-    height: 136,
-    borderRadius: 68,
-    backgroundColor: colors.tealSoft,
+  mark: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
+    boxShadow: shadow.dark,
   },
-  mic: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: colors.teal,
+  skip: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  bottom: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 28,
+    paddingTop: 6,
+  },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { height: 7, borderRadius: 4 },
+  // A mint circle with an arrow; on the last slide it widens to hold "Get started".
+  go: {
+    height: 64,
+    minWidth: 64,
+    borderRadius: 32,
+    backgroundColor: colors.mint,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0 6px 16px rgba(14,163,131,0.3)',
+    gap: 10,
+    boxShadow: '0 10px 28px rgba(94,224,181,0.35)',
   },
-  coach: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  goWide: { paddingHorizontal: 26 },
+  goLabel: { fontFamily: fonts.bold, fontSize: 17, color: colors.header },
 });

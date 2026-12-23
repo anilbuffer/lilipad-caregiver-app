@@ -49,16 +49,32 @@ export const fonts = {
   bold: 'Inter_700Bold',
 } as const;
 
+/** The dark teal bar at the top of every signed-in screen. */
+export const headerGradient = {
+  colors: ['#0F5A55', '#0B3B3C', '#082C2E'] as const,
+  locations: [0, 0.55, 1] as const,
+  start: { x: 0, y: 0 },
+  end: { x: 1, y: 1 },
+};
+
 // Phone sizes: larger than the portal's 12-13 px.
 export const type = {
-  pageTitle: 22,
-  cardTitle: 16,
+  pageTitle: 26,
+  cardTitle: 17,
   body: 15,
   helper: 13,
   label: 12,
-  bigNumber: 22,
+  bigNumber: 26,
 } as const;
 
-export const radius = { card: 12, control: 8, tag: 6 } as const;
-export const space = { gap: 10, card: 16, page: 16 } as const;
-export const touch = 48;
+export const radius = { card: 20, control: 14, tag: 999 } as const;
+export const space = { gap: 12, card: 18, page: 20 } as const;
+export const touch = 52;
+
+// Soft, teal-tinted shadows: a tight one for the edge and a wide one for depth.
+export const shadow = {
+  card: '0 1px 2px rgba(11,59,60,0.05), 0 10px 28px rgba(11,59,60,0.07)',
+  lift: '0 2px 6px rgba(11,59,60,0.06), 0 22px 48px rgba(11,59,60,0.14)',
+  teal: '0 8px 20px rgba(14,163,131,0.32)',
+  dark: '0 8px 20px rgba(11,59,60,0.28)',
+} as const;

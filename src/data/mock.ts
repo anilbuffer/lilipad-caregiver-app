@@ -53,7 +53,7 @@ export const caregiver = {
   name: 'Maria Santos, CNA',
   role: 'Caregiver',
   initials: 'MS',
-  email: 'maria@lilisare.com',
+  email: 'maria@lilipados.com',
 };
 
 const CLIENT = 'Emma Rodriguez';

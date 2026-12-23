@@ -1,5 +1,6 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { CircleCheck, Clock, MapPin, Sparkles, Square } from 'lucide-react-native';
+import { CalendarClock, ChevronRight, CircleCheck, Clock, MapPin, Sparkles, Square } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,58 +9,78 @@ import {
   Card,
   CardHeader,
   Divider,
+  GlassTile,
   Message,
-  NumberTile,
-  PageTitle,
   Screen,
   StatusTag,
+  Tap,
   Text,
 } from '@/components/ui';
-import { caregiver, formatDay, formatRange, formatTime, statusLabel, statusTone } from '@/data/mock';
+import { formatDay, formatRange, formatTime, statusLabel, statusTone } from '@/data/mock';
 import { useStore } from '@/store';
-import { colors, space, touch, type } from '@/theme';
+import { colors, shadow, space, touch, type } from '@/theme';
+
+const gold = '#FFD9A0';
 
 export default function Today() {
   const router = useRouter();
   const { today, todayVisits, nextVisit, notesToWrite, timesToFix, clockOut } = useStore();
   const [clockedOutAt, setClockedOutAt] = useState<string | null>(null);
 
-  return (
-    <Screen>
-      <PageTitle title={`Good day, ${caregiver.firstName}`} chip={formatDay(today)} />
+  const count = todayVisits.length;
+  const first = todayVisits[0];
 
-      <View style={styles.tiles}>
-        <NumberTile
-          label="Visits today"
-          value={String(todayVisits.length)}
-          line={todayVisits[0]?.client ?? 'No visits'}
-          tone="blue"
-        />
-        <NumberTile
-          label="Next visit"
-          value={nextVisit ? formatDay(nextVisit.day) : '—'}
-          line={nextVisit ? `${formatTime(nextVisit.start)} · ${nextVisit.client}` : 'Nothing scheduled'}
-          tone="purple"
-          onPress={() => router.navigate('/schedule')}
-        />
-      </View>
-      <View style={styles.tiles}>
-        <NumberTile
+  // The day at a glance, on the dark teal picture.
+  const hero = (
+    <>
+      {/* The next visit is the one white card on the picture, so it is the first thing seen. */}
+      <Tap onPress={() => router.navigate('/schedule')} style={styles.next}>
+        <LinearGradient colors={['#22CFA8', colors.teal]} style={styles.nextIcon}>
+          <CalendarClock size={22} color={colors.white} />
+        </LinearGradient>
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight="bold" size={11} color={colors.tealDark} style={styles.caps}>
+            Next visit
+          </Text>
+          <Text weight="bold" size={19} color={colors.text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {nextVisit ? `${formatDay(nextVisit.day)} · ${formatTime(nextVisit.start)}` : 'Nothing scheduled'}
+          </Text>
+          {nextVisit ? (
+            <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
+              {nextVisit.client}
+            </Text>
+          ) : null}
+        </View>
+        <View style={styles.nextGo}>
+          <ChevronRight size={18} color={colors.tealDark} />
+        </View>
+      </Tap>
+
+      <View style={styles.glassRow}>
+        <GlassTile
           label="Notes to write"
           value={String(notesToWrite.length)}
           line={notesToWrite.length ? 'Write them today' : 'All written'}
-          tone={notesToWrite.length ? 'amber' : 'green'}
+          color={notesToWrite.length ? gold : colors.mint}
           onPress={() => router.navigate('/notes')}
         />
-        <NumberTile
+        <GlassTile
           label="Times to fix"
           value={String(timesToFix.length)}
           line={timesToFix.length ? 'Missing clock-out' : 'Nothing to fix'}
-          tone={timesToFix.length ? 'red' : 'green'}
+          color={timesToFix.length ? '#FFB199' : colors.mint}
           onPress={() => router.navigate('/time-corrections')}
         />
       </View>
+    </>
+  );
 
+  return (
+    <Screen
+      eyebrow={formatDay(today)}
+      title={count ? `${count} ${count === 1 ? 'visit' : 'visits'} today` : 'No visits today'}
+      intro={first ? `${first.client} · ${formatRange(first)}` : undefined}
+      hero={hero}>
       {clockedOutAt ? (
         <Message
           icon={CircleCheck}
@@ -82,7 +103,7 @@ export default function Today() {
             {i > 0 ? <Divider /> : null}
             <View style={styles.visit}>
               <View style={styles.visitTop}>
-                <Text weight="semibold" size={type.cardTitle} color={colors.text} style={{ flex: 1 }}>
+                <Text weight="bold" size={19} color={colors.text} style={{ flex: 1 }}>
                   {v.client}
                 </Text>
                 <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
@@ -99,23 +120,20 @@ export default function Today() {
                   {formatRange(v)}
                 </Text>
               </View>
-              {v.clockIn ? (
-                <Text size={type.helper} color={colors.secondary}>
-                  Clocked in {v.clockIn}
-                  {v.clockOut ? ` · out ${v.clockOut}` : ''}
+              <View style={styles.clockNote}>
+                <Text size={type.helper} color={colors.tealDark}>
+                  {v.clockIn
+                    ? `Clocked in ${v.clockIn}${v.clockOut ? ` · out ${v.clockOut}` : ''}`
+                    : 'Clock in from the EVV app when you arrive.'}
                 </Text>
-              ) : (
-                <Text size={type.helper} color={colors.secondary}>
-                  Clock in from the EVV app when you arrive.
-                </Text>
-              )}
+              </View>
               {v.status === 'in_progress' ? (
                 <Button
                   label="Clock out"
                   kind="danger"
                   icon={Square}
                   onPress={() => setClockedOutAt(clockOut(v.id))}
-                  style={{ marginTop: 8 }}
+                  style={{ marginTop: 6 }}
                 />
               ) : null}
             </View>
@@ -123,7 +141,7 @@ export default function Today() {
         ))}
       </Card>
 
-      <Card>
+      <Card style={{ overflow: 'hidden' }}>
         <CardHeader title="Notes still to write" link="Write a note" onLink={() => router.navigate('/notes')} />
         <Divider />
         {notesToWrite.length === 0 ? (
@@ -138,7 +156,9 @@ export default function Today() {
               onPress={() => router.navigate({ pathname: '/notes', params: { visit: v.id } })}
               accessibilityRole="button"
               style={({ pressed }) => [styles.noteRow, pressed && { backgroundColor: colors.tealRow }]}>
-              <Sparkles size={18} color={colors.teal} />
+              <View style={styles.noteIcon}>
+                <Sparkles size={18} color={colors.teal} />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text weight="semibold" size={type.body} color={colors.text}>
                   {v.client}
@@ -147,6 +167,7 @@ export default function Today() {
                   {formatDay(v.day)} · {v.service}
                 </Text>
               </View>
+              <ChevronRight size={18} color={colors.empty} />
             </Pressable>
           </View>
         ))}
@@ -164,10 +185,54 @@ export default function Today() {
 }
 
 const styles = StyleSheet.create({
-  tiles: { flexDirection: 'row', gap: space.gap },
-  visit: { padding: space.card, gap: 6 },
+  caps: { textTransform: 'uppercase', letterSpacing: 1.4 },
+  next: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    marginTop: 20,
+    borderRadius: 24,
+    backgroundColor: colors.white,
+    boxShadow: shadow.lift,
+  },
+  nextIcon: { width: 50, height: 50, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  nextGo: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.tealSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glassRow: { flexDirection: 'row', gap: space.gap, marginTop: 10 },
+
+  visit: { padding: space.card, gap: 7 },
   visitTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   visitLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.card, minHeight: touch + 8, paddingVertical: 8 },
+  clockNote: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.tealRow,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginTop: 4,
+  },
+  noteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: space.card,
+    minHeight: touch + 16,
+    paddingVertical: 10,
+  },
+  noteIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.tealSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyRow: { padding: space.card },
 });
