@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Car,
@@ -7,33 +8,55 @@ import {
   Clock,
   Coffee,
   Gauge,
+  ChevronDown,
   Lock,
-  LogIn,
-  LogOut,
   MapPin,
   Navigation,
   NotebookPen,
   Phone,
   Play,
+  Plus,
   Receipt,
   Sparkles,
   Square,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Easing,
+  Platform,
+  StyleSheet,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from 'react-native';
 
-import { Button, Card, IconSquare, Message, Screen, StatusTag, Tap, Text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  FadeIn,
+  IconSquare,
+  Message,
+  prefersReducedMotion,
+  Screen,
+  softWhite,
+  StatusTag,
+  Tap,
+  Text,
+} from '@/components/ui';
 import {
   asHours,
   asTimer,
   callNumber,
   LiveBadge,
+  LiveDot,
   minutesSince,
   openInMaps,
   PillAction,
-  ShiftProgress,
   useNowMinutes,
   useSeconds,
 } from '@/components/visit';
@@ -42,6 +65,7 @@ import {
   breakTypes,
   formatDay,
   formatRange,
+  formatTime,
   statusLabel,
   statusTone,
   type BreakType,
@@ -49,8 +73,205 @@ import {
 } from '@/data/mock';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, space, tones, type, type Tone } from '@/theme';
+import { colors, fonts, headerGradient, noOutline, space, type, type Tone } from '@/theme';
 import { agencyRules, callWindow } from '@/visitRules';
+
+const native = Platform.OS !== 'web';
+
+/**
+ * Makes what is inside it bounce once each time `on` changes: a tick landing, a number going up,
+ * a time being recorded. It does nothing the first time it is shown.
+ */
+function Pop({ on, style, children }: { on: unknown; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const [scale] = useState(() => new Animated.Value(1));
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (prefersReducedMotion()) return;
+    scale.setValue(0.6);
+    Animated.spring(scale, { toValue: 1, friction: 4, tension: 190, useNativeDriver: native }).start();
+  }, [on, scale]);
+
+  return <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>;
+}
+
+/** A thin bar that glides to `share` (0 to 1). */
+function Bar({ share, dark }: { share: number; dark?: boolean }) {
+  const [fill] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      fill.setValue(share);
+      return;
+    }
+    // The width is a layout change, so this one runs in JavaScript and is kept on its own view.
+    Animated.spring(fill, { toValue: share, friction: 9, tension: 50, useNativeDriver: false }).start();
+  }, [fill, share]);
+
+  return (
+    <View style={[styles.bar, dark && styles.barDark]}>
+      <Animated.View
+        style={[
+          styles.barFill,
+          dark && styles.barFillDark,
+          { width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'], extrapolate: 'clamp' }) },
+        ]}
+      />
+    </View>
+  );
+}
+
+/** A soft ring that breathes out from behind a button, to say "this is ready to tap". */
+function Halo({ active, color, children }: { active: boolean; color: string; children: ReactNode }) {
+  const [ring] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (!active || prefersReducedMotion()) return;
+    const pulse = Animated.loop(
+      Animated.timing(ring, { toValue: 1, duration: 1700, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+    );
+    pulse.start();
+    return () => {
+      pulse.stop();
+      ring.setValue(0);
+    };
+  }, [active, ring]);
+
+  return (
+    <View>
+      {active ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.halo,
+            { backgroundColor: color },
+            {
+              opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] }),
+              transform: [
+                { scaleX: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) },
+                { scaleY: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) },
+              ],
+            },
+          ]}
+        />
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/** One slim line: how many of the four things this visit needs are done (clock in, ADLs, note, clock out). */
+function Checklist({ visit: v }: { visit: Visit }) {
+  const steps = [!!v.clockIn, (v.adls?.length ?? 0) > 0, !!v.note?.trim(), !!v.clockOut];
+  const done = steps.filter(Boolean).length;
+
+  return (
+    <View style={styles.progress}>
+      <View style={{ flex: 1 }}>
+        <Bar share={done / steps.length} />
+      </View>
+      <Pop on={done}>
+        <Text weight="bold" size={type.label} color={colors.tealDark}>
+          {done} of {steps.length} done
+        </Text>
+      </Pop>
+    </View>
+  );
+}
+
+/** Turns its arrow upside down, smoothly, while `open`. */
+function Turn({ open, children }: { open: boolean; children: ReactNode }) {
+  const [turn] = useState(() => new Animated.Value(open ? 1 : 0));
+
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      turn.setValue(open ? 1 : 0);
+      return;
+    }
+    Animated.spring(turn, { toValue: open ? 1 : 0, friction: 8, tension: 90, useNativeDriver: native }).start();
+  }, [open, turn]);
+
+  return (
+    <Animated.View
+      style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Two or more choices in a track, with a dark pill that slides under the chosen one. */
+function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  locked,
+}: {
+  options: T[];
+  value: T;
+  onChange: (next: T) => void;
+  /** The choice cannot be changed, for example while a timer is running. */
+  locked?: boolean;
+}) {
+  const index = Math.max(0, options.indexOf(value));
+  const [slide] = useState(() => new Animated.Value(index));
+  const [width, setWidth] = useState(0);
+  // The track has 4 px of padding on each side; the rest is shared equally.
+  const each = width ? (width - 8) / options.length : 0;
+
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      slide.setValue(index);
+      return;
+    }
+    Animated.spring(slide, { toValue: index, friction: 8, tension: 90, useNativeDriver: native }).start();
+  }, [slide, index]);
+
+  return (
+    <View
+      style={[styles.kinds, locked && styles.kindsLocked]}
+      accessibilityRole="radiogroup"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {each ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.kindPill,
+            { width: each },
+            {
+              transform: [
+                {
+                  translateX: slide.interpolate({
+                    inputRange: [0, Math.max(1, options.length - 1)],
+                    outputRange: [0, each * Math.max(1, options.length - 1)],
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
+      ) : null}
+      {options.map((name) => {
+        const on = name === value;
+        return (
+          <Tap
+            key={name}
+            onPress={locked ? undefined : () => onChange(name)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on, disabled: !!locked }}
+            style={styles.kind}>
+            <Text weight="semibold" size={type.helper} color={on ? colors.white : colors.body}>
+              {name}
+            </Text>
+          </Tap>
+        );
+      })}
+    </View>
+  );
+}
 
 /** One visit: clock in and out, then record ADLs, a note, breaks, mileage, expenses and travel time. */
 export default function VisitScreen() {
@@ -72,6 +293,14 @@ function VisitBody({ visit: v }: { visit: Visit }) {
   const { today, updateVisit, saveNote } = useStore();
   const now = useNowMinutes();
   const save = (change: Partial<Visit>) => updateVisit(v.id, change);
+  // Which row of the list is open. A running timer opens its own row so it is never hidden.
+  const [open, setOpen] = useState<string | null>(
+    v.breakStartedAt != null ? 'breaks' : v.travelStartedAt != null ? 'travel' : null,
+  );
+  const fold = (key: string): Fold => ({
+    open: open === key,
+    onToggle: () => setOpen((now) => (now === key ? null : key)),
+  });
 
   const hero = (
     <View style={styles.place}>
@@ -90,83 +319,118 @@ function VisitBody({ visit: v }: { visit: Visit }) {
 
   return (
     <Screen back eyebrow={formatDay(v.day)} title={v.client} intro={`${formatRange(v)} · ${v.service}`} hero={hero}>
+      <Checklist visit={v} />
+
       <ClockCard visit={v} today={today} now={now} />
 
-      <AdlCard key={`adl-${v.id}`} done={v.adls ?? []} onSave={(adls) => save({ adls })} />
-
-      <NoteCard
-        key={`note-${v.id}`}
-        visit={v}
-        onSave={(note) => {
-          save({ note });
-          if (note.trim()) saveNote(v.id);
-        }}
-      />
-
-      <BreakCard visit={v} onSave={save} />
-
-      <AmountCard
-        key={`miles-${v.id}`}
-        icon={Gauge}
-        tone="blue"
-        title="Mileage"
-        line="Miles you drove during this visit."
-        unit="miles"
-        value={v.miles}
-        onSave={(miles) => save({ miles })}
-      />
-
-      <AmountCard
-        key={`cost-${v.id}`}
-        icon={Receipt}
-        tone="amber"
-        title="Expenses"
-        line="Total you spent for this visit."
-        unit="$"
-        unitFirst
-        value={v.expenses}
-        onSave={(expenses) => save({ expenses })}
-      />
-
-      <TravelCard key={`travel-${v.id}-${v.travelMinutes ?? 0}`} visit={v} onSave={save} />
+      {/* Everything else is one short list. Each row shows what is saved and opens when tapped, one at a time. */}
+      <Card style={styles.group}>
+        <AdlCard key={`adl-${v.id}`} fold={fold('adls')} done={v.adls ?? []} onSave={(adls) => save({ adls })} />
+        <View style={styles.divider} />
+        <NoteCard
+          key={`note-${v.id}`}
+          fold={fold('note')}
+          visit={v}
+          onSave={(note) => {
+            save({ note });
+            if (note.trim()) saveNote(v.id);
+          }}
+        />
+        <View style={styles.divider} />
+        <BreakCard fold={fold('breaks')} visit={v} onSave={save} />
+        <View style={styles.divider} />
+        <AmountCard
+          key={`miles-${v.id}`}
+          fold={fold('miles')}
+          icon={Gauge}
+          tone="blue"
+          title="Mileage"
+          unit="miles"
+          steps={[1, 5, 10]}
+          value={v.miles}
+          onSave={(miles) => save({ miles })}
+        />
+        <View style={styles.divider} />
+        <AmountCard
+          key={`cost-${v.id}`}
+          fold={fold('cost')}
+          icon={Receipt}
+          tone="amber"
+          title="Expenses"
+          unit="$"
+          unitFirst
+          value={v.expenses}
+          onSave={(expenses) => save({ expenses })}
+        />
+        <View style={styles.divider} />
+        <TravelCard key={`travel-${v.id}-${v.travelMinutes ?? 0}`} fold={fold('travel')} visit={v} onSave={save} />
+      </Card>
     </Screen>
   );
 }
 
-/** A card with an icon, a title and a line, then its content. */
+/** Whether a row of the list is open, and how to open or close it. */
+type Fold = { open: boolean; onToggle: () => void };
+
+/**
+ * One row of the visit list: an icon, a title and what is saved so far. Tapping the row opens its
+ * content underneath; tapping again closes it.
+ */
 function Section({
   icon,
   tone,
   title,
-  line,
-  right,
+  summary,
+  done,
+  fold,
   children,
 }: {
   icon: LucideIcon;
   tone: Tone;
   title: string;
-  line?: string;
-  right?: ReactNode;
+  /** What is saved so far, for example "3/9" or "12 miles". Without it the row says "Add". */
+  summary?: string;
+  /** Shows a small green tick on the icon once this part of the visit has something saved. */
+  done?: boolean;
+  fold: Fold;
   children: ReactNode;
 }) {
   return (
-    <Card style={styles.card}>
-      <View style={styles.head}>
-        <IconSquare icon={icon} tone={tone} />
-        <View style={{ flex: 1 }}>
-          <Text weight="bold" size={type.cardTitle} color={colors.text}>
-            {title}
-          </Text>
-          {line ? (
-            <Text size={type.helper} color={colors.secondary}>
-              {line}
-            </Text>
+    <View>
+      <Tap
+        onPress={fold.onToggle}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${summary ?? 'nothing added yet'}`}
+        accessibilityState={{ expanded: fold.open }}
+        style={styles.rowHead}>
+        <View>
+          <IconSquare icon={icon} tone={tone} />
+          {done ? (
+            <Pop on={done} style={styles.doneBadge}>
+              <Check size={10} color={colors.white} strokeWidth={4} />
+            </Pop>
           ) : null}
         </View>
-        {right}
-      </View>
-      {children}
-    </Card>
+        <Text weight="bold" size={type.body} color={colors.text} style={{ flex: 1 }}>
+          {title}
+        </Text>
+        {summary ? (
+          <Pop on={summary} style={styles.tally}>
+            <Text weight="bold" size={type.label} color={colors.tealDark}>
+              {summary}
+            </Text>
+          </Pop>
+        ) : (
+          <Text weight="semibold" size={type.helper} color={colors.secondary}>
+            Add
+          </Text>
+        )}
+        <Turn open={fold.open}>
+          <ChevronDown size={18} color={colors.secondary} />
+        </Turn>
+      </Tap>
+      {fold.open ? <FadeIn style={styles.rowBody}>{children}</FadeIn> : null}
+    </View>
   );
 }
 
@@ -195,42 +459,50 @@ function SaveButton({ onSave, label = 'Save', disabled }: { onSave: () => void; 
   }, [done]);
 
   return (
-    <Button
-      label={done ? 'Saved' : label}
-      icon={done ? Check : undefined}
-      kind={done ? 'soft' : 'main'}
-      disabled={disabled}
-      onPress={() => {
-        onSave();
-        setDone(true);
-      }}
-    />
+    // The button gives a small bounce as it turns into "Saved".
+    <Pop on={done}>
+      <Button
+        label={done ? 'Saved' : label}
+        icon={done ? Check : undefined}
+        kind={done ? 'soft' : 'main'}
+        disabled={disabled}
+        onPress={() => {
+          onSave();
+          setDone(true);
+        }}
+      />
+    </Pop>
   );
 }
 
-/** One of the agency's rules, with a tick when it is met and a cross when it is not. */
+/** One of the agency's rules on one line: a tick when it is met, a lock when it is not. */
 function Rule({ ok, title, line }: { ok: boolean; title: string; line: string }) {
-  const c = ok ? tones.green : tones.amber;
   return (
     <View style={styles.rule}>
-      <View style={[styles.ruleIcon, { backgroundColor: c.bg }]}>
-        {ok ? <Check size={15} color={c.fg} strokeWidth={3} /> : <Lock size={14} color={c.fg} />}
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text weight="semibold" size={type.body} color={colors.text}>
+      <Pop
+        on={ok}
+        style={[styles.ruleIcon, { backgroundColor: ok ? 'rgba(94,224,181,0.18)' : 'rgba(242,140,111,0.2)' }]}>
+        {ok ? (
+          <Check size={11} color={colors.mint} strokeWidth={3} />
+        ) : (
+          <Lock size={10} color={colors.coral} strokeWidth={2.5} />
+        )}
+      </Pop>
+      <Text size={type.helper} color={softWhite} style={{ flex: 1 }}>
+        <Text weight="semibold" size={type.helper} color={colors.white}>
           {title}
         </Text>
-        <Text size={type.helper} color={colors.secondary}>
-          {line}
-        </Text>
-      </View>
+        {'  '}
+        {line}
+      </Text>
     </View>
   );
 }
 
 /**
- * Clocking in and out. Each button works once and the time it records cannot be changed. The
- * agency's time window and location rule decide whether the button can be used right now.
+ * Clocking in and out, as the dark card at the top of the visit. Each button works once and the
+ * time it records cannot be changed. The agency's time window and location rule decide whether the
+ * button can be used right now.
  */
 function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: number }) {
   const router = useRouter();
@@ -253,67 +525,103 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
   const allowed = !!gate?.ok && located === true;
   const w = agencyRules.windowMinutes;
 
+  // The big line: when the visit starts, how long it has been going, or that it is over.
+  const share = phase === 'done' ? 1 : Math.min(1, Math.max(0, (now - v.start) / Math.max(1, v.end - v.start)));
+  const big =
+    phase === 'done'
+      ? 'Finished'
+      : phase === 'in'
+        ? formatTime(v.start)
+        : now < v.start
+          ? 'Clocked in'
+          : asHours(now - v.start);
+  const small =
+    phase === 'done'
+      ? `${v.clockIn} – ${v.clockOut}`
+      : phase === 'in'
+        ? 'Planned start'
+        : now < v.start
+          ? `Visit starts at ${formatTime(v.start)}`
+          : now < v.end
+            ? `into the visit · ${asHours(v.end - now)} left`
+            : `into the visit · ${asHours(now - v.end)} past the planned end`;
+
   return (
-    <Section
-      icon={Clock}
-      tone="teal"
-      title="Clock in and out"
-      line={phase === 'done' ? 'Both times are recorded.' : 'Each button can be tapped only once.'}
-      right={
-        v.status === 'in_progress' ? (
+    <View style={styles.clock}>
+      <LinearGradient {...headerGradient} style={StyleSheet.absoluteFill} />
+
+      <View style={styles.head}>
+        <Text weight="medium" size={type.helper} color={softWhite} style={{ flex: 1 }}>
+          Clock in and out
+        </Text>
+        {v.status === 'in_progress' ? (
           <LiveBadge />
         ) : (
           <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
-        )
-      }>
+        )}
+      </View>
+
+      <View style={styles.clockBig}>
+        <Pop on={phase} style={{ alignSelf: 'flex-start' }}>
+          <Text weight="semibold" size={34} color={colors.white} style={styles.bigText}>
+            {big}
+          </Text>
+        </Pop>
+        <Text size={type.body} color={softWhite}>
+          {small}
+        </Text>
+      </View>
+
+      <Bar share={share} dark />
+
+      {/* Planned times on the left, recorded times on the right of each half. */}
       <View style={styles.times}>
         <View style={styles.time}>
-          <View style={styles.timeLabel}>
-            <LogIn size={14} color={colors.secondary} />
-            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-              Clock in
-            </Text>
-          </View>
-          <Text weight="bold" size={20} color={v.clockIn ? colors.text : colors.empty}>
-            {v.clockIn ?? '—'}
+          <Text size={type.label} color={softWhite}>
+            Clock in
           </Text>
+          {/* The time lands with a bounce the moment it is recorded. */}
+          <Pop on={v.clockIn} style={styles.timeValue}>
+            <Text weight="semibold" size={17} color={v.clockIn ? colors.white : 'rgba(255,255,255,0.38)'}>
+              {v.clockIn ?? '— —'}
+            </Text>
+          </Pop>
         </View>
         <View style={styles.timeRule} />
         <View style={styles.time}>
-          <View style={styles.timeLabel}>
-            <LogOut size={14} color={colors.secondary} />
-            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-              Clock out
-            </Text>
-          </View>
-          <Text weight="bold" size={20} color={v.clockOut ? colors.text : colors.empty}>
-            {v.clockOut ?? '—'}
+          <Text size={type.label} color={softWhite}>
+            Clock out
           </Text>
+          <Pop on={v.clockOut} style={styles.timeValue}>
+            <Text weight="semibold" size={17} color={v.clockOut ? colors.white : 'rgba(255,255,255,0.38)'}>
+              {v.clockOut ?? '— —'}
+            </Text>
+          </Pop>
         </View>
       </View>
 
-      {v.status === 'in_progress' ? <ShiftProgress visit={v} now={now} /> : null}
-
       {phase === 'done' ? (
-        <View style={styles.locked}>
-          <Lock size={16} color={colors.tealDark} />
-          <Text size={type.helper} color={colors.tealDark} style={{ flex: 1 }}>
-            Recorded times cannot be changed here. If one is wrong, tell your agency.
+        <FadeIn style={styles.rule}>
+          <View style={[styles.ruleIcon, { backgroundColor: 'rgba(94,224,181,0.18)' }]}>
+            <Lock size={10} color={colors.mint} strokeWidth={2.5} />
+          </View>
+          <Text size={type.helper} color={softWhite} style={{ flex: 1 }}>
+            Times are locked. If one is wrong, tell your agency.
           </Text>
-        </View>
+        </FadeIn>
       ) : (
         <>
           <View style={styles.rules}>
-            <Rule ok={!!gate?.ok} title={`Time window (${w} minutes before and after)`} line={gate?.line ?? ''} />
+            <Rule ok={!!gate?.ok} title={`${w}-minute window`} line={gate?.line ?? ''} />
             <Rule
               ok={located === true}
-              title="At the client’s home"
+              title="Location"
               line={
                 located === null
-                  ? 'Checking your phone’s location…'
+                  ? 'Checking…'
                   : located
-                    ? 'Location is on. Demo: the distance to the home is not checked.'
-                    : 'Location is off, so the app cannot check where you are.'
+                    ? 'On. Demo: distance to the home is not checked.'
+                    : 'Off, so the app cannot check where you are.'
               }
             />
           </View>
@@ -335,28 +643,41 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
               onPress={() => router.navigate('/time-corrections')}
             />
           ) : (
-            <Button
-              label={phase === 'in' ? 'Clock in' : 'Clock out'}
-              kind={phase === 'in' ? 'main' : 'danger'}
-              icon={phase === 'in' ? Play : Square}
-              disabled={!allowed}
-              onPress={() => (phase === 'in' ? clockIn(v.id) : clockOut(v.id))}
-            />
+            // A slow ring breathes behind the button once it can be used.
+            <Halo active={allowed} color={colors.white}>
+              <Tap
+                onPress={() => (phase === 'in' ? clockIn(v.id) : clockOut(v.id))}
+                disabled={!allowed}
+                accessibilityLabel={phase === 'in' ? 'Clock in' : 'Clock out'}
+                accessibilityState={{ disabled: !allowed }}
+                style={[styles.clockButton, !allowed && { opacity: 0.45 }]}>
+                <View style={[styles.clockButtonIcon, phase === 'out' && { backgroundColor: colors.danger }]}>
+                  {phase === 'in' ? (
+                    <Play size={12} color={colors.white} fill={colors.white} />
+                  ) : (
+                    <Square size={10} color={colors.white} fill={colors.white} />
+                  )}
+                </View>
+                <Text weight="semibold" size={16} color={colors.header}>
+                  {phase === 'in' ? 'Clock in' : 'Clock out'}
+                </Text>
+              </Tap>
+            </Halo>
           )}
-          <Text size={type.helper} color={colors.secondary} style={{ textAlign: 'center' }}>
+          <Text size={type.label} color="rgba(255,255,255,0.6)" style={{ textAlign: 'center' }}>
             {missed
               ? 'The time window has passed. Send a correction to your agency instead.'
               : allowed
-                ? 'You can tap this once. The time cannot be changed afterwards.'
-                : 'The button unlocks when both rules above are met.'}
+                ? 'One tap only. The time cannot be changed afterwards.'
+                : 'Unlocks when both checks above are met.'}
           </Text>
         </>
       )}
-    </Section>
+    </View>
   );
 }
 
-function AdlCard({ done, onSave }: { done: string[]; onSave: (adls: string[]) => void }) {
+function AdlCard({ done, onSave, fold }: { done: string[]; onSave: (adls: string[]) => void; fold: Fold }) {
   const [picked, setPicked] = useState(done);
   const toggle = (name: string) =>
     setPicked((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
@@ -366,14 +687,9 @@ function AdlCard({ done, onSave }: { done: string[]; onSave: (adls: string[]) =>
       icon={ClipboardCheck}
       tone="green"
       title="ADLs"
-      line="Tick every activity you completed, then save."
-      right={
-        <View style={styles.tally}>
-          <Text weight="bold" size={type.label} color={colors.tealDark}>
-            {picked.length}/{adlList.length}
-          </Text>
-        </View>
-      }>
+      fold={fold}
+      done={done.length > 0}
+      summary={picked.length ? `${picked.length}/${adlList.length}` : undefined}>
       <View style={styles.adls}>
         {adlList.map((name) => {
           const on = picked.includes(name);
@@ -384,10 +700,10 @@ function AdlCard({ done, onSave }: { done: string[]; onSave: (adls: string[]) =>
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
               style={[styles.adl, on && styles.adlOn]}>
-              <View style={[styles.tick, on && styles.tickOn]}>
-                {on ? <Check size={13} color={colors.white} strokeWidth={3.5} /> : null}
-              </View>
-              <Text weight={on ? 'semibold' : 'regular'} size={type.body} color={on ? colors.tealDark : colors.body}>
+              <Pop on={on} style={[styles.tick, on && styles.tickOn]}>
+                {on ? <Check size={11} color={colors.white} strokeWidth={3.5} /> : null}
+              </Pop>
+              <Text weight={on ? 'semibold' : 'regular'} size={type.helper} color={on ? colors.tealDark : colors.body}>
                 {name}
               </Text>
             </Tap>
@@ -399,12 +715,19 @@ function AdlCard({ done, onSave }: { done: string[]; onSave: (adls: string[]) =>
   );
 }
 
-function NoteCard({ visit: v, onSave }: { visit: Visit; onSave: (note: string) => void }) {
+function NoteCard({ visit: v, onSave, fold }: { visit: Visit; onSave: (note: string) => void; fold: Fold }) {
   const router = useRouter();
   const [text, setText] = useState(v.note ?? '');
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
 
   return (
-    <Section icon={NotebookPen} tone="purple" title="Notes" line="What happened during the visit.">
+    <Section
+      icon={NotebookPen}
+      tone="purple"
+      title="Notes"
+      fold={fold}
+      done={!!v.note?.trim()}
+      summary={words ? `${words} ${words === 1 ? 'word' : 'words'}` : undefined}>
       <Box
         value={text}
         onChangeText={setText}
@@ -413,13 +736,16 @@ function NoteCard({ visit: v, onSave }: { visit: Visit; onSave: (note: string) =
         accessibilityLabel="Visit note"
         style={styles.note}
       />
-      <SaveButton label="Save note" onSave={() => onSave(text)} />
-      <PillAction
-        icon={Sparkles}
-        label="Write it with the AI coach instead"
-        onPress={() => router.navigate({ pathname: '/notes', params: { visit: v.id } })}
-        style={{ alignSelf: 'stretch' }}
-      />
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <SaveButton label="Save note" onSave={() => onSave(text)} />
+        </View>
+        <PillAction
+          icon={Sparkles}
+          label="AI coach"
+          onPress={() => router.navigate({ pathname: '/notes', params: { visit: v.id } })}
+        />
+      </View>
     </Section>
   );
 }
@@ -427,7 +753,7 @@ function NoteCard({ visit: v, onSave }: { visit: Visit; onSave: (note: string) =
 /** Whole minutes from typed text, or 0 when it is not a number. */
 const whole = (text: string) => Math.max(0, Math.floor(Number(text) || 0));
 
-function BreakCard({ visit: v, onSave }: { visit: Visit; onSave: (change: Partial<Visit>) => void }) {
+function BreakCard({ visit: v, onSave, fold }: { visit: Visit; onSave: (change: Partial<Visit>) => void; fold: Fold }) {
   const [kind, setKind] = useState<BreakType>(v.breakType ?? breakTypes[0]);
   const [manual, setManual] = useState('');
   const running = v.breakStartedAt != null;
@@ -442,44 +768,29 @@ function BreakCard({ visit: v, onSave }: { visit: Visit; onSave: (change: Partia
       icon={Coffee}
       tone="amber"
       title="Breaks"
-      line="Use the timer, or type the minutes."
-      right={
-        total ? (
-          <View style={styles.tally}>
-            <Text weight="bold" size={type.label} color={colors.tealDark}>
-              {asHours(total)}
-            </Text>
-          </View>
-        ) : null
-      }>
+      fold={fold}
+      done={breaks.length > 0}
+      summary={running ? 'Timer on' : total ? asHours(total) : undefined}>
       {/* Which kind of break. Locked while the timer runs, so the break keeps the kind it started with. */}
-      <View style={styles.kinds}>
-        {breakTypes.map((name) => {
-          const on = (running ? v.breakType : kind) === name;
-          return (
-            <Tap
-              key={name}
-              onPress={running ? undefined : () => setKind(name)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              style={[styles.kind, on && styles.kindOn]}>
-              <Text weight="semibold" size={type.helper} color={on ? colors.white : colors.body}>
-                {name}
-              </Text>
-            </Tap>
-          );
-        })}
-      </View>
+      <Segmented
+        options={breakTypes}
+        value={running ? (v.breakType ?? kind) : kind}
+        onChange={setKind}
+        locked={running}
+      />
 
       {running ? (
-        <View style={styles.timer}>
-          <Text weight="bold" size={29} color={colors.text} style={styles.timerText}>
+        <FadeIn style={styles.timer}>
+          <Text weight="bold" size={24} color={colors.text} style={styles.timerText}>
             {asTimer(v.breakStartedAt!, at)}
           </Text>
-          <Text size={type.helper} color={colors.secondary}>
-            {v.breakType} in progress
-          </Text>
-        </View>
+          <View style={styles.timerLine}>
+            <LiveDot color={colors.coral} />
+            <Text size={type.helper} color={colors.secondary}>
+              {v.breakType} in progress
+            </Text>
+          </View>
+        </FadeIn>
       ) : null}
 
       {running ? (
@@ -502,32 +813,38 @@ function BreakCard({ visit: v, onSave }: { visit: Visit; onSave: (change: Partia
             icon={Play}
             onPress={() => onSave({ breakStartedAt: Date.now(), breakType: kind })}
           />
-          <View style={styles.orRow}>
-            <View style={styles.orLine} />
-            <Text weight="semibold" size={type.label} color={colors.secondary} style={styles.caps}>
-              or type it
-            </Text>
-            <View style={styles.orLine} />
-          </View>
+          {/* Typing the minutes instead: the number, its unit, and a round button that wakes up once there is a number. */}
           <View style={styles.row}>
-            <Box
-              value={manual}
-              onChangeText={(t) => setManual(t.replace(/[^0-9]/g, '').slice(0, 3))}
-              placeholder="Minutes"
-              keyboardType="number-pad"
-              accessibilityLabel="Break minutes"
-              style={{ flex: 1 }}
-            />
-            <Button
-              label="Add break"
-              kind="soft"
-              disabled={whole(manual) === 0}
-              onPress={() => {
-                add(whole(manual));
-                setManual('');
-              }}
-              style={{ flex: 1 }}
-            />
+            <View style={styles.amount}>
+              <Box
+                value={manual}
+                onChangeText={(t) => setManual(t.replace(/[^0-9]/g, '').slice(0, 3))}
+                placeholder="Or type minutes"
+                keyboardType="number-pad"
+                accessibilityLabel="Break minutes"
+                style={styles.amountBox}
+              />
+              <Text weight="semibold" size={type.body} color={colors.secondary}>
+                min
+              </Text>
+            </View>
+            <Pop on={whole(manual) > 0}>
+              <Tap
+                onPress={() => {
+                  add(whole(manual));
+                  setManual('');
+                }}
+                disabled={whole(manual) === 0}
+                accessibilityLabel="Add break"
+                accessibilityState={{ disabled: whole(manual) === 0 }}
+                style={[styles.addButton, whole(manual) === 0 && styles.addButtonOff]}
+                pressedStyle={{ backgroundColor: colors.tealDark }}>
+                <Plus size={18} color={whole(manual) === 0 ? colors.secondary : colors.white} strokeWidth={2.5} />
+                <Text weight="semibold" size={15} color={whole(manual) === 0 ? colors.secondary : colors.white}>
+                  Add
+                </Text>
+              </Tap>
+            </Pop>
           </View>
         </>
       )}
@@ -535,7 +852,8 @@ function BreakCard({ visit: v, onSave }: { visit: Visit; onSave: (change: Partia
       {breaks.length ? (
         <View style={styles.list}>
           {breaks.map((b, i) => (
-            <View key={i} style={styles.listRow}>
+            // Each break slides in as it is added.
+            <FadeIn key={i} style={styles.listRow}>
               <CircleCheck size={16} color={colors.teal} />
               <Text size={type.body} color={colors.body} style={{ flex: 1 }}>
                 {b.type}
@@ -543,7 +861,7 @@ function BreakCard({ visit: v, onSave }: { visit: Visit; onSave: (change: Partia
               <Text weight="semibold" size={type.body} color={colors.text}>
                 {asHours(b.minutes)}
               </Text>
-            </View>
+            </FadeIn>
           ))}
         </View>
       ) : null}
@@ -556,20 +874,23 @@ function AmountCard({
   icon,
   tone,
   title,
-  line,
   unit,
   unitFirst,
+  steps,
   value,
   onSave,
+  fold,
 }: {
   icon: LucideIcon;
   tone: Tone;
   title: string;
-  line: string;
   unit: string;
   unitFirst?: boolean;
+  /** Quick buttons that add this much to the number, for example +1, +5, +10 miles. */
+  steps?: number[];
   value?: number;
   onSave: (value: number) => void;
+  fold: Fold;
 }) {
   const [text, setText] = useState(value != null ? String(value) : '');
   // Digits with at most one decimal point.
@@ -582,7 +903,29 @@ function AmountCard({
   );
 
   return (
-    <Section icon={icon} tone={tone} title={title} line={line}>
+    <Section
+      icon={icon}
+      tone={tone}
+      title={title}
+      fold={fold}
+      done={value != null}
+      summary={value != null ? (unitFirst ? `${unit}${value}` : `${value} ${unit}`) : undefined}>
+      {steps ? (
+        <View style={styles.quick}>
+          {steps.map((n) => (
+            <Tap
+              key={n}
+              onPress={() => setText(String(Math.round(((Number(text) || 0) + n) * 10) / 10))}
+              accessibilityLabel={`Add ${n} ${unit}`}
+              style={styles.quickChip}
+              pressedStyle={{ backgroundColor: colors.tealSoft }}>
+              <Text weight="bold" size={type.helper} color={colors.tealDark}>
+                +{n}
+              </Text>
+            </Tap>
+          ))}
+        </View>
+      ) : null}
       <View style={styles.row}>
         <View style={styles.amount}>
           {unitFirst ? unitText : null}
@@ -604,7 +947,15 @@ function AmountCard({
   );
 }
 
-function TravelCard({ visit: v, onSave }: { visit: Visit; onSave: (change: Partial<Visit>) => void }) {
+function TravelCard({
+  visit: v,
+  onSave,
+  fold,
+}: {
+  visit: Visit;
+  onSave: (change: Partial<Visit>) => void;
+  fold: Fold;
+}) {
   const saved = v.travelMinutes ?? 0;
   const [hours, setHours] = useState(saved ? String(Math.floor(saved / 60)) : '');
   const [minutes, setMinutes] = useState(saved ? String(saved % 60) : '');
@@ -614,17 +965,26 @@ function TravelCard({ visit: v, onSave }: { visit: Visit; onSave: (change: Parti
   const total = whole(hours) * 60 + whole(minutes);
 
   return (
-    <Section icon={Car} tone="blue" title="Travel time" line="Time spent getting here from your last visit.">
+    <Section
+      icon={Car}
+      tone="blue"
+      title="Travel time"
+      fold={fold}
+      done={saved > 0}
+      summary={running ? 'Timer on' : saved > 0 ? asHours(saved) : undefined}>
       {running ? (
         <>
-          <View style={styles.timer}>
-            <Text weight="bold" size={29} color={colors.text} style={styles.timerText}>
+          <FadeIn style={styles.timer}>
+            <Text weight="bold" size={24} color={colors.text} style={styles.timerText}>
               {asTimer(v.travelStartedAt!, at)}
             </Text>
-            <Text size={type.helper} color={colors.secondary}>
-              Travel timer running
-            </Text>
-          </View>
+            <View style={styles.timerLine}>
+              <LiveDot />
+              <Text size={type.helper} color={colors.secondary}>
+                Travel timer running
+              </Text>
+            </View>
+          </FadeIn>
           <Button
             label="Stop travel time"
             kind="danger"
@@ -661,8 +1021,10 @@ function TravelCard({ visit: v, onSave }: { visit: Visit; onSave: (change: Parti
                 min
               </Text>
             </View>
+            <View style={{ flex: 1 }}>
+              <SaveButton onSave={() => onSave({ travelMinutes: total })} />
+            </View>
           </View>
-          <SaveButton label="Save travel time" onSave={() => onSave({ travelMinutes: total })} />
         </>
       )}
     </Section>
@@ -672,10 +1034,10 @@ function TravelCard({ visit: v, onSave }: { visit: Visit; onSave: (change: Parti
 const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase', letterSpacing: 1.2 },
   place: {
-    marginTop: 18,
-    padding: 16,
-    gap: 14,
-    borderRadius: 22,
+    marginTop: 12,
+    padding: 12,
+    gap: 10,
+    borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
@@ -683,7 +1045,21 @@ const styles = StyleSheet.create({
   placeTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   placeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 
-  card: { padding: space.card, gap: 14 },
+  card: { padding: space.card, gap: 12 },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
+  group: { paddingHorizontal: space.card, paddingVertical: 4 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  rowHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
+  // The opened part of a row sits in a soft tray, so it reads as belonging to that row.
+  rowBody: {
+    gap: 12,
+    padding: 12,
+    marginBottom: 14,
+    borderRadius: 18,
+    backgroundColor: colors.fill,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tally: {
     paddingHorizontal: 10,
@@ -694,45 +1070,65 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(14,163,131,0.24)',
   },
 
+  clock: {
+    padding: 20,
+    gap: 16,
+    borderRadius: 26,
+    overflow: 'hidden',
+    backgroundColor: colors.header,
+    boxShadow: '0 16px 32px rgba(11,59,60,0.24)',
+  },
+  clockBig: { gap: 2 },
+  bigText: { fontVariant: ['tabular-nums'], letterSpacing: -0.8, lineHeight: 40 },
   times: {
     flexDirection: 'row',
-    borderRadius: 18,
-    backgroundColor: colors.fill,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.18)',
   },
-  time: { flex: 1, padding: 14, gap: 4 },
-  timeLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  timeRule: { width: 1, backgroundColor: colors.border },
-  rules: { gap: 12 },
-  rule: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  ruleIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  locked: {
+  time: { flex: 1, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
+  timeRule: { width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.18)' },
+  rules: { gap: 10 },
+  rule: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  ruleIcon: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  clockButton: {
+    minHeight: 52,
+    borderRadius: 26,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 10,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: colors.tealSoft,
+    backgroundColor: colors.white,
+    boxShadow: '0 8px 20px rgba(0,0,0,0.22)',
+  },
+  clockButtonIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.teal,
   },
 
-  adls: { gap: 8 },
+  adls: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   adl: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 50,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: colors.fill,
+    gap: 8,
+    minHeight: 42,
+    paddingLeft: 10,
+    paddingRight: 14,
+    borderRadius: 21,
+    backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
   },
   adlOn: { backgroundColor: colors.tealSoft, borderColor: 'rgba(14,163,131,0.4)' },
   tick: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
+    width: 20,
+    height: 20,
+    borderRadius: 7,
     borderWidth: 2,
     borderColor: colors.empty,
     backgroundColor: colors.white,
@@ -747,7 +1143,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.text,
-    backgroundColor: colors.fill,
+    backgroundColor: colors.white,
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 16,
@@ -755,25 +1151,82 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   boxFocus: { borderColor: colors.teal, backgroundColor: colors.white, boxShadow: '0 0 0 4px rgba(14,163,131,0.14)' },
-  note: { minHeight: 110, textAlignVertical: 'top' },
+  note: { minHeight: 84, textAlignVertical: 'top' },
 
-  kinds: { flexDirection: 'row', gap: 8 },
-  kind: {
-    flex: 1,
-    minHeight: 44,
+  kinds: {
+    flexDirection: 'row',
+    padding: 4,
     borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.fill,
+    backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  kindOn: { backgroundColor: colors.header, borderColor: colors.header },
-  timer: { alignItems: 'center', paddingVertical: 6 },
+  kindsLocked: { opacity: 0.7 },
+  kindPill: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 999,
+    backgroundColor: colors.header,
+    boxShadow: '0 4px 10px rgba(11,59,60,0.25)',
+  },
+  kind: { flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  timerLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  quick: { flexDirection: 'row', gap: 8 },
+  quickChip: {
+    minWidth: 54,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.3)',
+  },
+  bar: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3, backgroundColor: colors.teal },
+  barDark: { height: 4, backgroundColor: 'rgba(255,255,255,0.16)' },
+  barFillDark: { backgroundColor: colors.mint },
+  halo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 999 },
+  doneBadge: {
+    position: 'absolute',
+    right: -5,
+    bottom: -5,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.teal,
+    borderWidth: 2,
+    borderColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeValue: { alignSelf: 'flex-start' },
+  timer: {
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 12,
+    borderRadius: 16,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   timerText: { fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
-  orRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  orLine: { flex: 1, height: 1, backgroundColor: colors.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  addButton: {
+    height: 52,
+    paddingLeft: 16,
+    paddingRight: 20,
+    borderRadius: 26,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.teal,
+    boxShadow: '0 8px 16px rgba(14,163,131,0.28)',
+  },
+  addButtonOff: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, boxShadow: 'none' },
   amount: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   amountBox: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 18 },
   list: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },

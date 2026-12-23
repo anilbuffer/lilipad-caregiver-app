@@ -87,6 +87,8 @@ export const adlList = [
 /** A visit nobody is assigned to yet, offered to this caregiver. */
 export type OpenVisit = Pick<Visit, 'id' | 'client' | 'service' | 'day' | 'start' | 'end' | 'address'> & {
   why: string;
+  /** The agency gives this visit to whoever asks first. Others wait for the agency to confirm. */
+  auto?: boolean;
 };
 
 export const caregiver = {
@@ -206,6 +208,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
       end: 16 * 60,
       address: '305 Orchard Avenue, Missoula, MT 59801',
       why: 'Close to your morning visit',
+      auto: true,
     },
     {
       id: 'open-2',
@@ -216,6 +219,47 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
       end: 17 * 60,
       address: '17 Birchwood Court, Missoula, MT 59803',
       why: 'Fits a free afternoon',
+    },
+    {
+      id: 'open-3',
+      client: 'June Whitaker',
+      service: PERSONAL_CARE,
+      day: addDays(t, 3),
+      start: 9 * 60,
+      end: 12 * 60,
+      address: '88 Larkspur Lane, Missoula, MT 59802',
+      why: 'A client you have cared for before',
+    },
+    {
+      id: 'open-4',
+      client: 'Samuel Ortiz',
+      service: HOMEMAKER,
+      day: addDays(t, 4),
+      start: 10 * 60,
+      end: 12 * 60,
+      address: '412 Cedar Street, Missoula, MT 59801',
+      why: 'Short visit near your home',
+      auto: true,
+    },
+    {
+      id: 'open-5',
+      client: 'Agnes Miller',
+      service: PERSONAL_CARE,
+      day: addDays(t, 5),
+      start: 15 * 60,
+      end: 18 * 60,
+      address: '9 Juniper Way, Missoula, MT 59803',
+      why: 'Fits a free afternoon',
+    },
+    {
+      id: 'open-6',
+      client: 'Theo Barnes',
+      service: HOMEMAKER,
+      day: addDays(t, 6),
+      start: 8 * 60,
+      end: 11 * 60,
+      address: '230 Aspen Drive, Missoula, MT 59804',
+      why: 'Weekend hours',
     },
   ];
 }

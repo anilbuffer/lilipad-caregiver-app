@@ -25,10 +25,24 @@ type Store = {
   upcoming: Visit[];
   /** The last few visits before today, newest first. */
   recent: Visit[];
+  /** Open visits to show: everything except the ones this caregiver declined or hid. */
   openVisits: OpenVisit[];
   /** Ids of open visits this caregiver has asked for. */
   requested: string[];
+  /** Ids of requested open visits that are now this caregiver's: they are on the calendar. */
+  assigned: string[];
+  /** How many open visits are hidden. They can be shown again. */
+  hiddenOpenVisits: number;
+  /**
+   * Asks for an open visit. Some are assigned straight away and join the calendar; the rest wait
+   * for the agency to confirm.
+   */
   requestOpenVisit: (id: string) => void;
+  /** Says no to an open visit. It leaves the list for good. */
+  declineOpenVisit: (id: string) => void;
+  /** Takes an open visit off the list without answering it. */
+  hideOpenVisit: (id: string) => void;
+  showHiddenOpenVisits: () => void;
   clockIn: (id: string) => string;
   clockOut: (id: string) => string;
   /** Saves what the caregiver entered for a visit: ADLs, note, breaks, miles and so on. */
@@ -48,9 +62,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setVisits((list) => list.map((v) => (v.id === id ? { ...v, ...change } : v)));
   }, []);
 
-  const [openVisits] = useState(() => buildOpenVisits(today));
+  const [allOpen] = useState(() => buildOpenVisits(today));
   const [requested, setRequested] = useState<string[]>([]);
-  const requestOpenVisit = useCallback((id: string) => setRequested((list) => [...list, id]), []);
+  const [assigned, setAssigned] = useState<string[]>([]);
+  const [declined, setDeclined] = useState<string[]>([]);
+  const [hidden, setHidden] = useState<string[]>([]);
+
+  const requestOpenVisit = useCallback(
+    (id: string) => {
+      const open = allOpen.find((o) => o.id === id);
+      if (!open || requested.includes(id)) return;
+      setRequested((list) => [...list, id]);
+      if (!open.auto) return;
+      // Assigned straight away: the open visit becomes a scheduled visit, in date order.
+      setAssigned((list) => [...list, id]);
+      setVisits((list) =>
+        [
+          ...list,
+          {
+            id: open.id,
+            client: open.client,
+            service: open.service,
+            day: open.day,
+            start: open.start,
+            end: open.end,
+            address: open.address,
+            status: 'scheduled' as const,
+            needsNote: false,
+          },
+        ].sort((a, b) => a.day.getTime() - b.day.getTime() || a.start - b.start),
+      );
+    },
+    [allOpen, requested],
+  );
+  const declineOpenVisit = useCallback((id: string) => setDeclined((list) => [...list, id]), []);
+  const hideOpenVisit = useCallback((id: string) => setHidden((list) => [...list, id]), []);
+  const showHiddenOpenVisits = useCallback(() => setHidden([]), []);
+  const openVisits = useMemo(
+    () => allOpen.filter((o) => !declined.includes(o.id) && !hidden.includes(o.id)),
+    [allOpen, declined, hidden],
+  );
 
   const clockIn = useCallback(
     (id: string) => {
@@ -97,14 +148,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         .reverse(),
       openVisits,
       requested,
+      assigned,
+      hiddenOpenVisits: hidden.length,
       requestOpenVisit,
+      declineOpenVisit,
+      hideOpenVisit,
+      showHiddenOpenVisits,
       clockIn,
       clockOut,
       updateVisit: patch,
       saveNote,
       sendCorrection,
     };
-  }, [today, visits, openVisits, requested, requestOpenVisit, clockIn, clockOut, patch, saveNote, sendCorrection]);
+  }, [
+    today,
+    visits,
+    openVisits,
+    requested,
+    assigned,
+    hidden.length,
+    requestOpenVisit,
+    declineOpenVisit,
+    hideOpenVisit,
+    showHiddenOpenVisits,
+    clockIn,
+    clockOut,
+    patch,
+    saveNote,
+    sendCorrection,
+  ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

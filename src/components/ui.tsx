@@ -40,6 +40,7 @@ import {
   colors,
   fonts,
   headerGradient,
+  noOutline,
   pageGradient,
   radius,
   shadow,
@@ -120,6 +121,8 @@ export function Tap({
         style,
         pressed && pressedStyle,
         { transform: [{ scale }] },
+        // A browser draws a black ring around whatever was clicked last. The app has its own pressed look.
+        !native && noOutline,
         !native && !off && styles.pointer,
       ]}
     >
@@ -312,7 +315,11 @@ export function Screen({
             {back ? (
               <>
                 <Pressable
-                  onPress={() => router.back()}
+                  // A screen opened directly (a link, or after a reload) has nothing to go back to,
+                  // so Back goes to Today instead of doing nothing.
+                  onPress={() =>
+                    router.canGoBack() ? router.back() : router.replace("/today")
+                  }
                   accessibilityRole="button"
                   accessibilityLabel="Back"
                   hitSlop={8}

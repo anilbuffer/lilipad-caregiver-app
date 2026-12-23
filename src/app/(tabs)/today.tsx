@@ -271,11 +271,14 @@ function Ring({ share, value, word }: { share: number; value: string; word: stri
   );
 }
 
-/** A round icon button, for Maps and Call. */
-function RoundAction({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+/** A small worded link with an icon: "Open in Maps" or "Call". */
+function LinkAction({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   return (
-    <Tap onPress={onPress} accessibilityLabel={label} hitSlop={6} style={styles.round}>
-      <Icon size={15} color={colors.tealDark} strokeWidth={2.3} />
+    <Tap onPress={onPress} accessibilityRole="link" accessibilityLabel={label} hitSlop={6} style={styles.linkAction}>
+      <Icon size={14} color={colors.tealDark} strokeWidth={2.3} />
+      <Text weight="semibold" size={type.label} color={colors.tealDark}>
+        {label}
+      </Text>
     </Tap>
   );
 }
@@ -361,8 +364,10 @@ function FocusCard({
         <Text weight="medium" size={type.helper} color={colors.body} style={styles.address} numberOfLines={2}>
           {v.address}
         </Text>
-        <RoundAction icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
-        {v.phone ? <RoundAction icon={Phone} label="Call" onPress={() => callNumber(v.phone!)} /> : null}
+      </View>
+      <View style={styles.links}>
+        <LinkAction icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
+        {v.phone ? <LinkAction icon={Phone} label="Call" onPress={() => callNumber(v.phone!)} /> : null}
       </View>
 
       {/* One main button: what to do next for this visit. */}
@@ -426,10 +431,7 @@ function TabBar({ tabs, active, onPick }: { tabs: TabItem[]; active: Tab; onPick
   }, [slide, index]);
 
   return (
-    <View
-      style={styles.tabs}
-      accessibilityRole="tablist"
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View style={styles.tabs} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {each ? (
         <Animated.View
           pointerEvents="none"
@@ -480,7 +482,11 @@ function TabBar({ tabs, active, onPick }: { tabs: TabItem[]; active: Tab; onPick
                 </Text>
               </View>
             </View>
-            <Text weight={on ? 'bold' : 'semibold'} size={type.label} color={on ? colors.white : colors.body} numberOfLines={1}>
+            <Text
+              weight={on ? 'bold' : 'semibold'}
+              size={type.label}
+              color={on ? colors.white : colors.body}
+              numberOfLines={1}>
               {t.label}
             </Text>
           </Tap>
@@ -555,8 +561,8 @@ function Marker({ visit: v }: { visit: Visit }) {
 }
 
 /**
- * A visit in one compact card: the day, who, when, the clock times and the address, with round
- * Maps and Call buttons. The left part opens the visit.
+ * A visit in one compact card: the day, who, when, the clock times and the address, with
+ * "Open in Maps" and "Call" links. The left part opens the visit.
  */
 function VisitRow({
   visit: v,
@@ -610,8 +616,10 @@ function VisitRow({
         <Text weight="medium" size={type.helper} color={colors.body} style={styles.address} numberOfLines={1}>
           {v.address}
         </Text>
-        <RoundAction icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
-        {v.phone ? <RoundAction icon={Phone} label="Call" onPress={() => callNumber(v.phone!)} /> : null}
+      </View>
+      <View style={styles.links}>
+        <LinkAction icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
+        {v.phone ? <LinkAction icon={Phone} label="Call" onPress={() => callNumber(v.phone!)} /> : null}
       </View>
 
       {v.travelMinutes && !traveling ? (
@@ -678,7 +686,9 @@ function OpenCard({ visit: v, asked, onAsk }: { visit: OpenVisit; asked: boolean
         <Text weight="medium" size={type.helper} color={colors.body} style={styles.address} numberOfLines={2}>
           {v.address}
         </Text>
-        <RoundAction icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
+      </View>
+      <View style={styles.links}>
+        <LinkAction icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
       </View>
 
       {asked ? (
@@ -738,7 +748,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    padding: 5,
+    padding: 9,
     paddingLeft: 10,
     borderRadius: 14,
     backgroundColor: colors.fill,
@@ -746,15 +756,17 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   address: { flex: 1, lineHeight: 17 },
-  round: {
-    width: 32,
-    height: 32,
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  linkAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 32,
+    paddingHorizontal: 12,
     borderRadius: 16,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
     borderColor: 'rgba(14,163,131,0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   mainShadow: { borderRadius: 999, boxShadow: shadow.dark },
   main: {
