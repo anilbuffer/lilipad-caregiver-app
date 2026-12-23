@@ -25,6 +25,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
 
+import { SyncPanel, SyncTag } from '@/components/Sync';
 import {
   Card,
   FadeIn,
@@ -129,6 +130,9 @@ export default function Today() {
           </View>
         )
       }>
+      {/* Online or offline, and what is waiting to be sent. */}
+      <SyncPanel />
+
       {/* What is still owed, always in view above the tabs. */}
       <Card>
         {notesToWrite.length === 0 && timesToFix.length === 0 ? (
@@ -616,6 +620,8 @@ function VisitRow({
         <Text weight="medium" size={type.helper} color={colors.body} style={styles.address} numberOfLines={1}>
           {v.address}
         </Text>
+        {/* A finished visit says whether it has been sent yet. */}
+        {v.clockOut ? <SyncTag pending={!!v.pendingSync} /> : null}
       </View>
       <View style={styles.links}>
         <LinkAction icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />

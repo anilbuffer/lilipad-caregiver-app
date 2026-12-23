@@ -65,7 +65,16 @@ export type Visit = {
   travelMinutes?: number;
   /** Set while the travel timer is running: when it started, in milliseconds. */
   travelStartedAt?: number;
+  /** Things ticked on the checklist before clocking in. */
+  preChecks?: string[];
+  /** Photos and files added to the visit note. */
+  attachments?: Attachment[];
+  /** Changed while the phone was offline, and not sent yet. */
+  pendingSync?: boolean;
 };
+
+/** A photo or file the caregiver added to a visit note. It stays on the phone in this demo. */
+export type Attachment = { kind: 'photo' | 'document'; name: string; uri: string };
 
 export type BreakType = 'Meal break' | 'Rest break';
 export const breakTypes: BreakType[] = ['Meal break', 'Rest break'];

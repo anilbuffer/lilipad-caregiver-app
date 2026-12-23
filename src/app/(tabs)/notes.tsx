@@ -132,7 +132,7 @@ export default function Notes() {
     <Screen
       scrollRef={scroll}
       eyebrow={notesToWrite.length ? `${notesToWrite.length} to write · AI coach` : 'AI coach'}
-      title="Care Notes"
+      title="Care Plan"
       intro="Say or type what you did. The AI coach points out wording the state does not accept. You decide what goes in the note, and you approve."
       hero={hero}>
       {savedFor ? <Message icon={CircleCheck} tone="green" title="Note saved" line={savedFor} /> : null}

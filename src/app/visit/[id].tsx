@@ -9,15 +9,16 @@ import {
   Coffee,
   Gauge,
   ChevronDown,
+  ChevronRight,
   Lock,
   MapPin,
   Navigation,
+  Pause,
   NotebookPen,
   Phone,
   Play,
   Plus,
   Receipt,
-  Sparkles,
   Square,
   X,
   type LucideIcon,
@@ -290,7 +291,7 @@ export default function VisitScreen() {
 }
 
 function VisitBody({ visit: v }: { visit: Visit }) {
-  const { today, updateVisit, saveNote } = useStore();
+  const { today, updateVisit } = useStore();
   const now = useNowMinutes();
   const save = (change: Partial<Visit>) => updateVisit(v.id, change);
   // Which row of the list is open. A running timer opens its own row so it is never hidden.
@@ -327,15 +328,7 @@ function VisitBody({ visit: v }: { visit: Visit }) {
       <Card style={styles.group}>
         <AdlCard key={`adl-${v.id}`} fold={fold('adls')} done={v.adls ?? []} onSave={(adls) => save({ adls })} />
         <View style={styles.divider} />
-        <NoteCard
-          key={`note-${v.id}`}
-          fold={fold('note')}
-          visit={v}
-          onSave={(note) => {
-            save({ note });
-            if (note.trim()) saveNote(v.id);
-          }}
-        />
+        <NoteCard visit={v} />
         <View style={styles.divider} />
         <BreakCard fold={fold('breaks')} visit={v} onSave={save} />
         <View style={styles.divider} />
@@ -383,6 +376,7 @@ function Section({
   summary,
   done,
   fold,
+  link,
   children,
 }: {
   icon: LucideIcon;
@@ -393,6 +387,8 @@ function Section({
   /** Shows a small green tick on the icon once this part of the visit has something saved. */
   done?: boolean;
   fold: Fold;
+  /** The row leads to another screen instead of opening in place, so its arrow points right. */
+  link?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -401,7 +397,7 @@ function Section({
         onPress={fold.onToggle}
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${summary ?? 'nothing added yet'}`}
-        accessibilityState={{ expanded: fold.open }}
+        accessibilityState={link ? undefined : { expanded: fold.open }}
         style={styles.rowHead}>
         <View>
           <IconSquare icon={icon} tone={tone} />
@@ -425,9 +421,13 @@ function Section({
             Add
           </Text>
         )}
-        <Turn open={fold.open}>
-          <ChevronDown size={18} color={colors.secondary} />
-        </Turn>
+        {link ? (
+          <ChevronRight size={18} color={colors.secondary} />
+        ) : (
+          <Turn open={fold.open}>
+            <ChevronDown size={18} color={colors.secondary} />
+          </Turn>
+        )}
       </Tap>
       {fold.open ? <FadeIn style={styles.rowBody}>{children}</FadeIn> : null}
     </View>
@@ -506,7 +506,10 @@ function Rule({ ok, title, line }: { ok: boolean; title: string; line: string })
  */
 function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: number }) {
   const router = useRouter();
-  const { clockIn } = useStore();
+  const { updateVisit } = useStore();
+  // A break started from this card pauses the visit; the big line then shows the break's timer.
+  const paused = v.breakStartedAt != null;
+  const at = useSeconds(paused);
   const [located, setLocated] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -532,19 +535,23 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
       ? 'Finished'
       : phase === 'in'
         ? formatTime(v.start)
-        : now < v.start
-          ? 'Clocked in'
-          : asHours(now - v.start);
+        : paused
+          ? asTimer(v.breakStartedAt!, at)
+          : now < v.start
+            ? 'Clocked in'
+            : asHours(now - v.start);
   const small =
     phase === 'done'
       ? `${v.clockIn} – ${v.clockOut}`
       : phase === 'in'
         ? 'Planned start'
-        : now < v.start
-          ? `Visit starts at ${formatTime(v.start)}`
-          : now < v.end
-            ? `into the visit · ${asHours(v.end - now)} left`
-            : `into the visit · ${asHours(now - v.end)} past the planned end`;
+        : paused
+          ? `Visit paused · ${(v.breakType ?? 'Break').toLowerCase()}`
+          : now < v.start
+            ? `Visit starts at ${formatTime(v.start)}`
+            : now < v.end
+              ? `into the visit · ${asHours(v.end - now)} left`
+              : `into the visit · ${asHours(now - v.end)} past the planned end`;
 
   return (
     <View style={styles.clock}>
@@ -646,16 +653,16 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
             // A slow ring breathes behind the button once it can be used.
             <Halo active={allowed} color={colors.white}>
               <Tap
-                // Clocking out goes through three short steps: the note, the location check, then the confirmation.
+                // Clocking in and out each open their own short screen. That screen checks the time window and
+                // location, so this button is never locked: it always leads somewhere that explains.
                 onPress={() =>
-                  phase === 'in'
-                    ? clockIn(v.id)
-                    : router.navigate({ pathname: '/clock-out/[id]', params: { id: v.id } })
+                  router.navigate({
+                    pathname: phase === 'in' ? '/clock-in/[id]' : '/clock-out/[id]',
+                    params: { id: v.id },
+                  })
                 }
-                disabled={!allowed}
                 accessibilityLabel={phase === 'in' ? 'Clock in' : 'Clock out'}
-                accessibilityState={{ disabled: !allowed }}
-                style={[styles.clockButton, !allowed && { opacity: 0.45 }]}>
+                style={styles.clockButton}>
                 <View style={[styles.clockButtonIcon, phase === 'out' && { backgroundColor: colors.danger }]}>
                   {phase === 'in' ? (
                     <Play size={12} color={colors.white} fill={colors.white} />
@@ -669,14 +676,42 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
               </Tap>
             </Halo>
           )}
+          {phase === 'out' && !missed ? (
+            // Pausing starts a break; resuming stops it and adds it to the visit's breaks.
+            <Tap
+              onPress={() =>
+                updateVisit(
+                  v.id,
+                  paused
+                    ? {
+                        breaks: [
+                          ...(v.breaks ?? []),
+                          { type: v.breakType ?? 'Rest break', minutes: minutesSince(v.breakStartedAt!) },
+                        ],
+                        breakStartedAt: undefined,
+                        breakType: undefined,
+                      }
+                    : { breakStartedAt: Date.now(), breakType: 'Rest break' },
+                )
+              }
+              accessibilityLabel={paused ? 'Resume visit' : 'Pause for a break'}
+              style={[styles.pauseButton, paused && styles.pauseButtonOn]}>
+              {paused ? (
+                <Play size={14} color={colors.header} fill={colors.header} />
+              ) : (
+                <Pause size={15} color={colors.white} />
+              )}
+              <Text weight="semibold" size={15} color={paused ? colors.header : colors.white}>
+                {paused ? 'Resume visit' : 'Pause for a break'}
+              </Text>
+            </Tap>
+          ) : null}
           <Text size={type.label} color="rgba(255,255,255,0.6)" style={{ textAlign: 'center' }}>
             {missed
               ? 'The time window has passed. Send a correction to your agency instead.'
-              : allowed
-                ? phase === 'in'
-                  ? 'One tap only. The time cannot be changed afterwards.'
-                  : 'Next: your note, a location check, then you confirm.'
-                : 'Unlocks when both checks above are met.'}
+              : phase === 'in'
+                ? 'Next: a short checklist, then you confirm.'
+                : 'Next: check the details and confirm.'}
           </Text>
         </>
       )}
@@ -722,37 +757,28 @@ function AdlCard({ done, onSave, fold }: { done: string[]; onSave: (adls: string
   );
 }
 
-function NoteCard({ visit: v, onSave, fold }: { visit: Visit; onSave: (note: string) => void; fold: Fold }) {
+/** The Notes row. It does not open in place: tapping it goes to the Visit notes screen. */
+function NoteCard({ visit: v }: { visit: Visit }) {
   const router = useRouter();
-  const [text, setText] = useState(v.note ?? '');
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const words = v.note?.trim() ? v.note.trim().split(/\s+/).length : 0;
+  const files = v.attachments?.length ?? 0;
+  const summary = [
+    words ? `${words} ${words === 1 ? 'word' : 'words'}` : '',
+    files ? `${files} ${files === 1 ? 'file' : 'files'}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Section
       icon={NotebookPen}
       tone="purple"
       title="Notes"
-      fold={fold}
-      done={!!v.note?.trim()}
-      summary={words ? `${words} ${words === 1 ? 'word' : 'words'}` : undefined}>
-      <Box
-        value={text}
-        onChangeText={setText}
-        multiline
-        placeholder="For example: helped with bathing and breakfast…"
-        accessibilityLabel="Visit note"
-        style={styles.note}
-      />
-      <View style={styles.row}>
-        <View style={{ flex: 1 }}>
-          <SaveButton label="Save note" onSave={() => onSave(text)} />
-        </View>
-        <PillAction
-          icon={Sparkles}
-          label="AI coach"
-          onPress={() => router.navigate({ pathname: '/notes', params: { visit: v.id } })}
-        />
-      </View>
+      link
+      fold={{ open: false, onToggle: () => router.navigate({ pathname: '/visit-notes/[id]', params: { id: v.id } }) }}
+      done={words > 0 || files > 0}
+      summary={summary || undefined}>
+      {null}
     </Section>
   );
 }
@@ -1109,6 +1135,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     boxShadow: '0 8px 20px rgba(0,0,0,0.22)',
   },
+  pauseButton: {
+    minHeight: 48,
+    borderRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  pauseButtonOn: { backgroundColor: colors.mint, borderColor: colors.mint },
   clockButtonIcon: {
     width: 24,
     height: 24,

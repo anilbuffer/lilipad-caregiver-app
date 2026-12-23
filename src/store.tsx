@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useNetworkState } from 'expo-network';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import {
   addDays,
@@ -43,6 +44,14 @@ type Store = {
   /** Takes an open visit off the list without answering it. */
   hideOpenVisit: (id: string) => void;
   showHiddenOpenVisits: () => void;
+  /** False while the phone has no connection. */
+  online: boolean;
+  /** True for a moment after the connection comes back, while waiting changes are sent. */
+  syncing: boolean;
+  /** Visits changed while offline that have not been sent yet. */
+  pendingSync: Visit[];
+  /** Visits that are started but not finished: clocked in, not clocked out. */
+  drafts: Visit[];
   clockIn: (id: string) => string;
   clockOut: (id: string) => string;
   /** Saves what the caregiver entered for a visit: ADLs, note, breaks, miles and so on. */
@@ -58,9 +67,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [today] = useState(() => startOfDay(new Date()));
   const [visits, setVisits] = useState(() => buildVisits(today));
 
-  const patch = useCallback((id: string, change: Partial<Visit>) => {
-    setVisits((list) => list.map((v) => (v.id === id ? { ...v, ...change } : v)));
-  }, []);
+  // Unknown counts as online, so the app does not flash "offline" while the phone is still answering.
+  const online = useNetworkState().isConnected !== false;
+
+  // A change made while offline marks the visit as waiting to be sent.
+  const patch = useCallback(
+    (id: string, change: Partial<Visit>) => {
+      setVisits((list) =>
+        list.map((v) => (v.id === id ? { ...v, ...change, ...(online ? null : { pendingSync: true }) } : v)),
+      );
+    },
+    [online],
+  );
+
+  // Back online: after a moment, the waiting visits count as sent. Demo only: there is no server yet.
+  const waiting = visits.some((v) => v.pendingSync);
+  useEffect(() => {
+    if (!online || !waiting) return;
+    const timer = setTimeout(
+      () => setVisits((list) => list.map((v) => (v.pendingSync ? { ...v, pendingSync: false } : v))),
+      2500,
+    );
+    return () => clearTimeout(timer);
+  }, [online, waiting]);
 
   const [allOpen] = useState(() => buildOpenVisits(today));
   const [requested, setRequested] = useState<string[]>([]);
@@ -154,6 +183,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       declineOpenVisit,
       hideOpenVisit,
       showHiddenOpenVisits,
+      online,
+      syncing: online && waiting,
+      pendingSync: visits.filter((v) => v.pendingSync),
+      drafts: visits.filter((v) => v.clockIn && !v.clockOut && v.status === 'in_progress'),
       clockIn,
       clockOut,
       updateVisit: patch,
@@ -171,6 +204,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     declineOpenVisit,
     hideOpenVisit,
     showHiddenOpenVisits,
+    online,
+    waiting,
     clockIn,
     clockOut,
     patch,

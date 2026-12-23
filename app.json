@@ -37,6 +37,13 @@
         {
           "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location to clock you in and out of visits."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to use your camera to add photos to visit notes.",
+          "photosPermission": "Allow $(PRODUCT_NAME) to open your photos to add them to visit notes."
+        }
       ]
     ],
     "scheme": "lilipadcaregiver",

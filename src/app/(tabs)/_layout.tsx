@@ -37,7 +37,7 @@ export default function TabLayout() {
       }}>
       <Tabs.Screen name="today" options={{ title: 'Today' }} />
       <Tabs.Screen name="schedule" options={{ title: 'Schedule' }} />
-      <Tabs.Screen name="notes" options={{ title: 'Notes', tabBarBadge: notesToWrite.length || undefined }} />
+      <Tabs.Screen name="notes" options={{ title: 'Care Plan', tabBarBadge: notesToWrite.length || undefined }} />
       <Tabs.Screen name="more" options={{ title: 'More', tabBarBadge: timesToFix.length || undefined }} />
     </Tabs>
   );
