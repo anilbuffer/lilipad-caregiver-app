@@ -12,7 +12,7 @@ import { Button, FadeIn, softWhite, Tap, Text } from '@/components/ui';
 import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/language';
 import { colors, headerGradient, shadow } from '@/theme';
 
-/** Shown after the welcome slides: pick a language, then go on to the agency server number. */
+/** Shown after the welcome slides: pick a language, then go on to sign in. */
 export default function Language() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -20,7 +20,7 @@ export default function Language() {
 
   function next() {
     saveLanguage(picked);
-    router.push('/server');
+    router.push('/login');
   }
 
   return (

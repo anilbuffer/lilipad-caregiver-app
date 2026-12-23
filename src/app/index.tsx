@@ -8,7 +8,6 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, RadialGradient,
 
 import { LogoMark } from '@/components/Logo';
 import { Text } from '@/components/ui';
-import { getServer } from '@/account';
 import { hasSeenOnboarding } from '@/onboardingSeen';
 import { colors, headerGradient, shadow, type } from '@/theme';
 
@@ -41,10 +40,7 @@ export default function Splash() {
     );
     breathe.start();
 
-    const timer = setTimeout(
-      () => router.replace(!hasSeenOnboarding() ? '/onboarding' : getServer() ? '/login' : '/server'),
-      SHOW_FOR_MS,
-    );
+    const timer = setTimeout(() => router.replace(hasSeenOnboarding() ? '/login' : '/onboarding'), SHOW_FOR_MS);
     return () => {
       breathe.stop();
       clearTimeout(timer);

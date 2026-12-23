@@ -666,6 +666,8 @@ type PillProps = {
   label: string;
   onPress: () => void;
   icon?: LucideIcon;
+  /** A ready-made picture to show before the label instead of an icon, such as the Google mark. */
+  mark?: ReactNode;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 };
@@ -675,7 +677,7 @@ type PillProps = {
  * Under the pointer the button lifts, a soft light sweeps across it and the arrow slides forward;
  * pressing it pushes the button in.
  */
-function PillButton({ label, onPress, icon: Icon, disabled, style, dark }: PillProps & { dark: boolean }) {
+function PillButton({ label, onPress, icon: Icon, mark, disabled, style, dark }: PillProps & { dark: boolean }) {
   const [hover] = useState(() => new Animated.Value(0));
   const [press] = useState(() => new Animated.Value(0));
   const [width, setWidth] = useState(0);
@@ -705,27 +707,31 @@ function PillButton({ label, onPress, icon: Icon, disabled, style, dark }: PillP
         ]}
       />
       <View style={styles.pillLabel}>
+        {mark}
         {Icon ? <Icon size={18} color={dark ? colors.mint : colors.tealDark} /> : null}
         <Text weight="bold" size={16} color={ink} numberOfLines={1}>
           {label}
         </Text>
       </View>
-      <Animated.View
-        style={[
-          styles.pillArrow,
-          dark ? styles.pillArrowDark : styles.pillArrowLight,
-          {
-            transform: [
-              { scale: hover.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) },
-              { rotate: hover.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-8deg'] }) },
-            ],
-          },
-        ]}>
+      {/* A button with its own mark, such as Google, shows the mark alone, with no arrow. */}
+      {mark ? null : (
         <Animated.View
-          style={{ transform: [{ translateX: active.interpolate({ inputRange: [0, 2], outputRange: [0, 6] }) }] }}>
-          <ArrowRight size={20} color={dark ? colors.header : colors.tealDark} />
+          style={[
+            styles.pillArrow,
+            dark ? styles.pillArrowDark : styles.pillArrowLight,
+            {
+              transform: [
+                { scale: hover.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) },
+                { rotate: hover.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-8deg'] }) },
+              ],
+            },
+          ]}>
+          <Animated.View
+            style={{ transform: [{ translateX: active.interpolate({ inputRange: [0, 2], outputRange: [0, 6] }) }] }}>
+            <ArrowRight size={20} color={dark ? colors.header : colors.tealDark} />
+          </Animated.View>
         </Animated.View>
-      </Animated.View>
+      )}
     </>
   );
 
@@ -762,7 +768,7 @@ function PillButton({ label, onPress, icon: Icon, disabled, style, dark }: PillP
           {inside}
         </LinearGradient>
       ) : (
-        <View style={[styles.pillFill, styles.pillFillLight]}>{inside}</View>
+        <View style={[styles.pillFill, styles.pillFillLight, mark ? styles.pillFillEven : null]}>{inside}</View>
       )}
     </AnimatedPressable>
   );
@@ -908,6 +914,8 @@ const styles = StyleSheet.create({
     paddingLeft: 62,
     paddingRight: 9,
   },
+  // Without the arrow there is nothing to balance, so the padding is the same on both sides.
+  pillFillEven: { paddingLeft: 20, paddingRight: 20 },
   pillFillLight: { backgroundColor: colors.white, borderWidth: 1, borderColor: 'rgba(11,59,60,0.12)' },
   // The label is centered; the arrow sits in a disc at the right end.
   pillLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

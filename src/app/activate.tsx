@@ -78,7 +78,7 @@ export default function Activate() {
     else if (step === 3 && passwordOk && sameOk) router.replace({ pathname: '/login', params: { activated: '1' } });
   }
 
-  const back = () => (step === 1 ? router.replace('/welcome') : go((step - 1) as Step));
+  const back = () => (step === 1 ? router.replace('/login') : go((step - 1) as Step));
 
   const eye = <EyeToggle shown={show} onToggle={() => setShow((v) => !v)} />;
 
