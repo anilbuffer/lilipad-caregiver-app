@@ -1,0 +1,64 @@
+// Colors, fonts and shapes taken from the LiliPad OS web portal design guide.
+
+export const colors = {
+  teal: '#0EA383',
+  tealPressed: '#0B8F73',
+  tealDark: '#0B7F67',
+  tealSoft: '#E6F6F1',
+  tealRow: '#F1FAF6',
+  header: '#0B3B3C',
+  headerActive: '#134F4F',
+  mint: '#5EE0B5',
+  coral: '#F28C6F',
+  cream: '#F7F3EC',
+  white: '#FFFFFF',
+  border: '#E2E8F0',
+  line: '#F1F5F9',
+  fill: '#F8FAFC',
+  text: '#0F172A',
+  body: '#334155',
+  secondary: '#64748B',
+  empty: '#94A3B8',
+  danger: '#DC2626',
+  dangerPressed: '#B91C1C',
+} as const;
+
+export const pageGradient = {
+  colors: ['#FFFFFF', '#F7F3EC', '#EDF6F0'] as const,
+  locations: [0, 0.42, 1] as const,
+  start: { x: 0.2, y: 0 },
+  end: { x: 0.8, y: 1 },
+};
+
+export type Tone = 'green' | 'amber' | 'red' | 'blue' | 'grey' | 'teal' | 'purple';
+
+export const tones: Record<Tone, { bg: string; fg: string; edge: string }> = {
+  green: { bg: '#ECFDF5', fg: '#047857', edge: '#10B981' },
+  amber: { bg: '#FFFBEB', fg: '#B45309', edge: '#F59E0B' },
+  red: { bg: '#FEF2F2', fg: '#B91C1C', edge: '#EF4444' },
+  blue: { bg: '#EFF6FF', fg: '#1D4ED8', edge: '#3B82F6' },
+  grey: { bg: '#F1F5F9', fg: '#475569', edge: '#94A3B8' },
+  teal: { bg: '#E6F6F1', fg: '#0B7F67', edge: '#0EA383' },
+  purple: { bg: '#F5F3FF', fg: '#6D28D9', edge: '#8B5CF6' },
+};
+
+export const fonts = {
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+} as const;
+
+// Phone sizes: larger than the portal's 12-13 px.
+export const type = {
+  pageTitle: 22,
+  cardTitle: 16,
+  body: 15,
+  helper: 13,
+  label: 12,
+  bigNumber: 22,
+} as const;
+
+export const radius = { card: 12, control: 8, tag: 6 } as const;
+export const space = { gap: 10, card: 16, page: 16 } as const;
+export const touch = 48;
