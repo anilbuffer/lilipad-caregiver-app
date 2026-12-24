@@ -1136,7 +1136,7 @@ function BreakCard({ visit: v, onSave, fold }: { visit: Visit; onSave: (change: 
                 accessibilityLabel="Add break"
                 accessibilityState={{ disabled: whole(manual) === 0 }}
                 style={[styles.addButton, whole(manual) === 0 && styles.addButtonOff]}
-                pressedStyle={{ backgroundColor: colors.tealDark }}>
+                pressedStyle={{ backgroundColor: colors.headerActive }}>
                 <Plus size={18} color={whole(manual) === 0 ? colors.secondary : colors.white} strokeWidth={2.5} />
                 <Text weight="semibold" size={15} color={whole(manual) === 0 ? colors.secondary : colors.white}>
                   Add
@@ -1583,8 +1583,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.teal,
-    boxShadow: '0 8px 16px rgba(14,163,131,0.28)',
+    backgroundColor: colors.header,
+    boxShadow: '0 8px 16px rgba(11,59,60,0.22)',
   },
   addButtonOff: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, boxShadow: 'none' },
   amount: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },

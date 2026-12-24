@@ -581,12 +581,12 @@ const buttonColors: Record<
   ButtonKind,
   { bg: string; pressed: string; fg: string; shadow?: string }
 > = {
-  // The deeper teal: white text on it clears the 4.5 to 1 contrast rule, which the brighter teal does not.
+  // The app's one primary button: the deep teal of the header, with white text.
   main: {
-    bg: colors.tealDark,
-    pressed: "#096B57",
+    bg: colors.header,
+    pressed: colors.headerActive,
     fg: colors.white,
-    shadow: shadow.teal,
+    shadow: shadow.dark,
   },
   soft: { bg: colors.tealSoft, pressed: "#D5EFE7", fg: colors.tealDark },
   outline: { bg: colors.white, pressed: colors.fill, fg: colors.text },

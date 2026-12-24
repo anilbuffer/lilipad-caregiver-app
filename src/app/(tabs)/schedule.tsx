@@ -381,7 +381,7 @@ function Answer({
       onPress={onPress}
       accessibilityLabel={label}
       style={[styles.answer, solid && styles.answerSolid, style]}
-      pressedStyle={{ backgroundColor: solid ? '#096B57' : colors.tealSoft }}>
+      pressedStyle={{ backgroundColor: solid ? colors.headerActive : colors.tealSoft }}>
       <Icon size={16} color={solid ? colors.white : colors.body} strokeWidth={2.5} />
       <Text weight="semibold" size={type.helper} color={solid ? colors.white : colors.body}>
         {label}
@@ -730,9 +730,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   answerSolid: {
-    backgroundColor: colors.tealDark,
-    borderColor: colors.tealDark,
-    boxShadow: '0 8px 16px rgba(14,163,131,0.26)',
+    backgroundColor: colors.header,
+    borderColor: colors.header,
+    boxShadow: '0 8px 16px rgba(11,59,60,0.22)',
   },
   result: {
     flexDirection: 'row',

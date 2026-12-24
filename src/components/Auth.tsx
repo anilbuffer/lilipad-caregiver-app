@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/Logo';
 import { HeroArt } from '@/components/OnboardingArt';
-import { FadeIn, Label, prefersReducedMotion, Tap, Text } from '@/components/ui';
+import { FadeIn, GoChevrons, Label, prefersReducedMotion, Tap, Text } from '@/components/ui';
 import { colors, fonts, headerGradient, pageGradient, shadow, tones, type, noOutline } from '@/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -712,9 +712,11 @@ function PillButton({ label, onPress, icon: Icon, mark, disabled, style, dark }:
         <Text weight="bold" size={16} color={ink} numberOfLines={1}>
           {label}
         </Text>
+        {/* The main button ends in the same three moving arrows as every other primary button. */}
+        {dark && !mark ? <GoChevrons color={colors.white} still={disabled} /> : null}
       </View>
       {/* A button with its own mark, such as Google, shows the mark alone, with no arrow. */}
-      {mark ? null : (
+      {mark || dark ? null : (
         <Animated.View
           style={[
             styles.pillArrow,
@@ -760,13 +762,7 @@ function PillButton({ label, onPress, icon: Icon, mark, disabled, style, dark }:
         },
       ]}>
       {dark ? (
-        <LinearGradient
-          colors={['#12615B', colors.header]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.pillFill}>
-          {inside}
-        </LinearGradient>
+        <View style={[styles.pillFill, styles.pillFillEven, { backgroundColor: colors.header }]}>{inside}</View>
       ) : (
         <View style={[styles.pillFill, styles.pillFillLight, mark ? styles.pillFillEven : null]}>{inside}</View>
       )}
@@ -774,7 +770,7 @@ function PillButton({ label, onPress, icon: Icon, mark, disabled, style, dark }:
   );
 }
 
-/** The main dark pill button with the mint arrow disc. */
+/** The main dark pill button, with the three moving arrows after its label. */
 export function PrimaryButton({ style, ...rest }: PillProps) {
   return <PillButton dark style={[styles.primarySpace, style]} {...rest} />;
 }

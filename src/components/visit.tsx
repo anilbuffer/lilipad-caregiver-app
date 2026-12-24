@@ -264,6 +264,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(14,163,131,0.24)',
   },
-  actionSolid: { backgroundColor: colors.teal, borderColor: colors.teal },
+  actionSolid: { backgroundColor: colors.header, borderColor: colors.header },
   actionGlass: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.24)' },
 });
