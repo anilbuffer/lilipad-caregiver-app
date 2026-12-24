@@ -6,6 +6,29 @@ const WIDE = 520;
 
 const onWeb = Platform.OS === 'web';
 
+// The phone is always drawn at this size, and the whole of it is scaled to fit the window. Its
+// shape never changes, so the app inside is never squeezed or stretched.
+const PHONE_WIDTH = 390;
+const PHONE_HEIGHT = 844;
+/** The dark edge around the screen. */
+const BEZEL = 9;
+const FRAME_WIDTH = PHONE_WIDTH + BEZEL * 2;
+const FRAME_HEIGHT = PHONE_HEIGHT + BEZEL * 2;
+/** Room kept clear around the phone: the caption underneath, and a little air at the sides. */
+const ROOM_Y = 76;
+const ROOM_X = 32;
+
+/** How much the phone is scaled to fit the window: never above 1, in steps of a thousandth. */
+const fitScale = () =>
+  onWeb
+    ? Math.max(
+        0.3,
+        Math.round(
+          Math.min(1, (window.innerHeight - ROOM_Y) / FRAME_HEIGHT, (window.innerWidth - ROOM_X) / FRAME_WIDTH) * 1000,
+        ) / 1000,
+      )
+    : 1;
+
 function subscribe(change: () => void) {
   if (!onWeb) return () => {};
   window.addEventListener('resize', change);
@@ -30,6 +53,7 @@ export function useWideWeb() {
 export function PhoneFrame() {
   // The page that was asked for opens inside the phone.
   const [start] = useState(() => window.location.href);
+  const scale = useSyncExternalStore(subscribe, fitScale, () => 1);
 
   return createElement(
     'div',
@@ -46,28 +70,42 @@ export function PhoneFrame() {
         fontFamily: 'Inter_500Medium, system-ui, sans-serif',
       },
     },
+    // This box takes the room the scaled phone needs, so the caption sits right under it.
     createElement(
       'div',
-      {
-        style: {
-          width: 390,
-          height: 'min(844px, calc(100vh - 72px))',
-          borderRadius: 46,
-          padding: 9,
-          boxSizing: 'content-box',
-          background: '#061A1B',
-          boxShadow: '0 40px 90px -20px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08)',
+      { style: { width: FRAME_WIDTH * scale, height: FRAME_HEIGHT * scale, flexShrink: 0 } },
+      createElement(
+        'div',
+        {
+          style: {
+            width: PHONE_WIDTH,
+            height: PHONE_HEIGHT,
+            borderRadius: 46,
+            padding: BEZEL,
+            boxSizing: 'content-box',
+            background: '#061A1B',
+            boxShadow: '0 40px 90px -20px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08)',
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
+          },
         },
-      },
-      createElement('iframe', {
-        src: start,
-        title: 'LiliPad OS caregiver app',
-        style: { width: '100%', height: '100%', border: 0, borderRadius: 38, display: 'block', background: '#0B3B3C' },
-      }),
+        createElement('iframe', {
+          src: start,
+          title: 'LiliPad OS caregiver app',
+          style: {
+            width: PHONE_WIDTH,
+            height: PHONE_HEIGHT,
+            border: 0,
+            borderRadius: 38,
+            display: 'block',
+            background: '#0B3B3C',
+          },
+        }),
+      ),
     ),
     createElement(
       'div',
-      { style: { color: 'rgba(255,255,255,0.6)', fontSize: 12, letterSpacing: 0.4 } },
+      { style: { color: 'rgba(255,255,255,0.6)', fontSize: 12, letterSpacing: 0.4, whiteSpace: 'nowrap' } },
       'LiliPad OS · Caregiver app · phone preview',
     ),
   );
