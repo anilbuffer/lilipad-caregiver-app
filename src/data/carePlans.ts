@@ -1,0 +1,61 @@
+// Mock care plans. No real patient details belong in this file.
+//
+// DRAFT: every plan here was written for the demo. In the real app a plan comes from the agency's
+// system, written by the case manager or the supervising nurse.
+
+export type CarePlan = {
+  /** One or two plain sentences about what the support is for. */
+  summary: string;
+  reviewed: string;
+  nextReview: string;
+  goals: string[];
+  /** Things to be careful about on every visit. */
+  precautions: string[];
+  /** How the person likes things done. */
+  preferences: string[];
+  contacts: { role: string; name: string; phone: string }[];
+};
+
+// 555-01xx phone numbers are never real.
+export const carePlans: Record<string, CarePlan> = {
+  'Emma Rodriguez': {
+    summary: 'Support with personal care and keeping the home running, so Emma can stay living at home.',
+    reviewed: 'Dec 1, 2026',
+    nextReview: 'Jun 1, 2027',
+    goals: ['Bathe safely with standby help', 'Walk to the mailbox each day', 'Help prepare dinner twice a week'],
+    precautions: [
+      'Fall risk: use the gait belt for every transfer',
+      'Low-salt diet',
+      'Hard of hearing in the left ear: speak on her right side',
+    ],
+    preferences: ['Likes a shower in the morning, before breakfast', 'Tea, not coffee'],
+    contacts: [
+      { role: 'Case manager', name: 'Dana Whitfield', phone: '(406) 555-0118' },
+      { role: 'Emergency contact (daughter)', name: 'Lucia Rodriguez', phone: '(406) 555-0163' },
+    ],
+  },
+  'Walter Brooks': {
+    summary: 'Attendant support that Walter directs himself: personal care, meals and housekeeping.',
+    reviewed: 'Nov 12, 2026',
+    nextReview: 'May 12, 2027',
+    goals: ['Stay independent with dressing', 'Keep the kitchen safe to use'],
+    precautions: ['Uses a walker: keep walkways clear', 'Diabetic: meals at regular times'],
+    preferences: ['Prefers to choose the order of tasks himself'],
+    contacts: [
+      { role: 'Case manager', name: 'Dana Whitfield', phone: '(406) 555-0118' },
+      { role: 'Authorized representative (son)', name: 'Marcus Brooks', phone: '(406) 555-0177' },
+    ],
+  },
+  'Grace Nolan': {
+    summary: 'Residential support at home every day: daily living, community life and medications.',
+    reviewed: 'Oct 20, 2026',
+    nextReview: 'Apr 20, 2027',
+    goals: ['Order a meal on her own', 'Ride the bus with support', 'Take part in one community activity a week'],
+    precautions: ['Seizure history: follow the seizure plan', 'Do not leave alone in the community'],
+    preferences: ['Likes a quiet morning routine', 'Enjoys music in the car'],
+    contacts: [
+      { role: 'Case manager', name: 'Priya Anand', phone: '(406) 555-0126' },
+      { role: 'Guardian', name: 'Helen Nolan', phone: '(406) 555-0191' },
+    ],
+  },
+};

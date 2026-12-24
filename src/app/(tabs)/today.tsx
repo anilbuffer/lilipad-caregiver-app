@@ -583,7 +583,7 @@ function VisitRow({
   const live = v.status === 'in_progress';
   const traveling = v.travelStartedAt != null;
   const at = useSeconds(traveling);
-  const canTravel = !!onTravel && v.status === 'scheduled' && sameDay(v.day, today);
+  const canTravel = !!onTravel && !v.daily && v.status === 'scheduled' && sameDay(v.day, today);
   const clock = v.clockIn
     ? `In ${v.clockIn} · ${v.clockOut ? `Out ${v.clockOut}` : 'not clocked out'}`
     : 'Not clocked in';

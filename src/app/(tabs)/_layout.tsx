@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Tabs } from 'expo-router';
-import { CalendarClock, Ellipsis, House, Sparkles, type LucideIcon } from 'lucide-react-native';
+import { CalendarClock, ClipboardList, Ellipsis, House, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -13,12 +13,12 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 const icons: Record<string, LucideIcon> = {
   today: House,
   schedule: CalendarClock,
-  notes: Sparkles,
+  'care-plan': ClipboardList,
   more: Ellipsis,
 };
 
 export default function TabLayout() {
-  const { notesToWrite, timesToFix } = useStore();
+  const { timesToFix } = useStore();
 
   return (
     <Tabs
@@ -37,7 +37,7 @@ export default function TabLayout() {
       }}>
       <Tabs.Screen name="today" options={{ title: 'Today' }} />
       <Tabs.Screen name="schedule" options={{ title: 'Schedule' }} />
-      <Tabs.Screen name="notes" options={{ title: 'Care Plan', tabBarBadge: notesToWrite.length || undefined }} />
+      <Tabs.Screen name="care-plan" options={{ title: 'Care Plan' }} />
       <Tabs.Screen name="more" options={{ title: 'More', tabBarBadge: timesToFix.length || undefined }} />
     </Tabs>
   );

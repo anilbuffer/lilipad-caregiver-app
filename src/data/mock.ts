@@ -1,4 +1,5 @@
 // Mock data only. No real patient or caregiver details belong in this file.
+import { serviceLabel, type ServiceLine, type VitalKey, type Waiver } from '@/data/services';
 import type { Tone } from '@/theme';
 
 export type VisitStatus =
@@ -9,7 +10,8 @@ export type VisitStatus =
   | 'no_clock_in'
   | 'correction_pending'
   | 'corrected'
-  | 'exception';
+  | 'exception'
+  | 'logged';
 
 export const statusLabel: Record<VisitStatus, string> = {
   scheduled: 'Scheduled',
@@ -20,6 +22,7 @@ export const statusLabel: Record<VisitStatus, string> = {
   correction_pending: 'Correction pending',
   corrected: 'Corrected',
   exception: 'Exception',
+  logged: 'Log submitted',
 };
 
 export const statusTone: Record<VisitStatus, Tone> = {
@@ -31,12 +34,19 @@ export const statusTone: Record<VisitStatus, Tone> = {
   correction_pending: 'amber',
   corrected: 'teal',
   exception: 'red',
+  logged: 'green',
 };
 
 export type Visit = {
   id: string;
   client: string;
   service: string;
+  /** Which of the agency's service lines this visit belongs to. It decides what the visit asks for. */
+  line: ServiceLine;
+  /** The Medicaid waiver or benefit paying for it, when known. */
+  waiver?: Waiver;
+  /** A day's log, not a visit with clock in and out. */
+  daily?: boolean;
   /** Local midnight of the visit's day. */
   day: Date;
   /** Minutes from midnight. */
@@ -65,6 +75,17 @@ export type Visit = {
   travelMinutes?: number;
   /** Set while the travel timer is running: when it started, in milliseconds. */
   travelStartedAt?: number;
+  /** Vital signs, typed as text. */
+  vitals?: Partial<Record<VitalKey, string>>;
+  /** Each medication due, and whether it was given. */
+  meds?: Record<string, string>;
+  /** Service plan goals worked on during the visit. */
+  goals?: string[];
+  /** A change-in-condition or incident report, and whether it was sent. */
+  report?: string;
+  reportSent?: boolean;
+  /** Who signed off the visit: the client or their authorized representative. */
+  signedBy?: string;
   /** Things ticked on the checklist before clocking in. */
   preChecks?: string[];
   /** Photos and files added to the visit note. */
@@ -94,7 +115,7 @@ export const adlList = [
 ];
 
 /** A visit nobody is assigned to yet, offered to this caregiver. */
-export type OpenVisit = Pick<Visit, 'id' | 'client' | 'service' | 'day' | 'start' | 'end' | 'address'> & {
+export type OpenVisit = Pick<Visit, 'id' | 'client' | 'service' | 'line' | 'day' | 'start' | 'end' | 'address'> & {
   why: string;
   /** The agency gives this visit to whoever asks first. Others wait for the agency to confirm. */
   auto?: boolean;
@@ -114,8 +135,17 @@ const HOME = '1420 Maple Street, Missoula, MT 59801';
 const PHONE = '(406) 555-0142';
 const SECOND_CLIENT = 'Walter Brooks';
 const SECOND_HOME = '88 Cedar Lane, Missoula, MT 59802';
-const PERSONAL_CARE = 'CFC – Personal Care';
-const HOMEMAKER = 'CFC – Homemaker';
+const PERSONAL_CARE = serviceLabel('CFC', 'Personal Care');
+const HOMEMAKER = serviceLabel('CFC', 'Homemaker');
+const THIRD_CLIENT = 'Grace Nolan';
+const THIRD_HOME = '51 Willow Bend, Missoula, MT 59803';
+// Coming days take turns through the visit-based service lines, so each one can be tried in the demo.
+const TURNS: { line: ServiceLine; waiver?: Waiver; service: string }[] = [
+  { line: 'CFC', waiver: 'CFC', service: PERSONAL_CARE },
+  { line: 'CNA', waiver: 'CHCBS', service: serviceLabel('CNA') },
+  { line: 'HCBS', waiver: 'SLS', service: serviceLabel('HCBS', 'Supported Community Living') },
+  { line: 'PDN', waiver: 'CHCBS', service: serviceLabel('PDN') },
+];
 
 export function startOfDay(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -155,10 +185,13 @@ export function buildVisits(today: Date, now = new Date()): Visit[] {
     const diff = Math.round((day.getTime() - t.getTime()) / 86400000);
     const key = `${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`;
 
+    const turn = TURNS[diff <= 0 ? 0 : diff % TURNS.length];
     visits.push({
       id: `${key}-am`,
       client: CLIENT,
-      service: PERSONAL_CARE,
+      service: turn.service,
+      line: turn.line,
+      waiver: turn.waiver,
       day,
       start: diff === 0 ? startedAt : 8 * 60,
       end: diff === 0 ? endsSoon : 12 * 60,
@@ -175,7 +208,8 @@ export function buildVisits(today: Date, now = new Date()): Visit[] {
       visits.push({
         id: `${key}-next`,
         client: SECOND_CLIENT,
-        service: HOMEMAKER,
+        service: serviceLabel('IHSS', 'Attendant'),
+        line: 'IHSS',
         day,
         start: minute + 30,
         end: minute + 30 + 120,
@@ -185,11 +219,31 @@ export function buildVisits(today: Date, now = new Date()): Visit[] {
       });
     }
 
+    // Today's daily log for a person supported at home under IRSS. It has no clock in or out.
+    if (diff === 0) {
+      visits.push({
+        id: `${key}-log`,
+        client: THIRD_CLIENT,
+        service: serviceLabel('IRSS', 'Daily log'),
+        line: 'IRSS',
+        waiver: 'DD',
+        daily: true,
+        day,
+        start: 0,
+        end: 24 * 60 - 1,
+        status: 'scheduled',
+        needsNote: false,
+        address: THIRD_HOME,
+      });
+    }
+
     if (diff === -1) {
       visits.push({
         id: `${key}-pm`,
         client: CLIENT,
         service: HOMEMAKER,
+        line: 'CFC',
+        waiver: 'CFC',
         day,
         start: 15 * 60,
         end: 19 * 60,
@@ -212,6 +266,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
       id: 'open-1',
       client: 'Rosa Delgado',
       service: PERSONAL_CARE,
+      line: 'CFC',
       day: addDays(t, 1),
       start: 13 * 60,
       end: 16 * 60,
@@ -223,6 +278,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
       id: 'open-2',
       client: 'Harold Finch',
       service: HOMEMAKER,
+      line: 'CFC',
       day: addDays(t, 2),
       start: 14 * 60,
       end: 17 * 60,
@@ -233,6 +289,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
       id: 'open-3',
       client: 'June Whitaker',
       service: PERSONAL_CARE,
+      line: 'CFC',
       day: addDays(t, 3),
       start: 9 * 60,
       end: 12 * 60,
@@ -243,6 +300,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
       id: 'open-4',
       client: 'Samuel Ortiz',
       service: HOMEMAKER,
+      line: 'CFC',
       day: addDays(t, 4),
       start: 10 * 60,
       end: 12 * 60,
@@ -254,6 +312,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
       id: 'open-5',
       client: 'Agnes Miller',
       service: PERSONAL_CARE,
+      line: 'CFC',
       day: addDays(t, 5),
       start: 15 * 60,
       end: 18 * 60,
@@ -264,6 +323,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
       id: 'open-6',
       client: 'Theo Barnes',
       service: HOMEMAKER,
+      line: 'CFC',
       day: addDays(t, 6),
       start: 8 * 60,
       end: 11 * 60,
@@ -294,7 +354,8 @@ export function formatTime(minutes: number) {
   return `${h}:${m < 10 ? '0' : ''}${m} ${h24 < 12 ? 'AM' : 'PM'}`;
 }
 
-export function formatRange(v: Pick<Visit, 'start' | 'end'>) {
+export function formatRange(v: Pick<Visit, 'start' | 'end'> & { daily?: boolean }) {
+  if (v.daily) return 'All day';
   return `${formatTime(v.start)} – ${formatTime(v.end)}`;
 }
 

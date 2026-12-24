@@ -4,7 +4,12 @@ import {
   Car,
   Check,
   CircleCheck,
+  Activity,
   ClipboardCheck,
+  FileWarning,
+  PenLine,
+  Pill,
+  Target,
   Clock,
   Coffee,
   Gauge,
@@ -62,7 +67,6 @@ import {
   useSeconds,
 } from '@/components/visit';
 import {
-  adlList,
   breakTypes,
   formatDay,
   formatRange,
@@ -72,6 +76,7 @@ import {
   type BreakType,
   type Visit,
 } from '@/data/mock';
+import { demoGoals, demoMeds, services, vitalFields, type ServiceInfo, type VitalKey } from '@/data/services';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
 import { colors, fonts, headerGradient, noOutline, space, type, type Tone } from '@/theme';
@@ -167,7 +172,10 @@ function Halo({ active, color, children }: { active: boolean; color: string; chi
 
 /** One slim line: how many of the four things this visit needs are done (clock in, ADLs, note, clock out). */
 function Checklist({ visit: v }: { visit: Visit }) {
-  const steps = [!!v.clockIn, (v.adls?.length ?? 0) > 0, !!v.note?.trim(), !!v.clockOut];
+  // A daily log has no clock, so it counts its tasks, its note and whether it was handed in.
+  const steps = v.daily
+    ? [(v.adls?.length ?? 0) > 0, !!v.note?.trim(), v.status === 'logged']
+    : [!!v.clockIn, (v.adls?.length ?? 0) > 0, !!v.note?.trim(), !!v.clockOut];
   const done = steps.filter(Boolean).length;
 
   return (
@@ -294,6 +302,7 @@ function VisitBody({ visit: v }: { visit: Visit }) {
   const { today, updateVisit } = useStore();
   const now = useNowMinutes();
   const save = (change: Partial<Visit>) => updateVisit(v.id, change);
+  const info = services[v.line];
   // Which row of the list is open. A running timer opens its own row so it is never hidden.
   const [open, setOpen] = useState<string | null>(
     v.breakStartedAt != null ? 'breaks' : v.travelStartedAt != null ? 'travel' : null,
@@ -322,15 +331,88 @@ function VisitBody({ visit: v }: { visit: Visit }) {
     <Screen back eyebrow={formatDay(v.day)} title={v.client} intro={`${formatRange(v)} · ${v.service}`} hero={hero}>
       <Checklist visit={v} />
 
-      <ClockCard visit={v} today={today} now={now} />
+      {/* Which service line this is, and which waiver or benefit pays for it. */}
+      <View style={styles.lineRow}>
+        <View style={styles.lineTag}>
+          <Text weight="bold" size={type.label} color={colors.white}>
+            {info.short}
+          </Text>
+        </View>
+        <Text size={type.helper} color={colors.body} style={{ flex: 1 }} numberOfLines={1}>
+          {info.name}
+        </Text>
+        {v.waiver ? (
+          <View style={styles.waiverTag}>
+            <Text weight="semibold" size={type.label} color={colors.tealDark}>
+              {v.waiver === 'CFC' ? 'CFC benefit' : `${v.waiver} waiver`}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {v.daily ? (
+        <DailyCard visit={v} onSubmit={() => save({ status: 'logged' })} />
+      ) : (
+        <ClockCard visit={v} today={today} now={now} />
+      )}
 
       {/* Everything else is one short list. Each row shows what is saved and opens when tapped, one at a time. */}
       <Card style={styles.group}>
-        <AdlCard key={`adl-${v.id}`} fold={fold('adls')} done={v.adls ?? []} onSave={(adls) => save({ adls })} />
+        <AdlCard
+          key={`adl-${v.id}`}
+          info={info}
+          fold={fold('adls')}
+          done={v.adls ?? []}
+          onSave={(adls) => save({ adls })}
+        />
+        {info.vitals ? (
+          <>
+            <View style={styles.divider} />
+            <VitalsCard key={`vitals-${v.id}`} fold={fold('vitals')} visit={v} onSave={save} />
+          </>
+        ) : null}
+        {info.meds ? (
+          <>
+            <View style={styles.divider} />
+            <PickCard
+              fold={fold('meds')}
+              icon={Pill}
+              tone="blue"
+              title="Medications"
+              items={demoMeds}
+              yes="Given"
+              no="Not given"
+              value={v.meds ?? {}}
+              onChange={(meds) => save({ meds })}
+            />
+          </>
+        ) : null}
+        {info.goals ? (
+          <>
+            <View style={styles.divider} />
+            <GoalsCard fold={fold('goals')} done={v.goals ?? []} onChange={(goals) => save({ goals })} />
+          </>
+        ) : null}
+        {info.report ? (
+          <>
+            <View style={styles.divider} />
+            <ReportCard key={`report-${v.id}`} fold={fold('report')} visit={v} report={info.report} onSave={save} />
+          </>
+        ) : null}
+        {info.signOff ? (
+          <>
+            <View style={styles.divider} />
+            <SignOffCard key={`sign-${v.id}`} fold={fold('sign')} visit={v} onSave={save} />
+          </>
+        ) : null}
         <View style={styles.divider} />
         <NoteCard visit={v} />
-        <View style={styles.divider} />
-        <BreakCard fold={fold('breaks')} visit={v} onSave={save} />
+        {v.daily ? null : (
+          <>
+            <View style={styles.divider} />
+            <BreakCard fold={fold('breaks')} visit={v} onSave={save} />
+          </>
+        )}
         <View style={styles.divider} />
         <AmountCard
           key={`miles-${v.id}`}
@@ -355,8 +437,12 @@ function VisitBody({ visit: v }: { visit: Visit }) {
           value={v.expenses}
           onSave={(expenses) => save({ expenses })}
         />
-        <View style={styles.divider} />
-        <TravelCard key={`travel-${v.id}-${v.travelMinutes ?? 0}`} fold={fold('travel')} visit={v} onSave={save} />
+        {v.daily ? null : (
+          <>
+            <View style={styles.divider} />
+            <TravelCard key={`travel-${v.id}-${v.travelMinutes ?? 0}`} fold={fold('travel')} visit={v} onSave={save} />
+          </>
+        )}
       </Card>
     </Screen>
   );
@@ -719,7 +805,19 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
   );
 }
 
-function AdlCard({ done, onSave, fold }: { done: string[]; onSave: (adls: string[]) => void; fold: Fold }) {
+/** What was done during the visit, ticked off in the groups its service line uses. */
+function AdlCard({
+  info,
+  done,
+  onSave,
+  fold,
+}: {
+  info: ServiceInfo;
+  done: string[];
+  onSave: (adls: string[]) => void;
+  fold: Fold;
+}) {
+  const total = info.groups.reduce((sum, g) => sum + g.tasks.length, 0);
   const [picked, setPicked] = useState(done);
   const toggle = (name: string) =>
     setPicked((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
@@ -728,32 +826,315 @@ function AdlCard({ done, onSave, fold }: { done: string[]; onSave: (adls: string
     <Section
       icon={ClipboardCheck}
       tone="green"
-      title="ADLs"
+      title="Care tasks"
       fold={fold}
       done={done.length > 0}
-      summary={picked.length ? `${picked.length}/${adlList.length}` : undefined}>
-      <View style={styles.adls}>
-        {adlList.map((name) => {
-          const on = picked.includes(name);
-          return (
-            <Tap
-              key={name}
-              onPress={() => toggle(name)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-              style={[styles.adl, on && styles.adlOn]}>
-              <Pop on={on} style={[styles.tick, on && styles.tickOn]}>
-                {on ? <Check size={11} color={colors.white} strokeWidth={3.5} /> : null}
-              </Pop>
-              <Text weight={on ? 'semibold' : 'regular'} size={type.helper} color={on ? colors.tealDark : colors.body}>
-                {name}
-              </Text>
-            </Tap>
-          );
-        })}
-      </View>
-      <SaveButton label="Save ADLs" onSave={() => onSave(picked)} />
+      summary={picked.length ? `${picked.length}/${total}` : undefined}>
+      {info.groups.map((group) => (
+        <View key={group.title} style={styles.group2}>
+          {info.groups.length > 1 ? (
+            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+              {group.title}
+            </Text>
+          ) : null}
+          <View style={styles.adls}>
+            {group.tasks.map((name) => {
+              const on = picked.includes(name);
+              return (
+                <Tap
+                  key={name}
+                  onPress={() => toggle(name)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  style={[styles.adl, on && styles.adlOn]}>
+                  <Pop on={on} style={[styles.tick, on && styles.tickOn]}>
+                    {on ? <Check size={11} color={colors.white} strokeWidth={3.5} /> : null}
+                  </Pop>
+                  <Text
+                    weight={on ? 'semibold' : 'regular'}
+                    size={type.helper}
+                    color={on ? colors.tealDark : colors.body}>
+                    {name}
+                  </Text>
+                </Tap>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+      <SaveButton label="Save care tasks" onSave={() => onSave(picked)} />
     </Section>
+  );
+}
+
+/** Vital signs, each typed in its own small box. */
+function VitalsCard({
+  visit: v,
+  onSave,
+  fold,
+}: {
+  visit: Visit;
+  onSave: (change: Partial<Visit>) => void;
+  fold: Fold;
+}) {
+  const [values, setValues] = useState<Partial<Record<VitalKey, string>>>(v.vitals ?? {});
+  const filled = vitalFields.filter((f) => values[f.key]?.trim()).length;
+  const saved = vitalFields.filter((f) => v.vitals?.[f.key]?.trim()).length;
+
+  return (
+    <Section
+      icon={Activity}
+      tone="red"
+      title="Vital signs"
+      fold={fold}
+      done={saved > 0}
+      summary={filled ? `${filled}/${vitalFields.length}` : undefined}>
+      <View style={styles.vitals}>
+        {vitalFields.map((f) => (
+          <View key={f.key} style={styles.vital}>
+            <Text size={type.label} color={colors.secondary} numberOfLines={1}>
+              {f.label} · {f.unit}
+            </Text>
+            <Box
+              value={values[f.key] ?? ''}
+              onChangeText={(t) => setValues((now) => ({ ...now, [f.key]: t.replace(/[^0-9./]/g, '').slice(0, 7) }))}
+              placeholder={f.hint}
+              keyboardType="numbers-and-punctuation"
+              accessibilityLabel={f.label}
+              style={styles.amountBox}
+            />
+          </View>
+        ))}
+      </View>
+      <SaveButton label="Save vital signs" onSave={() => onSave({ vitals: values })} disabled={filled === 0} />
+    </Section>
+  );
+}
+
+/** A list where each line gets one of two answers, for example a medication: given, or not given. */
+function PickCard({
+  icon,
+  tone,
+  title,
+  items,
+  yes,
+  no,
+  value,
+  onChange,
+  fold,
+}: {
+  icon: LucideIcon;
+  tone: Tone;
+  title: string;
+  items: string[];
+  yes: string;
+  no: string;
+  value: Record<string, string>;
+  onChange: (next: Record<string, string>) => void;
+  fold: Fold;
+}) {
+  const answered = items.filter((name) => value[name]).length;
+  return (
+    <Section
+      icon={icon}
+      tone={tone}
+      title={title}
+      fold={fold}
+      done={answered > 0}
+      summary={answered ? `${answered}/${items.length}` : undefined}>
+      {items.map((name) => (
+        <View key={name} style={styles.pick}>
+          <Text size={type.helper} color={colors.text} style={{ flex: 1 }}>
+            {name}
+          </Text>
+          {[yes, no].map((answer) => {
+            const on = value[name] === answer.toLowerCase();
+            const bad = answer === no;
+            return (
+              <Tap
+                key={answer}
+                onPress={() => onChange({ ...value, [name]: answer.toLowerCase() })}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${name}: ${answer}`}
+                style={[styles.pickChip, on && (bad ? styles.pickChipNo : styles.pickChipYes)]}>
+                <Text weight="semibold" size={type.label} color={on ? colors.white : colors.body}>
+                  {answer}
+                </Text>
+              </Tap>
+            );
+          })}
+        </View>
+      ))}
+    </Section>
+  );
+}
+
+/** Goals from the person's service plan: tick the ones worked on today. */
+function GoalsCard({ done, onChange, fold }: { done: string[]; onChange: (goals: string[]) => void; fold: Fold }) {
+  return (
+    <Section
+      icon={Target}
+      tone="purple"
+      title="Plan goals"
+      fold={fold}
+      done={done.length > 0}
+      summary={done.length ? `${done.length}/${demoGoals.length}` : undefined}>
+      <Text size={type.label} color={colors.secondary}>
+        Tick the goals you worked on during this visit.
+      </Text>
+      {demoGoals.map((goal) => {
+        const on = done.includes(goal);
+        return (
+          <Tap
+            key={goal}
+            onPress={() => onChange(on ? done.filter((g) => g !== goal) : [...done, goal])}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            style={[styles.goal, on && styles.adlOn]}>
+            <Pop on={on} style={[styles.tick, on && styles.tickOn]}>
+              {on ? <Check size={11} color={colors.white} strokeWidth={3.5} /> : null}
+            </Pop>
+            <Text
+              weight={on ? 'semibold' : 'regular'}
+              size={type.helper}
+              color={on ? colors.tealDark : colors.body}
+              style={{ flex: 1 }}>
+              {goal}
+            </Text>
+          </Tap>
+        );
+      })}
+    </Section>
+  );
+}
+
+/** A change-in-condition or incident report: written here and sent once. */
+function ReportCard({
+  visit: v,
+  report,
+  onSave,
+  fold,
+}: {
+  visit: Visit;
+  report: { title: string; hint: string };
+  onSave: (change: Partial<Visit>) => void;
+  fold: Fold;
+}) {
+  const [text, setText] = useState(v.report ?? '');
+  return (
+    <Section
+      icon={FileWarning}
+      tone="red"
+      title={report.title}
+      fold={fold}
+      done={!!v.reportSent}
+      summary={v.reportSent ? 'Sent' : undefined}>
+      <Text size={type.label} color={colors.secondary}>
+        {report.hint} Only fill this in if something happened.
+      </Text>
+      <Box
+        value={text}
+        onChangeText={setText}
+        multiline
+        editable={!v.reportSent}
+        placeholder="What happened…"
+        accessibilityLabel={report.title}
+        style={styles.note}
+      />
+      {v.reportSent ? (
+        <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+          Sent. Demo: no server is connected, so nobody has received it.
+        </Text>
+      ) : (
+        <Button
+          label="Send report"
+          kind="danger"
+          disabled={!text.trim()}
+          onPress={() => onSave({ report: text, reportSent: true })}
+        />
+      )}
+    </Section>
+  );
+}
+
+/** The client or their authorized representative confirms the visit by typing their name. */
+function SignOffCard({
+  visit: v,
+  onSave,
+  fold,
+}: {
+  visit: Visit;
+  onSave: (change: Partial<Visit>) => void;
+  fold: Fold;
+}) {
+  const [name, setName] = useState(v.signedBy ?? '');
+  return (
+    <Section
+      icon={PenLine}
+      tone="teal"
+      title="Sign-off"
+      fold={fold}
+      done={!!v.signedBy}
+      summary={v.signedBy ? 'Signed' : undefined}>
+      <Text size={type.label} color={colors.secondary}>
+        The client, or their authorized representative, types their name to confirm this visit took place.
+      </Text>
+      <Box
+        value={name}
+        onChangeText={setName}
+        placeholder="Full name"
+        accessibilityLabel="Name of the person signing"
+      />
+      <SaveButton label="Confirm sign-off" onSave={() => onSave({ signedBy: name.trim() })} disabled={!name.trim()} />
+    </Section>
+  );
+}
+
+/** The top card for a daily log: there is no clock, only the day and a button to hand the log in. */
+function DailyCard({ visit: v, onSubmit }: { visit: Visit; onSubmit: () => void }) {
+  const sent = v.status === 'logged';
+  const tasks = v.adls?.length ?? 0;
+  return (
+    <View style={styles.clock}>
+      <LinearGradient {...headerGradient} style={StyleSheet.absoluteFill} />
+      <View style={styles.head}>
+        <Text weight="medium" size={type.helper} color={softWhite} style={{ flex: 1 }}>
+          Daily log
+        </Text>
+        <StatusTag label={sent ? 'Log submitted' : 'Not submitted'} tone={sent ? 'green' : 'grey'} />
+      </View>
+      <View style={styles.clockBig}>
+        <Text weight="semibold" size={30} color={colors.white} style={styles.bigText}>
+          {formatDay(v.day)}
+        </Text>
+        <Text size={type.body} color={softWhite}>
+          {sent
+            ? 'Handed in. It can no longer be changed here.'
+            : 'No clock in or out. Record the day below, then submit.'}
+        </Text>
+      </View>
+      {sent ? null : (
+        <>
+          <Tap
+            onPress={onSubmit}
+            disabled={tasks === 0}
+            accessibilityLabel="Submit daily log"
+            accessibilityState={{ disabled: tasks === 0 }}
+            style={[styles.clockButton, tasks === 0 && { opacity: 0.45 }]}>
+            <View style={styles.clockButtonIcon}>
+              <Check size={13} color={colors.white} strokeWidth={3.5} />
+            </View>
+            <Text weight="semibold" size={16} color={colors.header}>
+              Submit daily log
+            </Text>
+          </Tap>
+          <Text size={type.label} color="rgba(255,255,255,0.6)" style={{ textAlign: 'center' }}>
+            {tasks === 0 ? 'Tick at least one daily support first.' : 'You can submit once for this day.'}
+          </Text>
+        </>
+      )}
+    </View>
   );
 }
 
@@ -1079,6 +1460,43 @@ const styles = StyleSheet.create({
   placeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 
   card: { padding: space.card, gap: 12 },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
+  lineTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.header },
+  waiverTag: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.tealSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.24)',
+  },
+  group2: { gap: 8 },
+  vitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  vital: { width: '47%', flexGrow: 1, gap: 4 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pickChip: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  pickChipYes: { backgroundColor: colors.teal, borderColor: colors.teal },
+  pickChipNo: { backgroundColor: colors.danger, borderColor: colors.danger },
+  goal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
   group: { paddingHorizontal: space.card, paddingVertical: 4 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },

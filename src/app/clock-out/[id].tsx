@@ -192,7 +192,12 @@ function Flow({ visit: v }: { visit: Visit }) {
           <View style={styles.rule} />
           <Row icon={Hourglass} label="Total time" value={worked} />
           <View style={styles.rule} />
-          <Row icon={ClipboardCheck} label="ADLs" value={adls ? `${adls} recorded` : 'None recorded'} done={adls > 0} />
+          <Row
+            icon={ClipboardCheck}
+            label="Care tasks"
+            value={adls ? `${adls} recorded` : 'None recorded'}
+            done={adls > 0}
+          />
           <View style={styles.rule} />
           <Row icon={NotebookPen} label="Note" value={hasNote ? 'Saved' : 'Not added'} done={hasNote} />
           <View style={styles.rule} />

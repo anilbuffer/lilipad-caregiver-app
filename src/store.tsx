@@ -112,6 +112,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             id: open.id,
             client: open.client,
             service: open.service,
+            line: open.line,
             day: open.day,
             start: open.start,
             end: open.end,
