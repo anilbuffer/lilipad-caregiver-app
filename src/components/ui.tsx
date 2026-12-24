@@ -330,9 +330,9 @@ export function Screen({
                 accessibilityRole="button"
                 accessibilityLabel="Back"
                 hitSlop={8}
-                style={styles.headerButton}
+                style={styles.headerBack}
               >
-                <ChevronLeft size={22} color={colors.white} />
+                <GoChevrons back color={colors.white} size={20} />
               </Pressable>
             </View>
           ) : null}
@@ -611,10 +611,13 @@ const buttonColors: Record<
 export function GoChevrons({
   color,
   still,
+  back,
   size = 15,
 }: {
   color: string;
   still?: boolean;
+  /** Points and runs the other way, for a back button. */
+  back?: boolean;
   size?: number;
 }) {
   const [wave] = useState(() => new Animated.Value(0));
@@ -643,6 +646,7 @@ export function GoChevrons({
     { inputRange: [0, 0.4, 0.6, 0.85, 1], outputRange: [0.4, 0.4, 1, 0.4, 0.4] },
   ];
   const rest = [0.45, 0.7, 1];
+  const Arrow = back ? ChevronLeft : ChevronRight;
 
   return (
     <Animated.View
@@ -650,12 +654,13 @@ export function GoChevrons({
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.chevrons,
+        back && styles.chevronsBack,
         {
           transform: [
             {
               translateX: wave.interpolate({
                 inputRange: [0, 0.6, 1],
-                outputRange: [0, 3, 0],
+                outputRange: [0, back ? -3 : 3, 0],
               }),
             },
           ],
@@ -666,11 +671,11 @@ export function GoChevrons({
         <Animated.View
           key={i}
           style={{
-            marginLeft: i ? -size * 0.42 : 0,
+            [back ? "marginRight" : "marginLeft"]: i ? -size * 0.42 : 0,
             opacity: still ? rest[i] : wave.interpolate(beat),
           }}
         >
-          <ChevronRight size={size} color={color} strokeWidth={2.8} />
+          <Arrow size={size} color={color} strokeWidth={2.8} />
         </Animated.View>
       ))}
     </Animated.View>
@@ -852,6 +857,10 @@ export const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.88 },
   chevrons: { flexDirection: "row", alignItems: "center", marginLeft: 4 },
+  // Drawn right to left, so the wave runs toward where "back" leads.
+  chevronsBack: { flexDirection: "row-reverse", marginLeft: 0 },
+  // Back is the moving arrows alone, with no circle around them. The tap area stays full size.
+  headerBack: { width: 48, height: 44, alignItems: "flex-start", justifyContent: "center" },
   buttonOutline: { borderWidth: 1.5, borderColor: "#CBD5E1" },
   buttonSoft: { borderWidth: 1.5, borderColor: "rgba(14,163,131,0.35)" },
   heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },

@@ -1,5 +1,16 @@
 import type { ReactElement, ReactNode } from 'react';
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  Ellipse,
+  G,
+  Line,
+  LinearGradient,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 
 import { colors } from '@/theme';
 
@@ -30,7 +41,19 @@ export function Scene({ name, layer }: { name: SceneName; layer: SceneLayer }) {
 }
 
 /** A four-point sparkle centered on x, y. */
-function Sparkle({ x, y, s, color = white, opacity = 0.7 }: { x: number; y: number; s: number; color?: string; opacity?: number }) {
+function Sparkle({
+  x,
+  y,
+  s,
+  color = white,
+  opacity = 0.7,
+}: {
+  x: number;
+  y: number;
+  s: number;
+  color?: string;
+  opacity?: number;
+}) {
   const d = `M${x} ${y - s} Q${x} ${y} ${x + s} ${y} Q${x} ${y} ${x} ${y + s} Q${x} ${y} ${x - s} ${y} Q${x} ${y} ${x} ${y - s}Z`;
   return <Path d={d} fill={color} opacity={opacity} />;
 }
@@ -71,10 +94,34 @@ function Backdrop({ id, cx, cy, warm }: { id: string; cx: number; cy: number; wa
       <Circle cx={cx} cy={cy} r={170} fill={`url(#${id}-a)`} />
       {grid.map((p) => {
         const d = Math.hypot(p.x - cx, p.y - cy);
-        return d < 165 ? <Circle key={`${p.x}-${p.y}`} cx={p.x} cy={p.y} r={1.1} fill={white} opacity={0.24 * (1 - d / 165)} /> : null;
+        return d < 165 ? (
+          <Circle key={`${p.x}-${p.y}`} cx={p.x} cy={p.y} r={1.1} fill={white} opacity={0.24 * (1 - d / 165)} />
+        ) : null;
       })}
-      <Ellipse cx={cx} cy={cy} rx={134} ry={50} transform={`rotate(-18 ${cx} ${cy})`} stroke={white} strokeOpacity={0.16} strokeWidth={1} fill="none" />
-      <Ellipse cx={cx} cy={cy} rx={108} ry={40} transform={`rotate(24 ${cx} ${cy})`} stroke={colors.mint} strokeOpacity={0.3} strokeWidth={1} strokeDasharray="2 7" strokeLinecap="round" fill="none" />
+      <Ellipse
+        cx={cx}
+        cy={cy}
+        rx={134}
+        ry={50}
+        transform={`rotate(-18 ${cx} ${cy})`}
+        stroke={white}
+        strokeOpacity={0.16}
+        strokeWidth={1}
+        fill="none"
+      />
+      <Ellipse
+        cx={cx}
+        cy={cy}
+        rx={108}
+        ry={40}
+        transform={`rotate(24 ${cx} ${cy})`}
+        stroke={colors.mint}
+        strokeOpacity={0.3}
+        strokeWidth={1}
+        strokeDasharray="2 7"
+        strokeLinecap="round"
+        fill="none"
+      />
       <Circle cx={b1.x} cy={b1.y} r={7} fill={colors.mint} opacity={0.25} />
       <Circle cx={b1.x} cy={b1.y} r={3} fill={colors.mint} />
       <Circle cx={b2.x} cy={b2.y} r={6} fill={gold} opacity={0.25} />
@@ -123,7 +170,18 @@ function GlassCard({
     <G transform={`rotate(${tilt} ${x + w / 2} ${y + h / 2})`}>
       <Rect x={x + 4} y={y + 8} width={w} height={h} rx={r} fill={shade} opacity={0.28} />
       <Rect x={x} y={y} width={w} height={h} rx={r} fill="#15524F" />
-      <Rect x={x} y={y} width={w} height={h} rx={r} fill={white} fillOpacity={0.16} stroke={white} strokeOpacity={0.42} strokeWidth={1} />
+      <Rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={r}
+        fill={white}
+        fillOpacity={0.16}
+        stroke={white}
+        strokeOpacity={0.42}
+        strokeWidth={1}
+      />
       <Rect x={x + r} y={y + 0.6} width={w - 2 * r} height={1.2} rx={0.6} fill={white} opacity={0.7} />
       {children}
     </G>
@@ -173,16 +231,35 @@ function MorningFront() {
 
       {/* The pin, with the client's home in it */}
       <Path d="M160 246 C160 246 110 190 110 138 A50 50 0 1 1 210 138 C210 190 160 246 160 246 Z" fill="url(#m-pin)" />
-      <Path d="M160 246 C160 246 110 190 110 138 A50 50 0 1 1 210 138 C210 190 160 246 160 246 Z" stroke={white} strokeOpacity={0.5} strokeWidth={1.2} fill="none" />
+      <Path
+        d="M160 246 C160 246 110 190 110 138 A50 50 0 1 1 210 138 C210 190 160 246 160 246 Z"
+        stroke={white}
+        strokeOpacity={0.5}
+        strokeWidth={1.2}
+        fill="none"
+      />
       <Ellipse cx={138} cy={112} rx={11} ry={22} transform="rotate(32 138 112)" fill={white} opacity={0.3} />
       <Circle cx={160} cy={138} r={30} fill={white} />
-      <Path d="M144 139 L160 124 L176 139 V153 H165 V143 H155 V153 H144 Z" fill={ink} stroke={ink} strokeWidth={3} strokeLinejoin="round" />
+      <Path
+        d="M144 139 L160 124 L176 139 V153 H165 V143 H155 V153 H144 Z"
+        fill={ink}
+        stroke={ink}
+        strokeWidth={3}
+        strokeLinejoin="round"
+      />
       <Circle cx={160} cy={134} r={2.2} fill={colors.mint} />
 
       {/* Visit time */}
       <GlassCard x={206} y={66} w={96} h={46} tilt={7}>
         <Circle cx={228} cy={89} r={10} stroke={colors.mint} strokeWidth={2.4} fill="none" />
-        <Path d="M228 83.5 V89 L232 91.5" stroke={colors.mint} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <Path
+          d="M228 83.5 V89 L232 91.5"
+          stroke={colors.mint}
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
         <Rect x={246} y={80} width={42} height={7} rx={3.5} fill={white} opacity={0.95} />
         <Rect x={246} y={93} width={28} height={5} rx={2.5} fill={white} opacity={0.5} />
       </GlassCard>
@@ -190,7 +267,16 @@ function MorningFront() {
       {/* The week, with today lit */}
       <GlassCard x={18} y={176} w={104} h={56} tilt={-7}>
         {[0, 1, 2, 3, 4].map((i) => (
-          <Rect key={i} x={30 + i * 17} y={190} width={12} height={28} rx={6} fill={i === 2 ? colors.mint : white} opacity={i === 2 ? 1 : 0.28} />
+          <Rect
+            key={i}
+            x={30 + i * 17}
+            y={190}
+            width={12}
+            height={28}
+            rx={6}
+            fill={i === 2 ? colors.mint : white}
+            opacity={i === 2 ? 1 : 0.28}
+          />
         ))}
       </GlassCard>
 
@@ -232,10 +318,28 @@ function VoiceFront() {
 
       {/* Sound bars on both sides of the microphone */}
       {bars.map((h, i) => (
-        <Rect key={`l${i}`} x={30 + i * 15} y={180 - h / 2} width={8} height={h} rx={4} fill="url(#v-bar)" opacity={0.4 + i * 0.15} />
+        <Rect
+          key={`l${i}`}
+          x={30 + i * 15}
+          y={180 - h / 2}
+          width={8}
+          height={h}
+          rx={4}
+          fill="url(#v-bar)"
+          opacity={0.4 + i * 0.15}
+        />
       ))}
       {bars.map((h, i) => (
-        <Rect key={`r${i}`} x={282 - i * 15} y={180 - h / 2} width={8} height={h} rx={4} fill="url(#v-bar)" opacity={0.4 + i * 0.15} />
+        <Rect
+          key={`r${i}`}
+          x={282 - i * 15}
+          y={180 - h / 2}
+          width={8}
+          height={h}
+          rx={4}
+          fill="url(#v-bar)"
+          opacity={0.4 + i * 0.15}
+        />
       ))}
 
       {/* Microphone */}
@@ -254,7 +358,14 @@ function VoiceFront() {
         <Rect x={106} y={68} width={106} height={6} rx={3} fill={white} opacity={0.5} />
         <Rect x={106} y={82} width={82} height={6} rx={3} fill={white} opacity={0.5} />
         <Circle cx={226} cy={38} r={15} fill={colors.mint} stroke={white} strokeWidth={2.5} />
-        <Path d="M219 38 l5 5 l9 -10" stroke={ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <Path
+          d="M219 38 l5 5 l9 -10"
+          stroke={ink}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
       </GlassCard>
 
       {/* The coach */}
@@ -270,7 +381,13 @@ function VoiceFront() {
 
 const ticks = Array.from({ length: 12 }, (_, i) => {
   const a = (i * Math.PI) / 6;
-  return { i, x1: 156 + 68 * Math.cos(a), y1: 168 + 68 * Math.sin(a), x2: 156 + 75 * Math.cos(a), y2: 168 + 75 * Math.sin(a) };
+  return {
+    i,
+    x1: 156 + 68 * Math.cos(a),
+    y1: 168 + 68 * Math.sin(a),
+    x2: 156 + 75 * Math.cos(a),
+    y2: 168 + 75 * Math.sin(a),
+  };
 });
 
 function TimeBack() {
@@ -310,10 +427,33 @@ function TimeFront() {
       <Circle cx={156} cy={168} r={86} stroke={white} strokeOpacity={0.45} strokeWidth={1.4} fill="none" />
       <Ellipse cx={120} cy={118} rx={14} ry={30} transform="rotate(40 120 118)" fill={white} opacity={0.14} />
       {ticks.map((t) => (
-        <Line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={white} strokeOpacity={t.i % 3 === 0 ? 0.95 : 0.4} strokeWidth={3} strokeLinecap="round" />
+        <Line
+          key={t.i}
+          x1={t.x1}
+          y1={t.y1}
+          x2={t.x2}
+          y2={t.y2}
+          stroke={white}
+          strokeOpacity={t.i % 3 === 0 ? 0.95 : 0.4}
+          strokeWidth={3}
+          strokeLinecap="round"
+        />
       ))}
-      <Path d="M210 168 A54 54 0 0 1 129 214.8" stroke={colors.mint} strokeOpacity={0.3} strokeWidth={20} strokeLinecap="round" fill="none" />
-      <Path d="M210 168 A54 54 0 0 1 129 214.8" stroke="url(#t-arc)" strokeWidth={10} strokeLinecap="round" fill="none" />
+      <Path
+        d="M210 168 A54 54 0 0 1 129 214.8"
+        stroke={colors.mint}
+        strokeOpacity={0.3}
+        strokeWidth={20}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Path
+        d="M210 168 A54 54 0 0 1 129 214.8"
+        stroke="url(#t-arc)"
+        strokeWidth={10}
+        strokeLinecap="round"
+        fill="none"
+      />
       <Line x1={156} y1={168} x2={156} y2={114} stroke={white} strokeWidth={4.5} strokeLinecap="round" />
       <Line x1={156} y1={168} x2={138.5} y2={198.3} stroke={white} strokeWidth={6} strokeLinecap="round" />
       <Circle cx={129} cy={214.8} r={8.5} fill={colors.coral} stroke={white} strokeWidth={3} />
@@ -324,7 +464,14 @@ function TimeFront() {
       <Circle cx={240} cy={238} r={38} fill={colors.mint} opacity={0.2} />
       <Circle cx={240} cy={238} r={31} fill="url(#t-badge)" stroke={white} strokeWidth={3.5} />
       <Path d="M240 220 l15 5.5 v10.5 c0 9.5 -6.5 16 -15 19 c-8.5 -3 -15 -9.5 -15 -19 v-10.5 z" fill={white} />
-      <Path d="M233 238 l5 5 l9 -10" stroke={colors.teal} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Path
+        d="M233 238 l5 5 l9 -10"
+        stroke={colors.teal}
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
 
       {/* The correction on its way */}
       <GlassCard x={16} y={40} w={98} h={46} tilt={-7}>
@@ -344,30 +491,114 @@ const scenes: Record<SceneName, Record<SceneLayer, () => ReactElement>> = {
   time: { back: TimeBack, front: TimeFront },
 };
 
-/** The backdrop behind the logo on the sign-in screen: a glow, rings, sparkles and two hills. */
+/** The outline of a heart, centred on x and y. `s` is about half its width. */
+const heart = (x: number, y: number, s: number) =>
+  `M${x} ${y + 0.62 * s} C${x - 1.25 * s} ${y - 0.15 * s} ${x - 0.62 * s} ${y - 1.02 * s} ${x} ${y - 0.42 * s} C${x + 0.62 * s} ${y - 1.02 * s} ${x + 1.25 * s} ${y - 0.15 * s} ${x} ${y + 0.62 * s} Z`;
+
+/** A small rounded medical cross. */
+function Cross({ x, y, s, opacity = 0.3 }: { x: number; y: number; s: number; opacity?: number }) {
+  return (
+    <Path
+      d={`M${x - s} ${y} H${x + s} M${x} ${y - s} V${y + s}`}
+      stroke={colors.mint}
+      strokeWidth={s * 0.7}
+      strokeLinecap="round"
+      opacity={opacity}
+    />
+  );
+}
+
+/**
+ * The picture behind the logo before sign-in, drawn from the work itself: caring for people's
+ * health at home. A big, faint heart leans in from the top right, a heartbeat runs across the
+ * bottom, a small home with a heart in it sits low on the left, a map pin with a dotted route
+ * shows the way from the caregiver to that home, and a few medical crosses are scattered about. Everything is a thin pale line, and the middle is left clear for the logo.
+ */
 export function HeroArt() {
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid meet">
+    <Svg width="100%" height="100%" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid slice">
       <Defs>
-        <RadialGradient id="h-glow" cx="160" cy="116" r="160" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.36} />
+        <RadialGradient id="h-light" cx="40" cy="10" r="230" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.3} />
           <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
         </RadialGradient>
-        <LinearGradient id="h-hill" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#1E8A78" />
-          <Stop offset="1" stopColor="#12584F" />
-        </LinearGradient>
+        <RadialGradient id="h-warm" cx="300" cy="250" r="150" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.coral} stopOpacity={0.16} />
+          <Stop offset="1" stopColor={colors.coral} stopOpacity={0} />
+        </RadialGradient>
       </Defs>
-      <Circle cx={160} cy={116} r={160} fill="url(#h-glow)" />
-      <Circle cx={160} cy={116} r={64} stroke={colors.mint} strokeWidth={1.5} fill="none" opacity={0.32} />
-      <Circle cx={160} cy={116} r={96} stroke={colors.mint} strokeWidth={1.5} fill="none" opacity={0.18} />
-      <Circle cx={160} cy={116} r={130} stroke={colors.mint} strokeWidth={1.5} fill="none" opacity={0.09} />
-      <Sparkle x={50} y={74} s={7} color={gold} opacity={0.9} />
-      <Sparkle x={272} y={60} s={5} opacity={0.5} />
-      <Sparkle x={288} y={150} s={4} color={colors.coral} opacity={0.9} />
-      <Sparkle x={34} y={168} s={4} opacity={0.4} />
-      <Path d="M-600 236 L-40 236 C40 206 110 224 170 230 C230 236 280 212 360 224 L920 224 L920 900 L-600 900 Z" fill="#14605A" />
-      <Path d="M-600 266 L-40 266 C60 246 150 256 210 262 C262 266 300 254 360 260 L920 260 L920 900 L-600 900 Z" fill="url(#h-hill)" />
+      <Rect x={-200} y={-100} width={720} height={500} fill="url(#h-light)" />
+      <Rect x={-200} y={-100} width={720} height={500} fill="url(#h-warm)" />
+
+      {/* Care: a large heart leaning in from the top right, with a second line just inside it. */}
+      <Path d={heart(286, 62, 62)} fill={colors.mint} opacity={0.06} />
+      <Path d={heart(286, 62, 62)} fill="none" stroke={colors.mint} strokeWidth={1.3} opacity={0.3} />
+      <Path d={heart(286, 62, 46)} fill="none" stroke={colors.mint} strokeWidth={1} opacity={0.14} />
+
+      {/* Home care: a small house with a heart inside, low on the left. */}
+      <Path d="M18 186 L44 162 L70 186 V214 Q70 218 66 218 H22 Q18 218 18 214 Z" fill={colors.mint} opacity={0.06} />
+      <Path
+        d="M12 190 L44 160 L76 190 M18 186 V214 Q18 218 22 218 H66 Q70 218 70 214 V186"
+        fill="none"
+        stroke={colors.mint}
+        strokeWidth={1.3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={0.3}
+      />
+      <Path d={heart(44, 199, 8)} fill={colors.coral} opacity={0.75} />
+
+      {/*
+        The distance from the caregiver to the person's home: a map pin for the caregiver, a dotted
+        route down to the house, and a dotted ring around the house for the clock-in area.
+      */}
+      <Circle
+        cx={44}
+        cy={192}
+        r={46}
+        fill="none"
+        stroke={colors.mint}
+        strokeWidth={1}
+        strokeDasharray="2 5"
+        opacity={0.2}
+      />
+      <Path
+        d="M96 84 C132 108 40 112 62 148"
+        fill="none"
+        stroke={colors.mint}
+        strokeWidth={1.4}
+        strokeLinecap="round"
+        strokeDasharray="1 6"
+        opacity={0.4}
+      />
+      <Circle cx={62} cy={150} r={2.6} fill={colors.mint} opacity={0.45} />
+      <Ellipse cx={96} cy={85} rx={7} ry={2.4} fill={colors.mint} opacity={0.14} />
+      <Path d="M96 84 C84 71 86 56 96 56 C106 56 108 71 96 84 Z" fill={colors.mint} opacity={0.1} />
+      <Path
+        d="M96 84 C84 71 86 56 96 56 C106 56 108 71 96 84 Z"
+        fill="none"
+        stroke={colors.mint}
+        strokeWidth={1.3}
+        strokeLinejoin="round"
+        opacity={0.34}
+      />
+      <Circle cx={96} cy={66.5} r={3.2} fill={colors.mint} opacity={0.4} />
+
+      {/* Health: one heartbeat running across the bottom, edge to edge. */}
+      <Path
+        d="M-300 226 H112 l7 -7 l7 7 h12 l8 -34 l11 58 l9 -34 l6 10 h16 l7 -7 l7 7 H640"
+        fill="none"
+        stroke={colors.mint}
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={0.34}
+      />
+
+      {/* A few medical crosses and a small warm heart, scattered where there is room. */}
+      <Cross x={262} y={186} s={5} opacity={0.3} />
+      <Cross x={112} y={30} s={4} opacity={0.2} />
+      <Path d={heart(232, 150, 5)} fill={gold} opacity={0.8} />
     </Svg>
   );
 }

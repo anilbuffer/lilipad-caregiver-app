@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowRight, ChevronLeft, Eye, EyeOff, MapPin, ShieldCheck, type LucideIcon } from 'lucide-react-native';
+import { ArrowRight, Eye, EyeOff, MapPin, ShieldCheck, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -219,6 +219,7 @@ export function AuthShell({
   onBack,
   backLabel = 'Back',
   small,
+  stacked,
   hero,
   below,
   children,
@@ -226,6 +227,8 @@ export function AuthShell({
   onBack?: () => void;
   backLabel?: string;
   small?: boolean;
+  /** Two more sheets peek out under the card, so it reads as the top card of a small stack. */
+  stacked?: boolean;
   /** A picture for the dark area, in place of the logo and name. */
   hero?: ReactNode;
   /** Shown under the white card. */
@@ -256,9 +259,8 @@ export function AuthShell({
                 onPress={onBack}
                 accessibilityLabel={backLabel}
                 hitSlop={12}
-                style={[styles.back, { top: insets.top + 10 }]}
-                pressedStyle={{ backgroundColor: 'rgba(255,255,255,0.24)' }}>
-                <ChevronLeft size={22} color={colors.white} />
+                style={[styles.back, { top: insets.top + 10 }]}>
+                <GoChevrons back color={colors.white} size={20} />
               </Tap>
             ) : null}
             {hero ?? (
@@ -280,9 +282,17 @@ export function AuthShell({
           <View style={[styles.page, { paddingBottom: insets.bottom + 20 }]}>
             <LinearGradient {...pageGradient} style={StyleSheet.absoluteFill} />
             <View style={styles.column}>
-              <FadeIn delay={60} style={styles.card}>
-                {children}
-              </FadeIn>
+              <View style={stacked ? styles.stack : null}>
+                {stacked ? (
+                  <>
+                    <View style={[styles.sheet, styles.sheetFar]} />
+                    <View style={[styles.sheet, styles.sheetNear]} />
+                  </>
+                ) : null}
+                <FadeIn delay={60} style={[styles.card, stacked && { marginTop: 0 }]}>
+                  {children}
+                </FadeIn>
+              </View>
 
               {below ? (
                 <FadeIn delay={220} style={styles.below}>
@@ -620,7 +630,6 @@ export function Field({
         <Animated.View
           style={[
             styles.fieldIcon,
-            focused && styles.fieldIconFocus,
             {
               transform: [
                 { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.72, 1] }) },
@@ -628,7 +637,7 @@ export function Field({
               ],
             },
           ]}>
-          <Icon size={18} color={focused ? colors.white : colors.tealDark} />
+          <Icon size={20} color={focused ? colors.teal : colors.tealDark} strokeWidth={2.1} />
         </Animated.View>
         <TextInput
           placeholderTextColor={colors.empty}
@@ -811,13 +820,9 @@ const styles = StyleSheet.create({
   back: {
     position: 'absolute',
     left: 20,
-    width: 44,
+    width: 48,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
     ...noOutline,
   },
@@ -845,6 +850,19 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(11,59,60,0.08)',
     boxShadow: '0 24px 48px -18px rgba(11,59,60,0.22), 0 6px 18px rgba(11,59,60,0.06)',
   },
+  // The stack: the card on top, and the rounded ends of two more sheets showing below it, each
+  // a little narrower and fainter than the one above.
+  stack: { marginTop: -64, marginBottom: 28 },
+  sheet: {
+    position: 'absolute',
+    height: 72,
+    borderRadius: 30,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.12)',
+  },
+  sheetNear: { left: 16, right: 16, bottom: -14, boxShadow: '0 12px 22px -10px rgba(11,59,60,0.22)' },
+  sheetFar: { left: 34, right: 34, bottom: -28, opacity: 0.75, boxShadow: '0 12px 22px -10px rgba(11,59,60,0.18)' },
   below: { marginTop: 18 },
   labelRow: {
     flexDirection: 'row',
@@ -856,26 +874,17 @@ const styles = StyleSheet.create({
   field: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     minHeight: 52,
-    paddingLeft: 10,
+    paddingLeft: 16,
     paddingRight: 16,
     backgroundColor: colors.fill,
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 18,
   },
-  fieldIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: colors.tealSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fieldIconFocus: { backgroundColor: colors.teal, borderColor: colors.teal },
+  // The icon alone, with no chip behind it. It turns the brighter teal while typing.
+  fieldIcon: { width: 24, height: 40, alignItems: 'center', justifyContent: 'center' },
   // While typing: white box, teal edge and a soft teal halo. The border keeps its width, so nothing shifts.
   fieldFocus: {
     borderColor: colors.teal,

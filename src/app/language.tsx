@@ -1,14 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowRight, ChevronLeft } from 'lucide-react-native';
+import { ArrowRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Flag } from '@/components/Flag';
 import { HeroArt } from '@/components/OnboardingArt';
-import { Button, FadeIn, softWhite, Tap, Text } from '@/components/ui';
+import { Button, FadeIn, GoChevrons, softWhite, Tap, Text } from '@/components/ui';
 import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/language';
 import { colors, headerGradient, shadow } from '@/theme';
 
@@ -39,7 +39,7 @@ export default function Language() {
             accessibilityLabel="Back"
             hitSlop={12}
             style={styles.back}>
-            <ChevronLeft size={22} color={colors.white} />
+            <GoChevrons back color={colors.white} size={20} />
           </Pressable>
           <Text size={27} color={colors.white} style={styles.title} accessibilityRole="header">
             Select{'\n'}
@@ -98,13 +98,9 @@ const styles = StyleSheet.create({
   // Keeps the page phone-sized on a tablet or in a browser.
   column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24 },
   back: {
-    width: 44,
+    width: 48,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
     marginBottom: 24,
   },
