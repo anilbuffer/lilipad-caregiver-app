@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import {
   ArrowRight,
   ChevronLeft,
+  ChevronRight,
   type LucideIcon,
 } from "lucide-react-native";
 import {
@@ -106,7 +107,7 @@ export function Tap({
       disabled={off}
       onPressIn={() => {
         setPressed(true);
-        to(0.96);
+        to(0.97);
       }}
       onPressOut={() => {
         setPressed(false);
@@ -114,6 +115,7 @@ export function Tap({
       }}
       style={[
         style,
+        pressed && styles.pressed,
         pressed && pressedStyle,
         { transform: [{ scale }] },
         // A browser draws a black ring around whatever was clicked last. The app has its own pressed look.
@@ -573,19 +575,21 @@ export function StatusTag({ label, tone }: { label: string; tone: Tone }) {
   );
 }
 
-type ButtonKind = "main" | "soft" | "danger" | "dark";
+type ButtonKind = "main" | "soft" | "outline" | "danger" | "dark";
 
 const buttonColors: Record<
   ButtonKind,
   { bg: string; pressed: string; fg: string; shadow?: string }
 > = {
+  // The deeper teal: white text on it clears the 4.5 to 1 contrast rule, which the brighter teal does not.
   main: {
-    bg: colors.teal,
-    pressed: colors.tealPressed,
+    bg: colors.tealDark,
+    pressed: "#096B57",
     fg: colors.white,
     shadow: shadow.teal,
   },
   soft: { bg: colors.tealSoft, pressed: "#D5EFE7", fg: colors.tealDark },
+  outline: { bg: colors.white, pressed: colors.fill, fg: colors.text },
   danger: {
     bg: colors.danger,
     pressed: colors.dangerPressed,
@@ -599,12 +603,87 @@ const buttonColors: Record<
   },
 };
 
+/**
+ * Three small arrows after a button's label that light up one after the other, left to right, and
+ * drift a little forward: "this takes you to the next step". They hold still when the button is
+ * off or the phone asks for less motion.
+ */
+export function GoChevrons({
+  color,
+  still,
+  size = 15,
+}: {
+  color: string;
+  still?: boolean;
+  size?: number;
+}) {
+  const [wave] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (still || prefersReducedMotion()) {
+      wave.setValue(0);
+      return;
+    }
+    const run = Animated.loop(
+      Animated.timing(wave, {
+        toValue: 1,
+        duration: 1400,
+        easing: Easing.linear,
+        useNativeDriver: native,
+      }),
+    );
+    run.start();
+    return () => run.stop();
+  }, [wave, still]);
+
+  // Each arrow is bright for one beat of the wave, and the last beat is a rest.
+  const beats = [
+    { inputRange: [0, 0.2, 0.45, 1], outputRange: [0.4, 1, 0.4, 0.4] },
+    { inputRange: [0, 0.2, 0.4, 0.65, 1], outputRange: [0.4, 0.4, 1, 0.4, 0.4] },
+    { inputRange: [0, 0.4, 0.6, 0.85, 1], outputRange: [0.4, 0.4, 1, 0.4, 0.4] },
+  ];
+  const rest = [0.45, 0.7, 1];
+
+  return (
+    <Animated.View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        styles.chevrons,
+        {
+          transform: [
+            {
+              translateX: wave.interpolate({
+                inputRange: [0, 0.6, 1],
+                outputRange: [0, 3, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      {beats.map((beat, i) => (
+        <Animated.View
+          key={i}
+          style={{
+            marginLeft: i ? -size * 0.42 : 0,
+            opacity: still ? rest[i] : wave.interpolate(beat),
+          }}
+        >
+          <ChevronRight size={size} color={color} strokeWidth={2.8} />
+        </Animated.View>
+      ))}
+    </Animated.View>
+  );
+}
+
 export function Button({
   label,
   onPress,
   kind = "main",
   icon: Icon,
   iconAfter: IconAfter,
+  go,
   disabled,
   style,
 }: {
@@ -613,10 +692,14 @@ export function Button({
   kind?: ButtonKind;
   icon?: LucideIcon;
   iconAfter?: LucideIcon;
+  /** The button leads to the next screen: it shows the three moving arrows after its label. */
+  go?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const c = buttonColors[kind];
+  // An arrow after the label has always meant "go on", so it gets the moving arrows too.
+  const forward = go || IconAfter === ArrowRight;
   return (
     <Tap
       onPress={onPress}
@@ -626,15 +709,21 @@ export function Button({
         styles.button,
         { backgroundColor: c.bg, opacity: disabled ? 0.45 : 1 },
         c.shadow && !disabled ? { boxShadow: c.shadow } : null,
+        kind === "soft" ? styles.buttonSoft : null,
+        kind === "outline" ? styles.buttonOutline : null,
         style,
       ]}
       pressedStyle={{ backgroundColor: c.pressed }}
     >
       {Icon ? <Icon size={17} color={c.fg} /> : null}
-      <Text weight="semibold" size={15} color={c.fg}>
+      <Text weight="bold" size={16} color={c.fg} numberOfLines={1}>
         {label}
       </Text>
-      {IconAfter ? <IconAfter size={17} color={c.fg} /> : null}
+      {forward ? (
+        <GoChevrons color={c.fg} still={disabled} />
+      ) : IconAfter ? (
+        <IconAfter size={17} color={c.fg} />
+      ) : null}
     </Tap>
   );
 }
@@ -761,6 +850,10 @@ export const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
+  pressed: { opacity: 0.88 },
+  chevrons: { flexDirection: "row", alignItems: "center", marginLeft: 4 },
+  buttonOutline: { borderWidth: 1.5, borderColor: "#CBD5E1" },
+  buttonSoft: { borderWidth: 1.5, borderColor: "rgba(14,163,131,0.35)" },
   heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },
   heroTitle: { letterSpacing: -0.6, lineHeight: 29 },
   heroLargeTitle: { letterSpacing: -0.9, lineHeight: 36 },
@@ -822,7 +915,7 @@ export const styles = StyleSheet.create({
   },
   content: {
     padding: space.page,
-    paddingTop: 22,
+    paddingTop: 26,
     gap: space.gap,
     paddingBottom: 32,
   },
@@ -849,8 +942,8 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 7,
-    paddingHorizontal: 18,
+    gap: 8,
+    paddingHorizontal: 20,
   },
   iconSquare: {
     width: 42,

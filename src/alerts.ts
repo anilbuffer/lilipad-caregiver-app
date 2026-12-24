@@ -35,7 +35,7 @@ const OPEN_SHOWN = 3;
  * credentials and evaluations that need renewing, open visits, and messages from the office.
  */
 export function useAlerts(): { alerts: Alert[]; badge: number } {
-  const { today, todayVisits, timesToFix, openVisits, requested, readMessages } = useStore();
+  const { today, role, todayVisits, timesToFix, openVisits, requested, readMessages } = useStore();
   const now = useNowMinutes();
 
   return useMemo(() => {
@@ -117,7 +117,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     }
 
     // Certifications and evaluations that are not simply valid.
-    for (const c of buildCredentials(today)) {
+    for (const c of buildCredentials(today, role)) {
       if (c.tone === 'green') continue;
       alerts.push({
         id: `cert-${c.id}`,
@@ -166,5 +166,5 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     }
 
     return { alerts, badge: alerts.filter((a) => a.urgent || a.unread).length };
-  }, [today, todayVisits, timesToFix, openVisits, requested, readMessages, now]);
+  }, [today, role, todayVisits, timesToFix, openVisits, requested, readMessages, now]);
 }

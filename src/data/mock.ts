@@ -121,14 +121,6 @@ export type OpenVisit = Pick<Visit, 'id' | 'client' | 'service' | 'line' | 'day'
   auto?: boolean;
 };
 
-export const caregiver = {
-  firstName: 'Maria',
-  name: 'Maria Santos, CNA',
-  role: 'Caregiver',
-  initials: 'MS',
-  email: 'maria@lilipados.com',
-};
-
 // Made-up people, addresses and phone numbers (555-01xx numbers are never real).
 type Place = { client: string; home: string; phone?: string };
 const EMMA: Place = {
@@ -432,10 +424,31 @@ export type Credential = {
   tone: Tone;
 };
 
-export function buildCredentials(today: Date): Credential[] {
+/** What each role must hold to do its work. Made up for the demo. */
+const ROLE_CREDENTIALS: Record<ServiceLine, { id: string; name: string }[]> = {
+  CFC: [{ id: 'attendant', name: 'Attendant training certificate' }],
+  IHSS: [{ id: 'attendant', name: 'Attendant training certificate' }],
+  CNA: [{ id: 'cna', name: 'CNA certification' }],
+  HCBS: [{ id: 'dsp', name: 'Direct support training' }],
+  PDN: [
+    { id: 'rn', name: 'RN license' },
+    { id: 'bls', name: 'BLS for healthcare providers' },
+  ],
+  IRSS: [
+    { id: 'host', name: 'Host home provider approval' },
+    { id: 'qmap', name: 'Medication administration (QMAP)' },
+  ],
+};
+
+export function buildCredentials(today: Date, line: ServiceLine = 'CFC'): Credential[] {
   const year = today.getFullYear();
   return [
-    { id: 'cna', name: 'CNA license', detail: `Expires Aug 31, ${year + 1}`, status: 'Valid', tone: 'green' },
+    ...ROLE_CREDENTIALS[line].map((c) => ({
+      ...c,
+      detail: `Expires Aug 31, ${year + 1}`,
+      status: 'Valid',
+      tone: 'green' as const,
+    })),
     { id: 'cpr', name: 'CPR', detail: `Expires Jun 14, ${year + 1}`, status: 'Valid', tone: 'green' },
     { id: 'first-aid', name: 'First Aid', detail: `Expires Jun 14, ${year + 1}`, status: 'Valid', tone: 'green' },
     {
@@ -457,9 +470,11 @@ export function buildCredentials(today: Date): Credential[] {
 
 export const inService = { done: 8, required: 12 };
 
-/** Sample text used by the mock "Tap to dictate" button. */
-export const sampleDictation =
-  'Helped Emma with her bath and getting dressed. Made breakfast and she ate most of it. Reminded her about her morning pills. She was fine today.';
+/** Sample text used by the mock "Tap to dictate" button, about the person the note is for. */
+export const sampleDictation = (client: string) => {
+  const first = client.split(' ')[0];
+  return `Helped ${first} with a bath and getting dressed. Made breakfast and ${first} ate most of it. Gave a reminder about the morning pills. ${first} was fine today.`;
+};
 
 export type CoachFlag = { phrase: string; why: string; better: string };
 
@@ -469,14 +484,14 @@ export type CoachFlag = { phrase: string; why: string; better: string };
  */
 const coachRules: CoachFlag[] = [
   {
-    phrase: 'Reminded her about her morning pills',
+    phrase: 'Gave a reminder about the morning pills',
     why: 'Say what you did with the medication.',
-    better: 'Gave a verbal reminder for her morning medication; she took it herself',
+    better: 'Gave a verbal reminder for the morning medication, which was taken without help',
   },
   {
-    phrase: 'She was fine today',
+    phrase: 'was fine today',
     why: '"Fine" does not say what you saw.',
-    better: 'She was alert and in a good mood, with no new complaints',
+    better: 'was alert and in a good mood, with no new complaints',
   },
   {
     phrase: 'ate most of it',

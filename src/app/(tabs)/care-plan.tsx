@@ -16,9 +16,9 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button, Card, FadeIn, IconSquare, Message, Screen, Tap, Text } from '@/components/ui';
 import { Avatar, callNumber, initials } from '@/components/visit';
-import { carePlans } from '@/data/carePlans';
+import { carePlans, medsFor } from '@/data/carePlans';
 import { formatDay, formatRange, type Visit } from '@/data/mock';
-import { demoMeds, services, type ServiceLine, type Waiver } from '@/data/services';
+import { services, type ServiceLine, type Waiver } from '@/data/services';
 import { useStore } from '@/store';
 import { colors, space, type, type Tone } from '@/theme';
 
@@ -209,7 +209,7 @@ export default function CarePlanTab() {
 
         {givesMeds ? (
           <Block icon={Pill} tone="blue" title="Medications" line="Given and recorded on the visit">
-            {demoMeds.map((m) => (
+            {medsFor(client.name).map((m) => (
               <Line key={m} dot={colors.teal} text={m} />
             ))}
           </Block>

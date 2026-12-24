@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/Logo';
 import { Scene, type SceneName } from '@/components/OnboardingArt';
-import { Tap, Text, type ScrollRef } from '@/components/ui';
+import { GoChevrons, Tap, Text, type ScrollRef } from '@/components/ui';
 import { markOnboardingSeen } from '@/onboardingSeen';
 import { colors, fonts, headerGradient, shadow, type } from '@/theme';
 
@@ -221,7 +221,7 @@ export default function Onboarding() {
           style={[styles.go, last && styles.goWide]}
           pressedStyle={{ backgroundColor: colors.white }}>
           {last ? <Text style={styles.goLabel}>Get started</Text> : null}
-          <ArrowRight size={20} color={colors.header} />
+          {last ? <GoChevrons color={colors.header} size={17} /> : <ArrowRight size={20} color={colors.header} />}
         </Tap>
       </View>
     </View>

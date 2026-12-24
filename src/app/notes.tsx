@@ -70,7 +70,8 @@ export default function Notes() {
     setSavedFor(null);
     // Stand-in for speech-to-text: fills in a sample sentence.
     timer.current = setTimeout(() => {
-      setText((t) => (t.trim() ? `${t.trim()} ${sampleDictation}` : sampleDictation));
+      const sample = sampleDictation(visit?.client ?? 'the client');
+      setText((t) => (t.trim() ? `${t.trim()} ${sample}` : sample));
       setFlags(null);
       setListening(false);
     }, 1200);

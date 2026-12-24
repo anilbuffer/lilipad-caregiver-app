@@ -13,7 +13,6 @@ import {
   Clock,
   Coffee,
   Gauge,
-  ChevronRight,
   Lock,
   MapPin,
   Navigation,
@@ -41,7 +40,6 @@ import {
 
 import {
   Button,
-  Card,
   FadeIn,
   Message,
   prefersReducedMotion,
@@ -51,7 +49,7 @@ import {
   Tap,
   Text,
 } from '@/components/ui';
-import { Sheet } from '@/components/List';
+import { Badge, Chevron, DoneMark, FLOAT, Sheet } from '@/components/List';
 import {
   asHours,
   asTimer,
@@ -74,7 +72,8 @@ import {
   type BreakType,
   type Visit,
 } from '@/data/mock';
-import { demoGoals, demoMeds, services, vitalFields, type ServiceInfo, type VitalKey } from '@/data/services';
+import { services, vitalFields, type ServiceInfo, type VitalKey } from '@/data/services';
+import { goalsFor, medsFor } from '@/data/carePlans';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
 import { colors, fonts, headerGradient, noOutline, space, type, type Tone } from '@/theme';
@@ -273,7 +272,7 @@ function VisitBody({ visit: v }: { visit: Visit }) {
       {v.daily ? <DailyCard visit={v} /> : <ClockCard visit={v} today={today} now={now} />}
 
       {/* Everything else is one short list. Each row shows what is saved and opens a sheet to fill it in. */}
-      <Card style={styles.group}>
+      <View style={styles.group}>
         <AdlCard
           key={`adl-${v.id}`}
           info={info}
@@ -283,19 +282,17 @@ function VisitBody({ visit: v }: { visit: Visit }) {
         />
         {info.vitals ? (
           <>
-            <View style={styles.divider} />
             <VitalsCard key={`vitals-${v.id}`} fold={fold('vitals')} visit={v} onSave={save} />
           </>
         ) : null}
         {info.meds ? (
           <>
-            <View style={styles.divider} />
             <PickCard
               fold={fold('meds')}
               icon={Pill}
               tone="blue"
               title="Medications"
-              items={demoMeds}
+              items={medsFor(v.client)}
               yes="Given"
               no="Not given"
               value={v.meds ?? {}}
@@ -305,31 +302,30 @@ function VisitBody({ visit: v }: { visit: Visit }) {
         ) : null}
         {info.goals ? (
           <>
-            <View style={styles.divider} />
-            <GoalsCard fold={fold('goals')} done={v.goals ?? []} onChange={(goals) => save({ goals })} />
+            <GoalsCard
+              fold={fold('goals')}
+              goals={goalsFor(v.client)}
+              done={v.goals ?? []}
+              onChange={(goals) => save({ goals })}
+            />
           </>
         ) : null}
         {info.report ? (
           <>
-            <View style={styles.divider} />
             <ReportCard key={`report-${v.id}`} fold={fold('report')} visit={v} report={info.report} onSave={save} />
           </>
         ) : null}
         {info.signOff ? (
           <>
-            <View style={styles.divider} />
             <SignOffCard key={`sign-${v.id}`} fold={fold('sign')} visit={v} onSave={save} />
           </>
         ) : null}
-        <View style={styles.divider} />
         <NoteCard visit={v} />
         {v.daily ? null : (
           <>
-            <View style={styles.divider} />
             <BreakCard fold={fold('breaks')} visit={v} onSave={save} />
           </>
         )}
-        <View style={styles.divider} />
         <AmountCard
           key={`miles-${v.id}`}
           fold={fold('miles')}
@@ -341,7 +337,6 @@ function VisitBody({ visit: v }: { visit: Visit }) {
           value={v.miles}
           onSave={(miles) => save({ miles })}
         />
-        <View style={styles.divider} />
         <AmountCard
           key={`cost-${v.id}`}
           fold={fold('cost')}
@@ -355,11 +350,10 @@ function VisitBody({ visit: v }: { visit: Visit }) {
         />
         {v.daily ? null : (
           <>
-            <View style={styles.divider} />
             <TravelCard key={`travel-${v.id}-${v.travelMinutes ?? 0}`} fold={fold('travel')} visit={v} onSave={save} />
           </>
         )}
-      </Card>
+      </View>
     </Screen>
   );
 }
@@ -373,6 +367,7 @@ type Fold = { open: boolean; onToggle: () => void };
  */
 function Section({
   icon: Icon,
+  tone,
   title,
   summary,
   done,
@@ -381,6 +376,7 @@ function Section({
   children,
 }: {
   icon: LucideIcon;
+  /** The pastel of the row's badge. */
   tone?: Tone;
   title: string;
   /** What is saved so far, for example "3/9" or "12 miles". Without it the row says "Add". */
@@ -399,22 +395,23 @@ function Section({
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${summary ?? 'nothing added yet'}`}
         style={styles.rowHead}
-        pressedStyle={{ backgroundColor: colors.fill }}>
-        <View style={styles.rowIcon}>
-          <Icon size={20} color={done ? colors.teal : colors.empty} strokeWidth={2.1} />
-        </View>
-        <Text weight="semibold" size={15} color={colors.text} style={{ flex: 1 }}>
-          {title}
-        </Text>
-        <Pop on={summary}>
-          <Text
-            weight={summary ? 'semibold' : 'medium'}
-            size={type.helper}
-            color={summary ? colors.tealDark : colors.empty}>
-            {summary ?? 'Add'}
+        pressedStyle={{ backgroundColor: colors.tealRow }}>
+        <Badge icon={Icon} tone={tone ?? 'teal'} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text weight="semibold" size={16} color={colors.text} numberOfLines={1}>
+            {title}
           </Text>
-        </Pop>
-        <ChevronRight size={18} color={colors.empty} />
+          <Pop on={summary}>
+            <Text
+              weight={summary ? 'semibold' : 'regular'}
+              size={type.helper}
+              color={summary ? colors.tealDark : colors.secondary}
+              numberOfLines={1}>
+              {summary ?? (link ? 'Tap to open' : 'Nothing added yet')}
+            </Text>
+          </Pop>
+        </View>
+        {done ? <DoneMark /> : <Chevron />}
       </Tap>
       {link ? null : (
         <Sheet open={fold.open} onClose={fold.onToggle} title={title}>
@@ -868,7 +865,18 @@ function PickCard({
 }
 
 /** Goals from the person's service plan: tick the ones worked on today. */
-function GoalsCard({ done, onChange, fold }: { done: string[]; onChange: (goals: string[]) => void; fold: Fold }) {
+function GoalsCard({
+  goals,
+  done,
+  onChange,
+  fold,
+}: {
+  /** The goals in this person’s service plan. */
+  goals: string[];
+  done: string[];
+  onChange: (goals: string[]) => void;
+  fold: Fold;
+}) {
   return (
     <Section
       icon={Target}
@@ -876,11 +884,11 @@ function GoalsCard({ done, onChange, fold }: { done: string[]; onChange: (goals:
       title="Plan goals"
       fold={fold}
       done={done.length > 0}
-      summary={done.length ? `${done.length}/${demoGoals.length}` : undefined}>
+      summary={done.length ? `${done.length}/${goals.length}` : undefined}>
       <Text size={type.label} color={colors.secondary}>
         Tick the goals you worked on during this visit.
       </Text>
-      {demoGoals.map((goal) => {
+      {goals.map((goal) => {
         const on = done.includes(goal);
         return (
           <Tap
@@ -1376,9 +1384,20 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
-  group: { paddingHorizontal: space.card, paddingVertical: 4 },
+  group: { gap: 10 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  rowHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
+  rowHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 74,
+    paddingLeft: 14,
+    paddingRight: 16,
+    paddingVertical: 14,
+    borderRadius: 24,
+    backgroundColor: colors.white,
+    boxShadow: FLOAT,
+  },
   // The opened part of a row sits in a soft tray, so it reads as belonging to that row.
   rowBody: {
     gap: 12,

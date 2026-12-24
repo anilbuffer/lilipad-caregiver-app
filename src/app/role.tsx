@@ -45,7 +45,7 @@ export default function Role() {
                 <Text weight="bold" size={16} color={colors.text} numberOfLines={1}>
                   {who.title}
                 </Text>
-                <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
+                <Text size={type.helper} color={colors.secondary} numberOfLines={2}>
                   {who.name} · {services[line].name}
                 </Text>
               </View>

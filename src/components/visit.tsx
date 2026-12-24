@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Linking, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Face } from '@/components/Art';
 import { prefersReducedMotion, Tap, Text } from '@/components/ui';
 import { formatTime, type Visit } from '@/data/mock';
 import { colors, type } from '@/theme';
@@ -75,17 +76,9 @@ export function callNumber(phone: string) {
   Linking.openURL(`tel:${phone.replace(/[^0-9+]/g, '')}`).catch(() => {});
 }
 
-/** The client's initials in a teal circle. */
+/** A person's picture: a friendly drawn face in a soft circle, the same one each time for a name. */
 export function Avatar({ name, size = 50 }: { name: string; size?: number }) {
-  return (
-    <LinearGradient
-      colors={['#22CFA8', colors.teal]}
-      style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-      <Text weight="bold" size={size * 0.32} color={colors.white}>
-        {initials(name)}
-      </Text>
-    </LinearGradient>
-  );
+  return <Face name={name} size={size} />;
 }
 
 /** A green dot with a slow ring going out from it: the visit is happening now. */

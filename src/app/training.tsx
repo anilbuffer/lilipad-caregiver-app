@@ -15,8 +15,8 @@ const R = (RING - STROKE) / 2;
 const AROUND = 2 * Math.PI * R;
 
 export default function Training() {
-  const { today } = useStore();
-  const credentials = useMemo(() => buildCredentials(today), [today]);
+  const { today, role } = useStore();
+  const credentials = useMemo(() => buildCredentials(today, role), [today, role]);
   const left = inService.required - inService.done;
   const share = Math.min(1, inService.done / inService.required);
   // The ring fills up to the real share when the screen opens.
@@ -33,7 +33,14 @@ export default function Training() {
           accessibilityRole="progressbar"
           accessibilityValue={{ min: 0, max: inService.required, now: inService.done }}>
           <Svg width={RING} height={RING}>
-            <Circle cx={RING / 2} cy={RING / 2} r={R} stroke="rgba(255,255,255,0.16)" strokeWidth={STROKE} fill="none" />
+            <Circle
+              cx={RING / 2}
+              cy={RING / 2}
+              r={R}
+              stroke="rgba(255,255,255,0.16)"
+              strokeWidth={STROKE}
+              fill="none"
+            />
             <Circle
               cx={RING / 2}
               cy={RING / 2}
@@ -66,7 +73,7 @@ export default function Training() {
       </Glass>
 
       <View style={styles.tiles}>
-        <GlassTile label="Credentials" value={String(credentials.length)} line="On file" />
+        <GlassTile label="On file" value={String(credentials.length)} line="Credentials" />
         <GlassTile label="Valid" value={String(valid)} line="Up to date" />
         <GlassTile
           label="To renew"
@@ -89,7 +96,9 @@ export default function Training() {
         const ok = c.tone === 'green';
         const Icon = ok ? BadgeCheck : TriangleAlert;
         return (
-          <Card key={c.id} style={[styles.row, !ok && { borderColor: tones[c.tone].edge, borderWidth: 1.5, padding: 15.5 }]}>
+          <Card
+            key={c.id}
+            style={[styles.row, !ok && { borderColor: tones[c.tone].edge, borderWidth: 1.5, padding: 15.5 }]}>
             <View style={[styles.icon, { backgroundColor: tones[c.tone].bg }]}>
               <Icon size={22} color={tones[c.tone].fg} />
             </View>
@@ -117,11 +126,19 @@ const styles = StyleSheet.create({
   number: { fontVariant: ['tabular-nums'] },
   hours: { flexDirection: 'row', alignItems: 'center', gap: 18, padding: 18, marginTop: 20 },
   ring: { width: RING, height: RING },
-  ringText: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  ringText: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tiles: { flexDirection: 'row', gap: 8, marginTop: 8 },
 
   section: { paddingHorizontal: 4, marginBottom: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, minHeight: 84 },
-  icon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, minHeight: 80, borderRadius: 24 },
+  icon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

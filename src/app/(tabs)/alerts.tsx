@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAlerts, type Alert, type AlertKind } from '@/alerts';
-import { Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { FadeIn, Message, Screen, softWhite, Tap, Text } from '@/components/ui';
 import { useStore } from '@/store';
 import { colors, noOutline, tones, type } from '@/theme';
@@ -81,12 +81,7 @@ export default function Alerts() {
               {list.map((a) => (
                 <ListRow
                   key={a.id}
-                  left={
-                    <View style={styles.glyph}>
-                      <k.icon size={20} color={tones[a.tone].fg} strokeWidth={2.1} />
-                      {a.unread ? <View style={styles.unread} /> : null}
-                    </View>
-                  }
+                  left={<Badge icon={k.icon} tone={a.tone} dot={a.unread} />}
                   title={a.title}
                   line={a.line}
                   label={`${a.title}. ${a.line}${a.unread ? '. Unread' : ''}`}
@@ -174,18 +169,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.16)',
   },
   chipOn: { backgroundColor: colors.white, borderColor: colors.white },
-  glyph: { width: 28, alignItems: 'center' },
-  unread: {
-    position: 'absolute',
-    top: -3,
-    right: -1,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.coral,
-    borderWidth: 1.5,
-    borderColor: colors.white,
-  },
   from: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   foot: { textAlign: 'center', marginTop: 4 },
 });

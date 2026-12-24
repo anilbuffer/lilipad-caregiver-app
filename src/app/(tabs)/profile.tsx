@@ -2,8 +2,6 @@ import { useRouter } from 'expo-router';
 import {
   Bell,
   BookOpen,
-  Check,
-  ChevronRight,
   CircleHelp,
   Clock,
   CloudUpload,
@@ -15,13 +13,12 @@ import {
   Palette,
   Phone,
   UserCog,
-  type LucideIcon,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAlerts } from '@/alerts';
-import { Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Chevron, DoneMark, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { Button, Screen, Tap, Text } from '@/components/ui';
 import { Avatar, callNumber } from '@/components/visit';
 import { buildCredentials, inService } from '@/data/mock';
@@ -44,7 +41,7 @@ export default function Profile() {
   const router = useRouter();
   const { today, timesToFix, me, role, online, syncing, pendingSync, drafts } = useStore();
   const { badge } = useAlerts();
-  const credentials = useMemo(() => buildCredentials(today), [today]);
+  const credentials = useMemo(() => buildCredentials(today, role), [today, role]);
   const toRenew = credentials.filter((c) => c.tone !== 'green').length;
 
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -88,7 +85,7 @@ export default function Profile() {
           </Text>
         </View>
       </View>
-      <ChevronRight size={20} color={colors.text} />
+      <Chevron />
     </Tap>
   );
 
@@ -97,13 +94,13 @@ export default function Profile() {
       <SectionLabel>My work</SectionLabel>
       <Group>
         <ListRow
-          left={<Glyph icon={Clock} />}
+          left={<Badge icon={Clock} tone="red" />}
           title="Fix my clock times"
           right={timesToFix.length ? <Count n={timesToFix.length} /> : value('None to fix')}
           onPress={() => router.navigate('/time-corrections')}
         />
         <ListRow
-          left={<Glyph icon={GraduationCap} />}
+          left={<Badge icon={GraduationCap} tone="purple" />}
           title="Training & credentials"
           right={value(
             toRenew ? `${toRenew} to renew` : `${inService.done}/${inService.required}h`,
@@ -112,7 +109,7 @@ export default function Profile() {
           onPress={() => router.navigate('/training')}
         />
         <ListRow
-          left={<Glyph icon={UserCog} />}
+          left={<Badge icon={UserCog} tone="teal" />}
           title="My role and access"
           right={value(services[role].short)}
           onPress={() => router.navigate('/role')}
@@ -122,32 +119,36 @@ export default function Profile() {
       <SectionLabel>Settings</SectionLabel>
       <Group>
         <ListRow
-          left={<Glyph icon={Bell} />}
+          left={<Badge icon={Bell} tone="amber" />}
           title="Notifications"
           right={badge ? <Count n={badge} /> : null}
           onPress={() => router.navigate('/alerts')}
         />
         <ListRow
-          left={<Glyph icon={Palette} />}
+          left={<Badge icon={Palette} tone="purple" />}
           title="Appearance"
           right={value('Light')}
           onPress={() => setPanel('appearance')}
         />
         <ListRow
-          left={<Glyph icon={Globe} />}
+          left={<Badge icon={Globe} tone="blue" />}
           title="Language"
           right={value(languages.find((l) => l.code === language)?.name ?? 'English')}
           onPress={() => setPanel('language')}
         />
-        <ListRow left={<Glyph icon={Lock} />} title="Privacy & Security" onPress={() => setPanel('privacy')} />
         <ListRow
-          left={<Glyph icon={CloudUpload} />}
+          left={<Badge icon={Lock} tone="grey" />}
+          title="Privacy & Security"
+          onPress={() => setPanel('privacy')}
+        />
+        <ListRow
+          left={<Badge icon={CloudUpload} tone="teal" />}
           title="Offline Sync"
           right={value(!online ? 'Offline' : syncing ? 'Syncing' : 'Synced', online ? colors.secondary : tones.red.fg)}
           onPress={() => setPanel('sync')}
         />
         <ListRow
-          left={<Glyph icon={MapPin} />}
+          left={<Badge icon={MapPin} tone="green" />}
           title="Location Services"
           right={value(
             located === null ? '' : located ? 'On' : 'Off',
@@ -155,7 +156,11 @@ export default function Profile() {
           )}
           onPress={() => setPanel('location')}
         />
-        <ListRow left={<Glyph icon={CircleHelp} />} title="Help & Support" onPress={() => setPanel('help')} />
+        <ListRow
+          left={<Badge icon={CircleHelp} tone="blue" />}
+          title="Help & Support"
+          onPress={() => setPanel('help')}
+        />
       </Group>
 
       <Tap
@@ -175,7 +180,7 @@ export default function Profile() {
 
       <Sheet open={panel === 'appearance'} onClose={close} title="Appearance">
         <Group>
-          <ListRow title="Light" right={<Check size={18} color={colors.teal} strokeWidth={2.6} />} />
+          <ListRow title="Light" right={<DoneMark />} />
           <ListRow title="Dark" line="Not available yet" />
         </Group>
         <Note>LiliPad OS uses its light look for now, so it stays easy to read in a bright room.</Note>
@@ -187,7 +192,7 @@ export default function Profile() {
             <ListRow
               key={l.code}
               title={l.name}
-              right={l.code === language ? <Check size={18} color={colors.teal} strokeWidth={2.6} /> : null}
+              right={l.code === language ? <DoneMark /> : null}
               onPress={() => {
                 saveLanguage(l.code);
                 setLanguage(l.code);
@@ -251,13 +256,13 @@ export default function Profile() {
       <Sheet open={panel === 'help'} onClose={close} title="Help & Support">
         <Group>
           <ListRow
-            left={<Glyph icon={Phone} />}
+            left={<Badge icon={Phone} tone="teal" />}
             title="Call the office"
             line={OFFICE_PHONE}
             onPress={() => callNumber(OFFICE_PHONE)}
           />
           <ListRow
-            left={<Glyph icon={BookOpen} />}
+            left={<Badge icon={BookOpen} tone="purple" />}
             title="Welcome slides"
             line="See the three welcome slides again"
             onPress={() => {
@@ -269,15 +274,6 @@ export default function Profile() {
         <Note>In an emergency call 911 first, then your agency. The office number here is made up for the demo.</Note>
       </Sheet>
     </Screen>
-  );
-}
-
-/** A plain dark icon at the start of a row. */
-function Glyph({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <View style={styles.glyph}>
-      <Icon size={21} color={colors.text} strokeWidth={1.9} />
-    </View>
   );
 }
 
@@ -307,9 +303,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     backgroundColor: colors.white,
-    borderRadius: 22,
-    padding: 16,
-    boxShadow: shadow.card,
+    borderRadius: 24,
+    padding: 18,
+    marginTop: 16,
+    boxShadow: shadow.lift,
   },
   role: {
     alignSelf: 'flex-start',
@@ -319,7 +316,6 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: colors.tealSoft,
   },
-  glyph: { width: 28, alignItems: 'center' },
   count: {
     minWidth: 22,
     height: 22,

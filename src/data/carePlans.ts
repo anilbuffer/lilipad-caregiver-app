@@ -3,6 +3,8 @@
 // DRAFT: every plan here was written for the demo. In the real app a plan comes from the agency's
 // system, written by the case manager or the supervising nurse.
 
+import { demoGoals, demoMeds } from '@/data/services';
+
 export type CarePlan = {
   /** One or two plain sentences about what the support is for. */
   summary: string;
@@ -11,6 +13,8 @@ export type CarePlan = {
   goals: string[];
   /** Things to be careful about on every visit. */
   precautions: string[];
+  /** Medications given during a visit, for the roles that give them. */
+  medications?: string[];
   /** How the person likes things done. */
   preferences: string[];
   contacts: { role: string; name: string; phone: string }[];
@@ -31,6 +35,7 @@ export const carePlans: Record<string, CarePlan> = {
     preferences: ['Likes a shower in the morning, before breakfast', 'Tea, not coffee'],
     contacts: [
       { role: 'Case manager', name: 'Dana Whitfield', phone: '(406) 555-0118' },
+      { role: 'Supervising nurse', name: 'Karen Holt, RN', phone: '(406) 555-0112' },
       { role: 'Emergency contact (daughter)', name: 'Lucia Rodriguez', phone: '(406) 555-0163' },
     ],
   },
@@ -61,6 +66,11 @@ export const carePlans: Record<string, CarePlan> = {
       'Seizure history: follow the seizure plan',
       'Nothing by mouth: all feeds and medications by tube',
     ],
+    medications: [
+      'Seizure medication by tube · 8:00 AM',
+      'Nebulizer treatment · 12:00 PM',
+      'Seizure medication by tube · 8:00 PM',
+    ],
     preferences: ['Calms with soft music', 'Parents like a short handover at the start and end of each shift'],
     contacts: [
       { role: 'Supervising nurse', name: 'Karen Holt, RN', phone: '(406) 555-0112' },
@@ -76,6 +86,7 @@ export const carePlans: Record<string, CarePlan> = {
     preferences: ['Prefers to choose the order of tasks himself'],
     contacts: [
       { role: 'Case manager', name: 'Dana Whitfield', phone: '(406) 555-0118' },
+      { role: 'Supervising nurse', name: 'Karen Holt, RN', phone: '(406) 555-0112' },
       { role: 'Authorized representative (son)', name: 'Marcus Brooks', phone: '(406) 555-0177' },
     ],
   },
@@ -85,6 +96,7 @@ export const carePlans: Record<string, CarePlan> = {
     nextReview: 'Apr 20, 2027',
     goals: ['Order a meal on her own', 'Ride the bus with support', 'Take part in one community activity a week'],
     precautions: ['Seizure history: follow the seizure plan', 'Do not leave alone in the community'],
+    medications: ['Seizure tablet · 8:00 AM', 'Vitamin D · 8:00 AM', 'Seizure tablet · 8:00 PM'],
     preferences: ['Likes a quiet morning routine', 'Enjoys music in the car'],
     contacts: [
       { role: 'Case manager', name: 'Priya Anand', phone: '(406) 555-0126' },
@@ -92,3 +104,9 @@ export const carePlans: Record<string, CarePlan> = {
     ],
   },
 };
+
+/** The medications to record for a person, from their plan. A short made-up list when the plan has none. */
+export const medsFor = (client: string) => carePlans[client]?.medications ?? demoMeds;
+
+/** The goals to work on with a person, from their plan. */
+export const goalsFor = (client: string) => carePlans[client]?.goals ?? demoGoals;

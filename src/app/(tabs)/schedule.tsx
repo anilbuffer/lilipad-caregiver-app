@@ -11,7 +11,6 @@ import {
   EyeOff,
   Hourglass,
   Info,
-  LogIn,
   MapPin,
   Sparkles,
   X,
@@ -20,19 +19,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import {
-  Card,
-  Divider,
-  FadeIn,
-  GlassTile,
-  Message,
-  prefersReducedMotion,
-  Screen,
-  softWhite,
-  StatusTag,
-  Tap,
-  Text,
-} from '@/components/ui';
+import { Card, FadeIn, Message, prefersReducedMotion, Screen, softWhite, Tap, Text } from '@/components/ui';
 import {
   addDays,
   formatDay,
@@ -40,11 +27,10 @@ import {
   formatShortDay,
   sameDay,
   startOfWeek,
-  statusLabel,
-  statusTone,
   type OpenVisit,
   type Visit,
 } from '@/data/mock';
+import { TimelineStep } from '@/components/Timeline';
 import { useStore } from '@/store';
 import { colors, shadow, space, type } from '@/theme';
 
@@ -65,6 +51,7 @@ function weekRange(monday: Date) {
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const FULL_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export default function Schedule() {
   const router = useRouter();
@@ -88,7 +75,6 @@ export default function Schedule() {
   const [picked, setPicked] = useState<number | null>(null);
 
   const waiting = openVisits.filter((o) => !requested.includes(o.id));
-  const pending = openVisits.filter((o) => requested.includes(o.id) && !assigned.includes(o.id));
   const shown = more ? openVisits : openVisits.slice(0, FIRST_OPEN);
 
   const visits = week === 'this' ? thisWeek : nextWeek;
@@ -108,9 +94,6 @@ export default function Schedule() {
   const pickedDay = picked == null ? null : addDays(monday, picked);
   const shownDays = pickedDay ? days.filter((d) => sameDay(d.day, pickedDay)) : days;
 
-  const hours = visits.reduce((sum, v) => sum + (v.end - v.start) / 60, 0);
-  const clients = new Set(visits.map((v) => v.client)).size;
-
   // The week at a glance, on the dark teal picture.
   const hero = (
     <>
@@ -125,13 +108,7 @@ export default function Schedule() {
       />
 
       <FadeIn key={view} soft>
-        {view === 'open' ? (
-          <View style={styles.tiles}>
-            <GlassTile label="Open" value={String(waiting.length)} line="To answer" />
-            <GlassTile label="Requested" value={String(pending.length)} line="With agency" />
-            <GlassTile label="Assigned" value={String(assigned.length)} line="On calendar" />
-          </View>
-        ) : (
+        {view === 'open' ? null : (
           <>
             <DayStrip
               monday={monday}
@@ -140,16 +117,6 @@ export default function Schedule() {
               picked={picked}
               onPick={(i) => setPicked((now) => (now === i ? null : i))}
             />
-
-            <View style={styles.tiles}>
-              <GlassTile
-                label="Visits"
-                value={String(visits.length)}
-                line={week === 'this' ? 'This week' : 'Next week'}
-              />
-              <GlassTile label="Hours" value={`${hours}h`} line="Scheduled" />
-              <GlassTile label="Clients" value={String(clients)} line="You care for" />
-            </View>
           </>
         )}
       </FadeIn>
@@ -258,81 +225,42 @@ export default function Schedule() {
               <Message icon={CalendarX2} tone="grey" title="No visits" line="Nothing is scheduled for this week." />
             ) : null}
 
-            {/* One card per day: the date on the left, that day's visits on the right. */}
+            {/* One block per day: the date as a heading, then that day's visits on a timeline. */}
             {shownDays.map(({ day, visits: list }) => {
               const isToday = sameDay(day, today);
               return (
-                <Card key={day.toISOString()} style={[styles.day, isToday && styles.dayToday]}>
-                  <View style={[styles.date, isToday && { backgroundColor: colors.teal }]}>
-                    <Text weight="bold" size={11} color={isToday ? colors.white : colors.tealDark} style={styles.caps}>
-                      {WEEKDAYS[(day.getDay() + 6) % 7]}
-                    </Text>
-                    <Text weight="bold" size={21} color={isToday ? colors.white : colors.header}>
-                      {day.getDate()}
-                    </Text>
-                    {isToday ? (
-                      <Text weight="semibold" size={10} color={colors.white} style={styles.caps}>
-                        Today
+                <View key={day.toISOString()} style={styles.dayBlock}>
+                  <View style={styles.dayHead}>
+                    <View style={[styles.dayDate, isToday && { backgroundColor: colors.teal }]}>
+                      <Text weight="bold" size={17} color={isToday ? colors.white : colors.header}>
+                        {day.getDate()}
                       </Text>
-                    ) : null}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text weight="bold" size={16} color={colors.text}>
+                        {isToday ? 'Today' : FULL_DAYS[(day.getDay() + 6) % 7]}
+                      </Text>
+                      <Text size={type.label} color={colors.secondary}>
+                        {isToday ? formatDay(day) : formatShortDay(day)}
+                      </Text>
+                    </View>
+                    <View style={styles.dayCount}>
+                      <Text weight="semibold" size={type.label} color={colors.tealDark}>
+                        {list.length} {list.length === 1 ? 'visit' : 'visits'}
+                      </Text>
+                    </View>
                   </View>
-
-                  <View style={styles.visits}>
+                  <View>
                     {list.map((v, i) => (
-                      <View key={v.id}>
-                        {i > 0 ? <Divider /> : null}
-                        {/* Tapping a visit opens it, to clock in and out and enter the visit's details. */}
-                        <Tap
-                          onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
-                          accessibilityLabel={`Open visit with ${v.client}, ${formatRange(v)}`}
-                          style={[
-                            styles.visit,
-                            i > 0 && { paddingTop: 14 },
-                            i < list.length - 1 && { paddingBottom: 14 },
-                          ]}>
-                          <View style={styles.name}>
-                            <Text weight="bold" size={16} color={colors.text} style={{ flex: 1 }} numberOfLines={1}>
-                              {v.client}
-                            </Text>
-                            <ChevronRight size={18} color={colors.empty} />
-                          </View>
-                          <View style={styles.line}>
-                            <Clock size={14} color={colors.secondary} />
-                            <Text weight="semibold" size={type.helper} color={colors.body}>
-                              {formatRange(v)}
-                            </Text>
-                          </View>
-                          <View style={styles.line}>
-                            <LogIn size={14} color={colors.secondary} />
-                            <Text
-                              size={type.helper}
-                              color={v.clockIn ? colors.tealDark : colors.secondary}
-                              style={{ flex: 1 }}>
-                              {v.clockIn
-                                ? `In ${v.clockIn} · ${v.clockOut ? `Out ${v.clockOut}` : 'not clocked out'}`
-                                : 'Not clocked in'}
-                            </Text>
-                          </View>
-                          <View style={styles.line}>
-                            <ClipboardList size={14} color={colors.secondary} />
-                            <Text size={type.helper} color={colors.secondary} style={{ flex: 1 }}>
-                              {v.service}
-                            </Text>
-                          </View>
-                          <View style={styles.line}>
-                            <MapPin size={14} color={colors.secondary} />
-                            <Text size={type.helper} color={colors.secondary} style={{ flex: 1 }} numberOfLines={1}>
-                              {v.address}
-                            </Text>
-                          </View>
-                          <View style={styles.tag}>
-                            <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
-                          </View>
-                        </Tap>
-                      </View>
+                      <TimelineStep
+                        key={v.id}
+                        visit={v}
+                        last={i === list.length - 1}
+                        onOpen={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
+                      />
                     ))}
                   </View>
-                </Card>
+                </View>
               );
             })}
           </FadeIn>
@@ -453,7 +381,7 @@ function Answer({
       onPress={onPress}
       accessibilityLabel={label}
       style={[styles.answer, solid && styles.answerSolid, style]}
-      pressedStyle={{ backgroundColor: solid ? colors.tealDark : colors.tealSoft }}>
+      pressedStyle={{ backgroundColor: solid ? '#096B57' : colors.tealSoft }}>
       <Icon size={16} color={solid ? colors.white : colors.body} strokeWidth={2.5} />
       <Text weight="semibold" size={type.helper} color={solid ? colors.white : colors.body}>
         {label}
@@ -735,10 +663,24 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(14,163,131,0.22)',
   },
   stripDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'transparent' },
-  tiles: { flexDirection: 'row', gap: 8, marginTop: 10 },
 
-  day: { flexDirection: 'row', gap: 14, padding: 14 },
-  dayToday: { borderColor: colors.teal, borderWidth: 1.5, padding: 13.5 },
+  dayBlock: { gap: 12, marginTop: 4 },
+  dayHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dayDate: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.tealSoft,
+  },
+  dayCount: {
+    height: 26,
+    paddingHorizontal: 11,
+    borderRadius: 13,
+    justifyContent: 'center',
+    backgroundColor: colors.tealSoft,
+  },
   date: {
     width: 62,
     alignSelf: 'flex-start',
@@ -748,11 +690,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: colors.tealSoft,
   },
-  visits: { flex: 1 },
-  visit: { gap: 5, paddingVertical: 2, paddingRight: space.card - 14 },
-  name: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tag: { alignSelf: 'flex-start', marginTop: 4 },
 
   info: {
     flexDirection: 'row',
@@ -792,8 +730,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   answerSolid: {
-    backgroundColor: colors.teal,
-    borderColor: colors.teal,
+    backgroundColor: colors.tealDark,
+    borderColor: colors.tealDark,
     boxShadow: '0 8px 16px rgba(14,163,131,0.26)',
   },
   result: {
