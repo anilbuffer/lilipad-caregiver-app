@@ -18,7 +18,7 @@ import {
   TextLink,
 } from '@/components/Auth';
 import { FadeIn, Text } from '@/components/ui';
-import { caregiver } from '@/data/mock';
+import { useStore } from '@/store';
 import { colors } from '@/theme';
 
 type Step = 1 | 2 | 3;
@@ -49,7 +49,8 @@ export default function Activate() {
   const [step, setStep] = useState<Step>(1);
   const [tried, setTried] = useState(false);
 
-  const [email, setEmail] = useState(caregiver.email);
+  const { me } = useStore();
+  const [email, setEmail] = useState(me.email);
   const [code, setCode] = useState('');
   const [birth, setBirth] = useState('');
   const [zip, setZip] = useState('');

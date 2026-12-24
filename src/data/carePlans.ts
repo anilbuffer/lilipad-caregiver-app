@@ -34,6 +34,39 @@ export const carePlans: Record<string, CarePlan> = {
       { role: 'Emergency contact (daughter)', name: 'Lucia Rodriguez', phone: '(406) 555-0163' },
     ],
   },
+  'Leo Tran': {
+    summary: 'Support to live in his own apartment and take part in community life, working on his service plan goals.',
+    reviewed: 'Nov 3, 2026',
+    nextReview: 'May 3, 2027',
+    goals: ['Cook one meal a week on his own', 'Ride the bus to the library', 'Manage a weekly shopping budget'],
+    precautions: ['Gets anxious in loud, crowded places: plan quiet routes', 'Peanut allergy: check food labels'],
+    preferences: ['Likes to know the plan for the visit at the start', 'Enjoys the library and the climbing gym'],
+    contacts: [
+      { role: 'Case manager', name: 'Priya Anand', phone: '(406) 555-0126' },
+      { role: 'Emergency contact (mother)', name: 'Mai Tran', phone: '(406) 555-0185' },
+    ],
+  },
+  'Noah Bennett': {
+    summary:
+      'Skilled nursing at home for a child with a tracheostomy and a feeding tube, so he can stay with his family.',
+    reviewed: 'Dec 8, 2026',
+    nextReview: 'Feb 8, 2027',
+    goals: [
+      'Keep the airway clear and oxygen levels in range',
+      'Tolerate tube feeds on schedule',
+      'No unplanned hospital stays',
+    ],
+    precautions: [
+      'Tracheostomy: spare tube and suction at the bedside at all times',
+      'Seizure history: follow the seizure plan',
+      'Nothing by mouth: all feeds and medications by tube',
+    ],
+    preferences: ['Calms with soft music', 'Parents like a short handover at the start and end of each shift'],
+    contacts: [
+      { role: 'Supervising nurse', name: 'Karen Holt, RN', phone: '(406) 555-0112' },
+      { role: 'Parent', name: 'Rachel Bennett', phone: '(406) 555-0171' },
+    ],
+  },
   'Walter Brooks': {
     summary: 'Attendant support that Walter directs himself: personal care, meals and housekeeping.',
     reviewed: 'Nov 12, 2026',

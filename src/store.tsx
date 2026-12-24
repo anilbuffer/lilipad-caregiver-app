@@ -12,8 +12,16 @@ import {
   type OpenVisit,
   type Visit,
 } from '@/data/mock';
+import { caregivers, type Caregiver } from '@/data/roles';
+import type { ServiceLine } from '@/data/services';
 
 type Store = {
+  /** The service line of the signed-in caregiver. They only see visits of this line. */
+  role: ServiceLine;
+  /** The signed-in caregiver. */
+  me: Caregiver;
+  /** Demo only: signs in as the caregiver of another service line, with a fresh schedule. */
+  setRole: (role: ServiceLine) => void;
   today: Date;
   visits: Visit[];
   todayVisits: Visit[];
@@ -65,6 +73,7 @@ const Ctx = createContext<Store | null>(null);
 /** In-memory demo state: it resets when the app restarts. */
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [today] = useState(() => startOfDay(new Date()));
+  const [role, setRoleNow] = useState<ServiceLine>('CFC');
   const [visits, setVisits] = useState(() => buildVisits(today));
 
   // Unknown counts as online, so the app does not flash "offline" while the phone is still answering.
@@ -91,11 +100,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [online, waiting]);
 
-  const [allOpen] = useState(() => buildOpenVisits(today));
+  const [allOpen, setAllOpen] = useState(() => buildOpenVisits(today));
   const [requested, setRequested] = useState<string[]>([]);
   const [assigned, setAssigned] = useState<string[]>([]);
   const [declined, setDeclined] = useState<string[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
+
+  // Another role is another person: their own visits, their own open visits, nothing carried over.
+  const setRole = useCallback(
+    (next: ServiceLine) => {
+      setRoleNow(next);
+      setVisits(buildVisits(today, new Date(), next));
+      setAllOpen(buildOpenVisits(today, next));
+      setRequested([]);
+      setAssigned([]);
+      setDeclined([]);
+      setHidden([]);
+    },
+    [today],
+  );
 
   const requestOpenVisit = useCallback(
     (id: string) => {
@@ -163,6 +186,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const nextMonday = addDays(monday, 7);
     const end = addDays(monday, 14);
     return {
+      role,
+      me: caregivers[role],
+      setRole,
       today,
       visits,
       todayVisits: visits.filter((v) => sameDay(v.day, today)),
@@ -195,6 +221,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sendCorrection,
     };
   }, [
+    role,
+    setRole,
     today,
     visits,
     openVisits,

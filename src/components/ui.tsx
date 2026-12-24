@@ -33,7 +33,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeroArt, HeroGlow } from "@/components/OnboardingArt";
-import { caregiver } from "@/data/mock";
+import { useStore } from "@/store";
 import {
   colors,
   fonts,
@@ -284,6 +284,7 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { me } = useStore();
   // Goes up by one each time this screen comes into view, which plays the entrance again.
   const [seen, setSeen] = useState(0);
   useFocusEffect(useCallback(() => setSeen((n) => n + 1), []));
@@ -369,10 +370,10 @@ export function Screen({
               {back ? null : (
                 <View
                   style={styles.avatar}
-                  accessibilityLabel={`Signed in as ${caregiver.firstName}`}
+                  accessibilityLabel={`Signed in as ${me.firstName}`}
                 >
                   <Text weight="bold" size={13} color={colors.header}>
-                    {caregiver.initials}
+                    {me.initials}
                   </Text>
                 </View>
               )}

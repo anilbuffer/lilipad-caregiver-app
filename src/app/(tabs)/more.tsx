@@ -1,10 +1,20 @@
 import { useRouter, type Href } from 'expo-router';
-import { BookOpen, ChevronRight, Clock, GraduationCap, LogOut, Mail, type LucideIcon } from 'lucide-react-native';
+import {
+  BookOpen,
+  ChevronRight,
+  Clock,
+  GraduationCap,
+  LogOut,
+  Mail,
+  UserCog,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card, GlassTile, Screen, softWhite, Tap, Text } from '@/components/ui';
-import { buildCredentials, caregiver, inService } from '@/data/mock';
+import { buildCredentials, inService } from '@/data/mock';
+import { services } from '@/data/services';
 import { useStore } from '@/store';
 import { colors, radius, tones, touch, type, type Tone } from '@/theme';
 
@@ -14,7 +24,7 @@ type LinkRow = { icon: LucideIcon; tone: Tone; title: string; line: string; href
 
 export default function More() {
   const router = useRouter();
-  const { today, timesToFix } = useStore();
+  const { today, timesToFix, me, role } = useStore();
   const credentials = useMemo(() => buildCredentials(today), [today]);
   const toRenew = credentials.filter((c) => c.tone !== 'green').length;
 
@@ -35,6 +45,13 @@ export default function More() {
       href: '/training',
     },
     {
+      icon: UserCog,
+      tone: 'blue',
+      title: 'My role and access',
+      line: `${services[role].short} · ${me.title}. Demo: try another role`,
+      href: '/role',
+    },
+    {
       icon: BookOpen,
       tone: 'purple',
       title: 'Welcome slides',
@@ -50,7 +67,7 @@ export default function More() {
         <View style={styles.avatarRing}>
           <View style={styles.avatar}>
             <Text weight="bold" size={23} color={colors.header}>
-              {caregiver.initials}
+              {me.initials}
             </Text>
           </View>
         </View>
@@ -62,17 +79,17 @@ export default function More() {
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.7}>
-            {caregiver.name}
+            {me.name}
           </Text>
           <View style={styles.role}>
             <Text weight="bold" size={11} color={colors.header} style={styles.caps}>
-              {caregiver.role}
+              {me.title}
             </Text>
           </View>
           <View style={styles.email}>
             <Mail size={13} color={softWhite} />
             <Text size={type.helper} color={softWhite} numberOfLines={1} style={{ flex: 1 }}>
-              {caregiver.email}
+              {me.email}
             </Text>
           </View>
         </View>

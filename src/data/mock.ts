@@ -1,5 +1,5 @@
 // Mock data only. No real patient or caregiver details belong in this file.
-import { serviceLabel, type ServiceLine, type VitalKey, type Waiver } from '@/data/services';
+import { serviceLabel, type ServiceLine, type VitalKey, type Waiver, services } from '@/data/services';
 import type { Tone } from '@/theme';
 
 export type VisitStatus =
@@ -129,23 +129,74 @@ export const caregiver = {
   email: 'maria@lilipados.com',
 };
 
-const CLIENT = 'Emma Rodriguez';
-// Made-up addresses and phone numbers (555-01xx numbers are never real).
-const HOME = '1420 Maple Street, Missoula, MT 59801';
-const PHONE = '(406) 555-0142';
-const SECOND_CLIENT = 'Walter Brooks';
-const SECOND_HOME = '88 Cedar Lane, Missoula, MT 59802';
-const PERSONAL_CARE = serviceLabel('CFC', 'Personal Care');
-const HOMEMAKER = serviceLabel('CFC', 'Homemaker');
-const THIRD_CLIENT = 'Grace Nolan';
-const THIRD_HOME = '51 Willow Bend, Missoula, MT 59803';
-// Coming days take turns through the visit-based service lines, so each one can be tried in the demo.
-const TURNS: { line: ServiceLine; waiver?: Waiver; service: string }[] = [
-  { line: 'CFC', waiver: 'CFC', service: PERSONAL_CARE },
-  { line: 'CNA', waiver: 'CHCBS', service: serviceLabel('CNA') },
-  { line: 'HCBS', waiver: 'SLS', service: serviceLabel('HCBS', 'Supported Community Living') },
-  { line: 'PDN', waiver: 'CHCBS', service: serviceLabel('PDN') },
-];
+// Made-up people, addresses and phone numbers (555-01xx numbers are never real).
+type Place = { client: string; home: string; phone?: string };
+const EMMA: Place = {
+  client: 'Emma Rodriguez',
+  home: '1420 Maple Street, Missoula, MT 59801',
+  phone: '(406) 555-0142',
+};
+const WALTER: Place = { client: 'Walter Brooks', home: '88 Cedar Lane, Missoula, MT 59802', phone: '(406) 555-0155' };
+const GRACE: Place = { client: 'Grace Nolan', home: '51 Willow Bend, Missoula, MT 59803' };
+const LEO: Place = { client: 'Leo Tran', home: '764 Sage Court, Missoula, MT 59804', phone: '(406) 555-0134' };
+const NOAH: Place = { client: 'Noah Bennett', home: '19 Ridgeview Drive, Missoula, MT 59808', phone: '(406) 555-0109' };
+
+/**
+ * What the schedule of each role looks like. A caregiver only ever sees visits of their own service
+ * line, so every role gets its own people and its own kinds of visit.
+ */
+type Scene = {
+  /** The main person supported, and the waiver or benefit that pays. */
+  who: Place;
+  waiver?: Waiver;
+  /** The usual visit. */
+  service: string;
+  /** A second kind of visit: yesterday afternoon's, and every other open visit. */
+  other: string;
+  /** A second visit later today, when this role has one. */
+  later?: Place & { service: string };
+};
+const SCENES: Record<ServiceLine, Scene> = {
+  CFC: {
+    who: EMMA,
+    waiver: 'CFC',
+    service: serviceLabel('CFC', 'Personal Care'),
+    other: serviceLabel('CFC', 'Homemaker'),
+    later: { ...WALTER, service: serviceLabel('CFC', 'Homemaker') },
+  },
+  IHSS: {
+    who: WALTER,
+    waiver: 'EBD',
+    service: serviceLabel('IHSS', 'Attendant'),
+    other: serviceLabel('IHSS', 'Homemaker'),
+  },
+  CNA: {
+    who: EMMA,
+    waiver: 'EBD',
+    service: serviceLabel('CNA'),
+    other: serviceLabel('CNA', 'Bath visit'),
+    later: { ...WALTER, service: serviceLabel('CNA', 'Bath visit') },
+  },
+  HCBS: {
+    who: LEO,
+    waiver: 'SLS',
+    service: serviceLabel('HCBS', 'Supported Community Living'),
+    other: serviceLabel('HCBS', 'Community Connector'),
+    later: { ...LEO, service: serviceLabel('HCBS', 'Community Connector') },
+  },
+  PDN: {
+    who: NOAH,
+    waiver: 'CHCBS',
+    service: serviceLabel('PDN'),
+    other: serviceLabel('PDN', 'Evening shift'),
+  },
+  IRSS: {
+    who: GRACE,
+    waiver: 'DD',
+    service: serviceLabel('IRSS', 'Daily log'),
+    other: serviceLabel('IRSS', 'Daily log'),
+  },
+};
 
 export function startOfDay(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -166,11 +217,14 @@ export function sameDay(a: Date, b: Date) {
 }
 
 /**
- * Builds the demo visits around the given day, so the prototype always has
- * a visit in progress today, one clock-out to fix yesterday and notes to write.
+ * Builds the demo visits of one role around the given day, so the prototype always has a visit in
+ * progress today, one clock-out to fix yesterday and notes to write. A role with daily logs gets
+ * one log for each day instead.
  */
-export function buildVisits(today: Date, now = new Date()): Visit[] {
+export function buildVisits(today: Date, now = new Date(), line: ServiceLine = 'CFC'): Visit[] {
   const t = startOfDay(today);
+  const scene = SCENES[line];
+  const { who } = scene;
   // Today's visits are placed around the current time, so the demo always has one visit that can be
   // clocked out of now and a later one whose clock-in window has not opened yet.
   const minute = Math.round((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
@@ -185,13 +239,32 @@ export function buildVisits(today: Date, now = new Date()): Visit[] {
     const diff = Math.round((day.getTime() - t.getTime()) / 86400000);
     const key = `${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`;
 
-    const turn = TURNS[diff <= 0 ? 0 : diff % TURNS.length];
+    // A daily log has no clock in or out: one for each day, handed in once.
+    if (services[line].daily) {
+      visits.push({
+        id: `${key}-log`,
+        client: who.client,
+        service: scene.service,
+        line,
+        waiver: scene.waiver,
+        daily: true,
+        day,
+        start: 0,
+        end: 24 * 60 - 1,
+        status: diff < 0 ? 'logged' : 'scheduled',
+        needsNote: diff === -1,
+        address: who.home,
+        phone: who.phone,
+      });
+      continue;
+    }
+
     visits.push({
       id: `${key}-am`,
-      client: CLIENT,
-      service: turn.service,
-      line: turn.line,
-      waiver: turn.waiver,
+      client: who.client,
+      service: scene.service,
+      line,
+      waiver: scene.waiver,
       day,
       start: diff === 0 ? startedAt : 8 * 60,
       end: diff === 0 ? endsSoon : 12 * 60,
@@ -199,75 +272,62 @@ export function buildVisits(today: Date, now = new Date()): Visit[] {
       clockIn: diff < 0 ? '8:00 AM' : diff === 0 ? formatTime(startedAt + 2) : undefined,
       clockOut: diff < 0 ? '12:00 PM' : undefined,
       needsNote: diff === -3 || diff === 0,
-      address: HOME,
-      phone: PHONE,
+      address: who.home,
+      phone: who.phone,
     });
 
-    // A second client later today, to travel to after the first visit.
-    if (diff === 0 && minute + 30 + 120 < 24 * 60) {
+    // A second visit later today, to travel to after the first one.
+    if (diff === 0 && scene.later && minute + 30 + 120 < 24 * 60) {
       visits.push({
         id: `${key}-next`,
-        client: SECOND_CLIENT,
-        service: serviceLabel('IHSS', 'Attendant'),
-        line: 'IHSS',
+        client: scene.later.client,
+        service: scene.later.service,
+        line,
+        waiver: scene.waiver,
         day,
         start: minute + 30,
         end: minute + 30 + 120,
         status: 'scheduled',
         needsNote: false,
-        address: SECOND_HOME,
-      });
-    }
-
-    // Today's daily log for a person supported at home under IRSS. It has no clock in or out.
-    if (diff === 0) {
-      visits.push({
-        id: `${key}-log`,
-        client: THIRD_CLIENT,
-        service: serviceLabel('IRSS', 'Daily log'),
-        line: 'IRSS',
-        waiver: 'DD',
-        daily: true,
-        day,
-        start: 0,
-        end: 24 * 60 - 1,
-        status: 'scheduled',
-        needsNote: false,
-        address: THIRD_HOME,
+        address: scene.later.home,
+        phone: scene.later.phone,
       });
     }
 
     if (diff === -1) {
       visits.push({
         id: `${key}-pm`,
-        client: CLIENT,
-        service: HOMEMAKER,
-        line: 'CFC',
-        waiver: 'CFC',
+        client: who.client,
+        service: scene.other,
+        line,
+        waiver: scene.waiver,
         day,
         start: 15 * 60,
         end: 19 * 60,
         status: 'missing_clock_out',
         clockIn: '3:01 PM',
         needsNote: true,
-        address: HOME,
-        phone: PHONE,
+        address: who.home,
+        phone: who.phone,
       });
     }
   }
   return visits;
 }
 
-/** Visits without a caregiver yet that suit this one. Made up for the demo. */
-export function buildOpenVisits(today: Date): OpenVisit[] {
+/**
+ * Visits without a caregiver yet that suit this one. Only visits of the caregiver's own service
+ * line are offered. A role with daily logs has none. Made up for the demo.
+ */
+export function buildOpenVisits(today: Date, line: ServiceLine = 'CFC'): OpenVisit[] {
+  if (services[line].daily) return [];
   const t = startOfDay(today);
-  return [
+  const scene = SCENES[line];
+  const open: (Omit<OpenVisit, 'service' | 'line' | 'day'> & { in: number })[] = [
     {
       id: 'open-1',
       client: 'Rosa Delgado',
-      service: PERSONAL_CARE,
-      line: 'CFC',
-      day: addDays(t, 1),
+      in: 1,
       start: 13 * 60,
       end: 16 * 60,
       address: '305 Orchard Avenue, Missoula, MT 59801',
@@ -277,9 +337,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
     {
       id: 'open-2',
       client: 'Harold Finch',
-      service: HOMEMAKER,
-      line: 'CFC',
-      day: addDays(t, 2),
+      in: 2,
       start: 14 * 60,
       end: 17 * 60,
       address: '17 Birchwood Court, Missoula, MT 59803',
@@ -288,9 +346,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
     {
       id: 'open-3',
       client: 'June Whitaker',
-      service: PERSONAL_CARE,
-      line: 'CFC',
-      day: addDays(t, 3),
+      in: 3,
       start: 9 * 60,
       end: 12 * 60,
       address: '88 Larkspur Lane, Missoula, MT 59802',
@@ -299,9 +355,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
     {
       id: 'open-4',
       client: 'Samuel Ortiz',
-      service: HOMEMAKER,
-      line: 'CFC',
-      day: addDays(t, 4),
+      in: 4,
       start: 10 * 60,
       end: 12 * 60,
       address: '412 Cedar Street, Missoula, MT 59801',
@@ -311,9 +365,7 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
     {
       id: 'open-5',
       client: 'Agnes Miller',
-      service: PERSONAL_CARE,
-      line: 'CFC',
-      day: addDays(t, 5),
+      in: 5,
       start: 15 * 60,
       end: 18 * 60,
       address: '9 Juniper Way, Missoula, MT 59803',
@@ -322,15 +374,19 @@ export function buildOpenVisits(today: Date): OpenVisit[] {
     {
       id: 'open-6',
       client: 'Theo Barnes',
-      service: HOMEMAKER,
-      line: 'CFC',
-      day: addDays(t, 6),
+      in: 6,
       start: 8 * 60,
       end: 11 * 60,
       address: '230 Aspen Drive, Missoula, MT 59804',
       why: 'Weekend hours',
     },
   ];
+  return open.map(({ in: days, ...o }, i) => ({
+    ...o,
+    service: i % 2 === 0 ? scene.service : scene.other,
+    line,
+    day: addDays(t, days),
+  }));
 }
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

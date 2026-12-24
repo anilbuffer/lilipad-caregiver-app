@@ -57,13 +57,20 @@ export default function Today() {
   // The visit to put in front: the one in progress, else the next one today, else the next day's.
   const focus = live ?? todayVisits.find((v) => v.status === 'scheduled') ?? nextVisit;
   const next = upcoming.filter((v) => v.id !== focus?.id).slice(0, 2);
+  const logsOnly = count > 0 && todayVisits.every((v) => v.daily);
   const owed = notesToWrite.length + timesToFix.length;
 
   return (
     <Screen
       eyebrow={formatDay(today)}
-      title={count ? `${count} ${count === 1 ? 'visit' : 'visits'} today` : 'No visits today'}
-      intro={count ? `${done} of ${count} finished` : undefined}
+      title={
+        logsOnly
+          ? 'Today’s daily log'
+          : count
+            ? `${count} ${count === 1 ? 'visit' : 'visits'} today`
+            : 'No visits today'
+      }
+      intro={logsOnly ? (done ? 'Submitted' : 'Not submitted yet') : count ? `${done} of ${count} finished` : undefined}
       hero={
         focus ? (
           <NowCard

@@ -15,15 +15,19 @@ import {
   TextLink,
 } from '@/components/Auth';
 import { Text } from '@/components/ui';
-import { caregiver } from '@/data/mock';
+import { services } from '@/data/services';
 import { locationAllowed } from '@/location';
+import { useStore } from '@/store';
 import { colors, type } from '@/theme';
 
 /** One simple sign-in: email and password, or one tap with Google. */
 export default function Login() {
   const router = useRouter();
   const { activated } = useLocalSearchParams<{ activated?: string }>();
-  const [email, setEmail] = useState(caregiver.email);
+  const { me, role } = useStore();
+  // Until the caregiver types, the box shows the email of the demo role that is chosen.
+  const [typed, setEmail] = useState<string | null>(null);
+  const email = typed ?? me.email;
   // After activating, the caregiver types the password they just set. Otherwise the demo fills one in.
   const [password, setPassword] = useState(activated ? '' : 'demo-password');
   const [show, setShow] = useState(false);
@@ -52,6 +56,13 @@ export default function Login() {
       below={
         <View style={styles.below}>
           <TextLink label="First time here? Activate your account" onPress={() => router.push('/activate')} />
+          <TextLink
+            label={`Demo role: ${services[role].short} · ${me.title}. Change`}
+            onPress={() => {
+              setEmail(null);
+              router.push('/role');
+            }}
+          />
           <Text size={type.helper} color={colors.secondary} style={styles.demo}>
             Demo sign-in. No real account is used, and Google is not connected.
           </Text>
