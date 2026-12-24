@@ -204,7 +204,7 @@ export default function Profile() {
         <View style={[styles.fill, { opacity: 0.55 }]} pointerEvents="none">
           <CardArt />
         </View>
-        <Text weight="bold" size={11} color={colors.mint} style={styles.caps}>
+        <Text weight="bold" size={12} color={colors.mint} style={styles.caps}>
           Help & support
         </Text>
         <Text weight="bold" size={19} color={colors.white} style={{ letterSpacing: -0.3 }}>

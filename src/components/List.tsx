@@ -92,7 +92,7 @@ export function TextBadge({ top, bottom, tone = 'teal' }: { top: string; bottom?
         {top}
       </Text>
       {bottom ? (
-        <Text weight="bold" size={9} color={tones[tone].fg} style={styles.badgeCaps}>
+        <Text weight="bold" size={11} color={tones[tone].fg} style={styles.badgeCaps}>
           {bottom}
         </Text>
       ) : null}
@@ -290,20 +290,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   linkChip: {
-    height: 32,
+    height: 38,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
     paddingLeft: 13,
     paddingRight: 10,
-    borderRadius: 16,
+    borderRadius: 19,
     backgroundColor: colors.tealSoft,
     borderWidth: 1.5,
     borderColor: 'rgba(14,163,131,0.45)',
   },
   group: { gap: 10 },
   badge: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  badgeCaps: { textTransform: 'uppercase', letterSpacing: 0.6, lineHeight: 11 },
+  badgeCaps: { textTransform: 'uppercase', letterSpacing: 0.6, lineHeight: 12 },
   badgeDot: {
     position: 'absolute',
     top: 1,

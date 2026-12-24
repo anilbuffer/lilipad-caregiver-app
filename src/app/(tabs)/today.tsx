@@ -270,17 +270,17 @@ function NowCard({
         {/* Who it is. Tapping here opens the visit; Maps and Call sit beside it. */}
         <View style={styles.head}>
           <Tap onPress={onOpen} accessibilityLabel={`Open visit with ${v.client}`} style={styles.who}>
-            <Avatar name={v.client} size={48} />
+            <Avatar name={v.client} size={44} />
             <View style={{ flex: 1, gap: 1 }}>
               <View style={styles.overline}>
                 {live ? <LiveDot color={colors.teal} /> : null}
-                <Text weight="bold" size={11} color={colors.tealDark} style={styles.caps}>
+                <Text weight="bold" size={12} color={colors.tealDark} style={styles.caps} numberOfLines={1}>
                   {live ? 'Happening now' : 'Up next'}
                 </Text>
               </View>
               <Text
                 weight="bold"
-                size={18}
+                size={17}
                 color={colors.text}
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -436,7 +436,7 @@ function WeekCard({ visits, today, onOpen }: { visits: Visit[]; today: Date; onO
 
       {/* What this card is, the dates it covers, and a cue that it opens the schedule. */}
       <View style={styles.weekHead}>
-        <Text weight="bold" size={11} color={colors.mint} style={styles.caps}>
+        <Text weight="bold" size={12} color={colors.mint} style={styles.caps}>
           This week
         </Text>
         <Text weight="medium" size={type.label} color={softWhite} style={{ flex: 1 }}>
@@ -521,9 +521,9 @@ const styles = StyleSheet.create({
   overline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { letterSpacing: -0.4 },
   round: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.white,
@@ -573,12 +573,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
   },
-  weekBody: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  weekBody: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   weekFigure: { flexDirection: 'row', alignItems: 'baseline', gap: 2, marginBottom: 2 },
   weekNumber: { letterSpacing: -1.4, lineHeight: 38, fontVariant: ['tabular-nums'] },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  barCol: { alignItems: 'center', gap: 5, paddingHorizontal: 5, paddingTop: 6, paddingBottom: 5, borderRadius: 11 },
+  barCol: { alignItems: 'center', gap: 5, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 5, borderRadius: 11 },
   barColToday: { backgroundColor: 'rgba(255,255,255,0.12)' },
   barSlot: { height: 46, justifyContent: 'flex-end' },
-  bar: { width: 11, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.18)' },
+  bar: { width: 9, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.18)' },
 });

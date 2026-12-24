@@ -92,7 +92,7 @@ function Flow({ visit: v }: { visit: Visit }) {
     const hero = (
       <View style={styles.total}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="bold" size={11} color={colors.mint} style={styles.caps}>
+          <Text weight="bold" size={12} color={colors.mint} style={styles.caps}>
             Total time
           </Text>
           <Text weight="bold" size={36} color={colors.white} style={styles.totalValue}>

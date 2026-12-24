@@ -615,7 +615,7 @@ function visitFooter(
         icon={FileWarning}
         warn
         label="Needs a fix"
-        value={statusLabel[v.status]}
+        value="Clock time"
         action="Fix time"
         onPress={() => router.navigate('/time-corrections')}
       />
@@ -655,8 +655,8 @@ function visitFooter(
       }
       live={!paused}
       warn={paused}
-      label={paused ? 'On a break' : 'Clocked in'}
-      value={paused ? 'Tap to resume' : v.clockIn}
+      label={paused ? 'On break' : 'Since'}
+      value={paused ? 'Paused' : v.clockIn}
       action="Clock out"
       onPress={() => router.navigate({ pathname: '/clock-out/[id]', params: { id: v.id } })}
     />
@@ -713,7 +713,7 @@ function Dock({
       <View style={styles.dockText}>
         <View style={styles.dockLabel}>
           {live ? <LiveDot color={colors.mint} /> : null}
-          <Text weight="semibold" size={11} color={tint} style={styles.caps} numberOfLines={1}>
+          <Text weight="semibold" size={12} color={tint} style={styles.caps} numberOfLines={1}>
             {label}
           </Text>
         </View>
@@ -858,7 +858,7 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
       <View style={styles.clockGlow} pointerEvents="none" />
 
       <View style={styles.head}>
-        <Text weight="bold" size={11} color={colors.mint} style={[styles.overline, { flex: 1 }]}>
+        <Text weight="bold" size={12} color={colors.mint} style={[styles.overline, { flex: 1 }]}>
           Clock in and out
         </Text>
         {v.status === 'in_progress' ? (

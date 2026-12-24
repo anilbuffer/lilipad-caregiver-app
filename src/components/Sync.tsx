@@ -106,7 +106,7 @@ function Tile({
 export function SyncTag({ pending }: { pending: boolean }) {
   return (
     <View style={[styles.tag, { backgroundColor: pending ? '#FEF3DC' : colors.tealSoft }]}>
-      <Text weight="semibold" size={11} color={pending ? '#B45309' : colors.tealDark}>
+      <Text weight="semibold" size={12} color={pending ? '#B45309' : colors.tealDark}>
         {pending ? 'Pending sync' : 'Synced'}
       </Text>
     </View>

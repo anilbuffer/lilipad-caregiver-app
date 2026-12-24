@@ -27,7 +27,7 @@ export function TimelineStep({ visit: v, last, onOpen }: { visit: Visit; last: b
           {v.daily ? 'All day' : time}
         </Text>
         {v.daily ? null : (
-          <Text weight="medium" size={11} color={colors.secondary}>
+          <Text weight="medium" size={12} color={colors.secondary}>
             {half}
           </Text>
         )}

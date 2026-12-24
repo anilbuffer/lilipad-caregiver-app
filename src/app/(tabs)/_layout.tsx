@@ -181,7 +181,7 @@ function NavItem({
           <Icon size={20} color={focused ? colors.header : 'rgba(255,255,255,0.78)'} strokeWidth={focused ? 2.4 : 2} />
           {badge ? (
             <View style={[styles.badge, { borderColor: focused ? colors.mint : colors.header }]}>
-              <Text weight="bold" size={10} color={colors.white}>
+              <Text weight="bold" size={11} color={colors.white}>
                 {badge}
               </Text>
             </View>

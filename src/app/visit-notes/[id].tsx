@@ -139,7 +139,7 @@ function Form({ visit: v }: { visit: Visit }) {
           </Text>
         </View>
         {/* Common lines, added with one tap. */}
-        <Text weight="bold" size={11} color={colors.secondary} style={styles.caps}>
+        <Text weight="bold" size={12} color={colors.secondary} style={styles.caps}>
           Quick add
         </Text>
         <View style={styles.phrases}>
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    minHeight: 36,
+    minHeight: 44,
     paddingLeft: 10,
     paddingRight: 13,
     borderRadius: 18,

@@ -59,7 +59,7 @@ export default function Alerts() {
         <GlassTile
           label="Unread"
           value={String(unread)}
-          line="From the office"
+          line="Messages"
           icon={Mail}
           onPress={() => setFilter('message')}
         />
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   when: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   chip: {
     ...noOutline,
-    height: 38,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,

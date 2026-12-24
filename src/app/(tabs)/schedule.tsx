@@ -329,7 +329,7 @@ function OpenRow({
   return (
     <Card style={styles.open}>
       {state === 'open' && !busy ? (
-        <Text weight="bold" size={11} color="#B45309" style={styles.caps}>
+        <Text weight="bold" size={12} color="#B45309" style={styles.caps}>
           Needs a caregiver
         </Text>
       ) : null}
@@ -366,7 +366,7 @@ function OpenRow({
         </View>
         <View style={styles.line}>
           <MapPin size={15} color={colors.secondary} strokeWidth={2.1} />
-          <Text size={type.helper} color={colors.body} style={{ flex: 1 }} numberOfLines={1}>
+          <Text size={type.helper} color={colors.body} style={{ flex: 1 }} numberOfLines={2}>
             {o.address}
           </Text>
         </View>
@@ -456,7 +456,7 @@ function Mark({ state, label }: { state: 'done' | 'now' | 'todo'; label: string 
       </View>
       <Text
         weight={state === 'todo' ? 'medium' : 'semibold'}
-        size={11}
+        size={12}
         color={state === 'todo' ? colors.secondary : colors.text}
         style={styles.center}>
         {label}
@@ -477,7 +477,7 @@ function Step({ n, title, line }: { n: string; title: string; line: string }) {
       <Text weight="semibold" size={type.label} color={colors.text} style={styles.center}>
         {title}
       </Text>
-      <Text size={11} color={colors.secondary} style={styles.center}>
+      <Text size={12} color={colors.secondary} style={styles.center}>
         {line}
       </Text>
     </View>
@@ -501,7 +501,7 @@ function VisitCard({ visit: v, onOpen }: { visit: Visit; onOpen: () => void }) {
             {v.service}
           </Text>
         </View>
-        <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
+        <Chevron />
       </View>
       <View style={styles.visitRule} />
       <View style={styles.visitFoot}>
@@ -510,7 +510,7 @@ function VisitCard({ visit: v, onOpen }: { visit: Visit; onOpen: () => void }) {
           {v.daily ? 'All day · daily log' : formatRange(v)}
         </Text>
         {v.pendingSync ? <SyncTag pending /> : null}
-        <Chevron />
+        <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
       </View>
     </Tap>
   );
@@ -580,7 +580,7 @@ function DayStrip({
             style={[styles.stripDay, isToday && styles.stripToday, on && styles.stripOn]}>
             <Text
               weight="semibold"
-              size={11}
+              size={12}
               color={on ? colors.tealDark : isToday ? colors.mint : softWhite}
               style={styles.caps}>
               {name}
@@ -681,7 +681,7 @@ function Switch<T extends string>({
                 <Text weight="semibold" size={type.helper} color={text}>
                   {o.label}
                 </Text>
-                <Text size={11} color={active ? colors.tealDark : colors.secondary}>
+                <Text size={12} color={active ? colors.tealDark : colors.secondary}>
                   {o.sub}
                 </Text>
               </View>
@@ -691,7 +691,7 @@ function Switch<T extends string>({
               </Text>
             )}
             <View style={[styles.count, { backgroundColor: badge.bg }]}>
-              <Text weight="bold" size={11} color={badge.fg}>
+              <Text weight="bold" size={12} color={badge.fg}>
                 {o.count}
               </Text>
             </View>
@@ -780,8 +780,8 @@ const styles = StyleSheet.create({
 
   weekNav: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
   weekArrow: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
@@ -854,9 +854,9 @@ const styles = StyleSheet.create({
   openTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   openFacts: { gap: 7 },
   hide: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.fill,

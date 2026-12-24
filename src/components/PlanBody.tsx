@@ -68,7 +68,7 @@ export function PlanBody({
           <View style={[styles.fill, { opacity: 0.55 }]} pointerEvents="none">
             <CardArt />
           </View>
-          <Text weight="bold" size={11} color={colors.mint} style={styles.overline}>
+          <Text weight="bold" size={12} color={colors.mint} style={styles.overline}>
             Care plan
           </Text>
           {plan ? (
@@ -373,9 +373,9 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   dot: { width: 7, height: 7, borderRadius: 4, marginTop: 7 },
   pickLine: {
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: 18,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.fill,

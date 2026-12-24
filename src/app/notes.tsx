@@ -135,7 +135,7 @@ export default function Notes() {
       scrollRef={scroll}
       eyebrow={notesToWrite.length ? `${notesToWrite.length} to write · AI coach` : 'AI coach'}
       title="Care Notes"
-      intro="Say or type what you did. The AI coach points out wording the state does not accept. You decide what goes in the note, and you approve."
+      intro="Say or type what you did. The AI coach checks the wording, and you approve."
       hero={hero}>
       {savedFor ? <Message icon={CircleCheck} tone="green" title="Note saved" line={savedFor} /> : null}
 
@@ -163,7 +163,7 @@ export default function Notes() {
                 accessibilityState={{ selected: active }}>
                 <Card style={[styles.visit, active && styles.visitActive]}>
                   <View style={[styles.date, active && { backgroundColor: colors.teal }]}>
-                    <Text weight="bold" size={11} color={active ? colors.white : colors.tealDark} style={styles.caps}>
+                    <Text weight="bold" size={12} color={active ? colors.white : colors.tealDark} style={styles.caps}>
                       {WEEKDAYS[v.day.getDay()]}
                     </Text>
                     <Text weight="bold" size={21} color={active ? colors.white : colors.header}>
@@ -298,7 +298,7 @@ export default function Notes() {
                       </Text>
                     </View>
                     <View style={styles.better}>
-                      <Text weight="bold" size={11} color={colors.tealDark} style={styles.caps}>
+                      <Text weight="bold" size={12} color={colors.tealDark} style={styles.caps}>
                         Better
                       </Text>
                       <Text weight="semibold" size={type.body} color={colors.text}>

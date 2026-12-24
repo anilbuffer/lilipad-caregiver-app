@@ -64,7 +64,7 @@ export default function Training() {
           </View>
         </View>
         <View style={{ flex: 1, gap: 3 }}>
-          <Text weight="semibold" size={11} color={softWhite} style={styles.caps}>
+          <Text weight="semibold" size={12} color={softWhite} style={styles.caps}>
             In-service hours
           </Text>
           <Text weight="bold" size={24} color={colors.white} style={styles.number}>

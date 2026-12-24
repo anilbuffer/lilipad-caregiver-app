@@ -103,6 +103,9 @@ export function Tap({
   return (
     <AnimatedPressable
       accessibilityRole="button"
+      // Small chips and round buttons are easier to hit than they look: the touch area reaches
+      // 8 pt past every edge unless the caller sets its own.
+      hitSlop={8}
       {...rest}
       onPress={onPress}
       disabled={off}
@@ -602,7 +605,7 @@ export function GlassTile({
       </View>
       <Text
         weight="semibold"
-        size={12.5}
+        size={13}
         color={colors.white}
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -612,7 +615,7 @@ export function GlassTile({
       </Text>
       <Text
         weight="medium"
-        size={11}
+        size={12}
         color={color}
         numberOfLines={1}
         adjustsFontSizeToFit

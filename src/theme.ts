@@ -62,10 +62,10 @@ export const headerGradient = {
 // Phone sizes, close to what the phone's own apps use: 14 px to read, 12-13 px for small print.
 export const type = {
   pageTitle: 23,
-  cardTitle: 16,
-  body: 14,
-  helper: 13,
-  label: 12,
+  cardTitle: 17,
+  body: 16,
+  helper: 14,
+  label: 13,
   bigNumber: 23,
 } as const;
 
