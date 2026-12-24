@@ -2,35 +2,50 @@ import { useRouter } from 'expo-router';
 import {
   CalendarCheck,
   CalendarDays,
-  CalendarX2,
-  Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
-  ClipboardList,
   Clock,
   EyeOff,
   Hourglass,
-  Info,
+  Send,
+  X,
+  Check,
   MapPin,
   Sparkles,
-  X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
-import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 
-import { Card, FadeIn, Message, prefersReducedMotion, Screen, softWhite, Tap, Text } from '@/components/ui';
+import { CareArt } from '@/components/Art';
+import { SyncTag } from '@/components/Sync';
+import {
+  Button,
+  Card,
+  FadeIn,
+  Message,
+  prefersReducedMotion,
+  Screen,
+  softWhite,
+  StatusTag,
+  Tap,
+  Text,
+} from '@/components/ui';
+import { Avatar } from '@/components/visit';
 import {
   addDays,
   formatDay,
   formatRange,
   formatShortDay,
   sameDay,
+  statusLabel,
+  statusTone,
   startOfWeek,
   type OpenVisit,
   type Visit,
 } from '@/data/mock';
-import { TimelineStep } from '@/components/Timeline';
+import { Chevron, FLOAT, SectionLabel, TextBadge } from '@/components/List';
 import { useStore } from '@/store';
 import { colors, shadow, space, type } from '@/theme';
 
@@ -52,6 +67,20 @@ function weekRange(monday: Date) {
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const FULL_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const FULL_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 export default function Schedule() {
   const router = useRouter();
@@ -71,28 +100,39 @@ export default function Schedule() {
   const [view, setView] = useState<View_>('calendar');
   const [week, setWeek] = useState<Week>('this');
   const [more, setMore] = useState(false);
-  // The day tapped in the strip, counted from Monday. Nothing tapped means the whole week is listed.
-  const [picked, setPicked] = useState<number | null>(null);
+  // The day shown, counted from Monday. It starts on today.
+  const todayIndex = (today.getDay() + 6) % 7;
+  const [picked, setPicked] = useState(todayIndex);
 
   const waiting = openVisits.filter((o) => !requested.includes(o.id));
   const shown = more ? openVisits : openVisits.slice(0, FIRST_OPEN);
 
   const visits = week === 'this' ? thisWeek : nextWeek;
   const monday = addDays(startOfWeek(today), week === 'this' ? 0 : 7);
-  const sunday = addDays(monday, 6);
 
-  const days = useMemo(() => {
-    const groups: { day: Date; visits: Visit[] }[] = [];
-    for (const v of visits) {
-      const last = groups[groups.length - 1];
-      if (last && sameDay(last.day, v.day)) last.visits.push(v);
-      else groups.push({ day: v.day, visits: [v] });
-    }
-    return groups;
-  }, [visits]);
+  const pickedDay = addDays(monday, picked);
+  const isToday = sameDay(pickedDay, today);
+  const dayVisits = visits.filter((v) => sameDay(v.day, pickedDay));
+  // When the day is free, the next day of this week that has a visit.
+  const nextBusy = visits.find((v) => v.day > pickedDay && !sameDay(v.day, pickedDay));
 
-  const pickedDay = picked == null ? null : addDays(monday, picked);
-  const shownDays = pickedDay ? days.filter((d) => sameDay(d.day, pickedDay)) : days;
+  const showWeek = (next: Week) => {
+    if (next === week) return;
+    setWeek(next);
+    // This week opens on today; next week opens on its first day with a visit.
+    const first = nextWeek[0];
+    setPicked(next === 'this' ? todayIndex : first ? (first.day.getDay() + 6) % 7 : 0);
+  };
+
+  const count = dayVisits.length;
+  const dayName = FULL_DAYS[picked];
+  const headline = isToday
+    ? count
+      ? `You have ${count} ${count === 1 ? 'visit' : 'visits'} today.`
+      : 'You have no visits today.'
+    : count
+      ? `${count} ${count === 1 ? 'visit' : 'visits'} on ${dayName}.`
+      : `No visits on ${dayName}.`;
 
   // The week at a glance, on the dark teal picture.
   const hero = (
@@ -110,13 +150,33 @@ export default function Schedule() {
       <FadeIn key={view} soft>
         {view === 'open' ? null : (
           <>
-            <DayStrip
-              monday={monday}
-              today={today}
-              visits={visits}
-              picked={picked}
-              onPick={(i) => setPicked((now) => (now === i ? null : i))}
-            />
+            <View style={styles.weekNav}>
+              <Tap
+                onPress={() => showWeek('this')}
+                disabled={week === 'this'}
+                accessibilityLabel="This week"
+                hitSlop={6}
+                style={[styles.weekArrow, week === 'this' && styles.weekArrowOff]}>
+                <ChevronLeft size={18} color={colors.white} strokeWidth={2.4} />
+              </Tap>
+              <View style={styles.weekName}>
+                <Text weight="semibold" size={type.helper} color={colors.white}>
+                  {week === 'this' ? 'This week' : 'Next week'}
+                </Text>
+                <Text size={type.label} color={softWhite}>
+                  {weekRange(monday)}
+                </Text>
+              </View>
+              <Tap
+                onPress={() => showWeek('next')}
+                disabled={week === 'next'}
+                accessibilityLabel="Next week"
+                hitSlop={6}
+                style={[styles.weekArrow, week === 'next' && styles.weekArrowOff]}>
+                <ChevronRight size={18} color={colors.white} strokeWidth={2.4} />
+              </Tap>
+            </View>
+            <DayStrip monday={monday} today={today} visits={visits} picked={picked} onPick={setPicked} />
           </>
         )}
       </FadeIn>
@@ -128,23 +188,40 @@ export default function Schedule() {
       eyebrow={
         view === 'open'
           ? 'Visits that need a caregiver'
-          : `${formatShortDay(monday)} – ${formatShortDay(sunday)}, ${sunday.getFullYear()}`
+          : `${FULL_MONTHS[pickedDay.getMonth()]} ${pickedDay.getFullYear()}`
       }
       title={view === 'open' ? 'Open Visits' : 'My Schedule'}
+      art="bloom"
       hero={hero}>
       {view === 'open' ? (
         <FadeIn key="open" soft style={styles.stack}>
-          {/* What happens after "Request", said once at the top. */}
-          <View style={styles.info}>
-            <Info size={16} color={colors.tealDark} />
-            <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-              After you request a visit you may be assigned right away, or your agency may need to confirm it. Contact
-              your agency for more information.
+          {/* What an open visit is and what happens after you offer, said once at the top. */}
+          <View style={styles.how}>
+            <Text weight="bold" size={16} color={colors.text}>
+              Your agency needs a caregiver for these visits
             </Text>
+            <Text size={type.helper} color={colors.secondary}>
+              They are not yours yet. Accept the ones that suit you.
+            </Text>
+            <View style={styles.steps}>
+              <Step n="1" title="You accept" line="Tap “Accept”" />
+              <View style={styles.stepLine} />
+              <Step n="2" title="Agency confirms" line="Sometimes right away" />
+              <View style={styles.stepLine} />
+              <Step n="3" title="On your calendar" line="Then it is yours" />
+            </View>
           </View>
 
           {openVisits.length === 0 ? (
             <Message icon={Sparkles} tone="grey" title="No open visits" line="Nothing is waiting for you right now." />
+          ) : null}
+
+          {openVisits.length ? (
+            <SectionLabel>
+              {waiting.length
+                ? `${waiting.length} ${waiting.length === 1 ? 'visit needs' : 'visits need'} a caregiver`
+                : 'You have answered them all'}
+            </SectionLabel>
           ) : null}
 
           {shown.map((o) => (
@@ -179,91 +256,47 @@ export default function Schedule() {
           ) : null}
         </FadeIn>
       ) : (
-        <FadeIn key="calendar" soft style={styles.stack}>
-          {/* Which of the two weeks the calendar shows. */}
-          <Switch
-            value={week}
-            onChange={(next) => {
-              setWeek(next);
-              setPicked(null);
-            }}
-            options={[
-              { key: 'this', label: 'This week', count: thisWeek.length, sub: weekRange(startOfWeek(today)) },
-              {
-                key: 'next',
-                label: 'Next week',
-                count: nextWeek.length,
-                sub: weekRange(addDays(startOfWeek(today), 7)),
-              },
-            ]}
-          />
+        <FadeIn key={`calendar-${week}-${picked}`} soft style={styles.stack}>
+          {/* The day in one sentence, like a person would say it. */}
+          <View style={styles.dayTop}>
+            <Text weight="bold" size={21} color={colors.text} style={styles.dayLine} accessibilityRole="header">
+              {headline}
+            </Text>
+            <Text size={type.helper} color={colors.secondary}>
+              {isToday ? formatDay(pickedDay) : `${formatDay(pickedDay)}, ${pickedDay.getFullYear()}`}
+            </Text>
+          </View>
 
-          {/* The days settle in again, softly, each time the week changes. */}
-          <FadeIn key={`${week}-${picked}`} soft style={styles.stack}>
-            {pickedDay ? (
-              <Tap onPress={() => setPicked(null)} accessibilityLabel="Show the whole week" style={styles.onlyDay}>
-                <Text weight="semibold" size={type.helper} color={colors.tealDark} style={{ flex: 1 }}>
-                  {formatDay(pickedDay)} only
-                </Text>
-                <Text weight="semibold" size={type.helper} color={colors.secondary}>
-                  Show whole week
-                </Text>
-                <X size={15} color={colors.secondary} />
-              </Tap>
-            ) : null}
+          {dayVisits.map((v) => (
+            <VisitCard
+              key={v.id}
+              visit={v}
+              onOpen={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
+            />
+          ))}
 
-            {pickedDay && shownDays.length === 0 ? (
-              <Message
-                icon={CalendarX2}
-                tone="grey"
-                title="No visits"
-                line={`Nothing is scheduled for ${formatDay(pickedDay)}.`}
-              />
-            ) : null}
-
-            {days.length === 0 ? (
-              <Message icon={CalendarX2} tone="grey" title="No visits" line="Nothing is scheduled for this week." />
-            ) : null}
-
-            {/* One block per day: the date as a heading, then that day's visits on a timeline. */}
-            {shownDays.map(({ day, visits: list }) => {
-              const isToday = sameDay(day, today);
-              return (
-                <View key={day.toISOString()} style={styles.dayBlock}>
-                  <View style={styles.dayHead}>
-                    <View style={[styles.dayDate, isToday && { backgroundColor: colors.teal }]}>
-                      <Text weight="bold" size={17} color={isToday ? colors.white : colors.header}>
-                        {day.getDate()}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text weight="bold" size={16} color={colors.text}>
-                        {isToday ? 'Today' : FULL_DAYS[(day.getDay() + 6) % 7]}
-                      </Text>
-                      <Text size={type.label} color={colors.secondary}>
-                        {isToday ? formatDay(day) : formatShortDay(day)}
-                      </Text>
-                    </View>
-                    <View style={styles.dayCount}>
-                      <Text weight="semibold" size={type.label} color={colors.tealDark}>
-                        {list.length} {list.length === 1 ? 'visit' : 'visits'}
-                      </Text>
-                    </View>
-                  </View>
-                  <View>
-                    {list.map((v, i) => (
-                      <TimelineStep
-                        key={v.id}
-                        visit={v}
-                        last={i === list.length - 1}
-                        onOpen={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
-                      />
-                    ))}
-                  </View>
-                </View>
-              );
-            })}
-          </FadeIn>
+          {count === 0 ? (
+            <View style={styles.free}>
+              <CareArt size={112} />
+              <Text weight="semibold" size={type.body} color={colors.text}>
+                A free day
+              </Text>
+              <Text size={type.helper} color={colors.secondary} style={styles.center}>
+                Nothing is scheduled for {isToday ? 'today' : formatDay(pickedDay)}.
+              </Text>
+              {nextBusy ? (
+                <Tap
+                  onPress={() => setPicked((nextBusy.day.getDay() + 6) % 7)}
+                  accessibilityLabel={`Next visit, ${formatDay(nextBusy.day)}`}
+                  style={styles.nextLink}>
+                  <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+                    Next visit: {formatDay(nextBusy.day)}
+                  </Text>
+                  <ChevronRight size={16} color={colors.tealDark} />
+                </Tap>
+              ) : null}
+            </View>
+          ) : null}
         </FadeIn>
       )}
     </Screen>
@@ -286,114 +319,206 @@ function OpenRow({
   onHide: () => void;
   onView: () => void;
 }) {
+  // The answer just tapped. It shows for a moment before it is sent, so the tap is seen to land.
+  const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
+  const answer = (which: 'accept' | 'decline') => {
+    if (busy) return;
+    setBusy(which);
+    setTimeout(which === 'accept' ? onRequest : onDecline, 900);
+  };
   return (
     <Card style={styles.open}>
+      {state === 'open' && !busy ? (
+        <Text weight="bold" size={11} color="#B45309" style={styles.caps}>
+          Needs a caregiver
+        </Text>
+      ) : null}
+      {/* When and who, with a quiet way to hide the visit from the list. */}
       <View style={styles.openTop}>
-        <View style={styles.date}>
-          <Text weight="bold" size={11} color={colors.tealDark} style={styles.caps}>
-            {WEEKDAYS[(o.day.getDay() + 6) % 7]}
-          </Text>
-          <Text weight="bold" size={21} color={colors.header}>
-            {o.day.getDate()}
-          </Text>
-        </View>
-        <View style={styles.openText}>
-          <Text weight="bold" size={16} color={colors.text} numberOfLines={1}>
+        <TextBadge top={String(o.day.getDate())} bottom={WEEKDAYS[(o.day.getDay() + 6) % 7]} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text weight="bold" size={17} color={colors.text} numberOfLines={1}>
             {o.client}
           </Text>
-          <View style={styles.line}>
-            <Clock size={14} color={colors.secondary} />
-            <Text weight="semibold" size={type.helper} color={colors.body}>
-              {formatRange(o)}
-            </Text>
-          </View>
-          <View style={styles.line}>
-            <ClipboardList size={14} color={colors.secondary} />
-            <Text size={type.helper} color={colors.secondary} style={{ flex: 1 }} numberOfLines={1}>
-              {o.service}
-            </Text>
-          </View>
-          <View style={styles.line}>
-            <MapPin size={14} color={colors.secondary} />
-            <Text size={type.helper} color={colors.secondary} style={{ flex: 1 }} numberOfLines={1}>
-              {o.address}
-            </Text>
-          </View>
-          <View style={styles.why}>
-            <Sparkles size={12} color={colors.tealDark} />
-            <Text weight="semibold" size={type.label} color={colors.tealDark}>
-              {o.why}
-            </Text>
-          </View>
+          <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
+            {o.service}
+          </Text>
         </View>
+        {state === 'open' && !busy ? (
+          <Tap
+            onPress={onHide}
+            accessibilityLabel={`Hide the visit with ${o.client}`}
+            hitSlop={8}
+            style={styles.hide}
+            pressedStyle={{ backgroundColor: colors.tealSoft }}>
+            <EyeOff size={16} color={colors.secondary} strokeWidth={2.1} />
+          </Tap>
+        ) : null}
       </View>
 
-      {state === 'open' ? (
-        <View style={styles.answers}>
-          <Answer icon={Check} label="Request" solid onPress={onRequest} style={{ flex: 1 }} />
-          <Answer icon={X} label="Decline" onPress={onDecline} />
-          <Answer icon={EyeOff} label="Hide" onPress={onHide} />
+      {/* The hours and the place, then why this one suits the caregiver. */}
+      <View style={styles.openFacts}>
+        <View style={styles.line}>
+          <Clock size={15} color={colors.tealDark} strokeWidth={2.1} />
+          <Text weight="semibold" size={type.helper} color={colors.text}>
+            {formatRange(o)}
+          </Text>
         </View>
-      ) : state === 'requested' ? (
-        <FadeIn style={[styles.result, styles.resultWait]}>
-          <Hourglass size={16} color="#B45309" />
+        <View style={styles.line}>
+          <MapPin size={15} color={colors.secondary} strokeWidth={2.1} />
+          <Text size={type.helper} color={colors.body} style={{ flex: 1 }} numberOfLines={1}>
+            {o.address}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.why}>
+        <Sparkles size={12} color={colors.tealDark} />
+        <Text weight="semibold" size={type.label} color={colors.tealDark}>
+          {o.why}
+        </Text>
+      </View>
+
+      {busy === 'decline' ? (
+        <FadeIn style={[styles.result, styles.resultOff]}>
+          <X size={16} color={colors.secondary} />
           <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
             <Text weight="semibold" size={type.helper} color={colors.text}>
-              Requested.
+              Declined.
             </Text>{' '}
-            Waiting for your agency to confirm.
+            Taking it off your list…
           </Text>
         </FadeIn>
+      ) : busy === 'accept' && state === 'open' ? (
+        <FadeIn style={styles.result}>
+          <Send size={16} color={colors.tealDark} />
+          <Text weight="semibold" size={type.helper} color={colors.tealDark} style={{ flex: 1 }}>
+            Sending to your agency…
+          </Text>
+        </FadeIn>
+      ) : state === 'open' ? (
+        <View style={styles.ask}>
+          <View style={styles.answers}>
+            <Button label="Decline" kind="soft" style={styles.answerSide} onPress={() => answer('decline')} />
+            <Button label="Accept" icon={Check} style={styles.answerMain} onPress={() => answer('accept')} />
+          </View>
+          <Text size={type.label} color={colors.secondary} style={styles.center}>
+            Accepting sends it to your agency to confirm.
+          </Text>
+        </View>
       ) : (
-        <FadeIn>
-          <Tap onPress={onView} accessibilityLabel={`View visit with ${o.client}`} style={styles.result}>
-            <CalendarCheck size={16} color={colors.tealDark} />
-            <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-              <Text weight="semibold" size={type.helper} color={colors.tealDark}>
-                Assigned to you.
-              </Text>{' '}
-              It is on your calendar.
-            </Text>
-            <ChevronRight size={17} color={colors.tealDark} />
-          </Tap>
+        // After accepting: where the visit is on its way to the calendar.
+        <FadeIn style={styles.ask}>
+          <View style={styles.track}>
+            <Mark state="done" label="You accepted" />
+            <View style={[styles.trackLine, styles.trackLineDone]} />
+            <Mark
+              state={state === 'assigned' ? 'done' : 'now'}
+              label={state === 'assigned' ? 'Agency confirmed' : 'Agency confirming'}
+            />
+            <View style={[styles.trackLine, state === 'assigned' && styles.trackLineDone]} />
+            <Mark state={state === 'assigned' ? 'done' : 'todo'} label="On your calendar" />
+          </View>
+          {state === 'assigned' ? (
+            <Tap onPress={onView} accessibilityLabel={`View visit with ${o.client}`} style={styles.result}>
+              <CalendarCheck size={16} color={colors.tealDark} />
+              <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+                <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+                  This visit is yours.
+                </Text>{' '}
+                Open it on your calendar.
+              </Text>
+              <ChevronRight size={17} color={colors.tealDark} />
+            </Tap>
+          ) : (
+            <View style={[styles.result, styles.resultWait]}>
+              <Hourglass size={16} color="#B45309" />
+              <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+                <Text weight="semibold" size={type.helper} color={colors.text}>
+                  Waiting for your agency.
+                </Text>{' '}
+                It is not on your calendar yet.
+              </Text>
+            </View>
+          )}
         </FadeIn>
       )}
     </Card>
   );
 }
 
-/** One of the answers under an open visit. The main one is solid teal, the others are outlined. */
-function Answer({
-  icon: Icon,
-  label,
-  solid,
-  onPress,
-  style,
-}: {
-  icon: LucideIcon;
-  label: string;
-  solid?: boolean;
-  onPress: () => void;
-  style?: StyleProp<ViewStyle>;
-}) {
+/** One point on an accepted visit's way to the calendar: done, happening now, or still to come. */
+function Mark({ state, label }: { state: 'done' | 'now' | 'todo'; label: string }) {
   return (
-    <Tap
-      onPress={onPress}
-      accessibilityLabel={label}
-      style={[styles.answer, solid && styles.answerSolid, style]}
-      pressedStyle={{ backgroundColor: solid ? colors.headerActive : colors.tealSoft }}>
-      <Icon size={16} color={solid ? colors.white : colors.body} strokeWidth={2.5} />
-      <Text weight="semibold" size={type.helper} color={solid ? colors.white : colors.body}>
+    <View style={styles.step}>
+      <View style={[styles.mark, state === 'done' && styles.markDone, state === 'now' && styles.markNow]}>
+        {state === 'done' ? <Check size={13} color={colors.white} strokeWidth={3.2} /> : null}
+        {state === 'now' ? <Hourglass size={12} color="#B45309" strokeWidth={2.6} /> : null}
+      </View>
+      <Text
+        weight={state === 'todo' ? 'medium' : 'semibold'}
+        size={11}
+        color={state === 'todo' ? colors.secondary : colors.text}
+        style={styles.center}>
         {label}
       </Text>
+    </View>
+  );
+}
+
+/** One step of how open visits work: a number, what happens, and a few words more. */
+function Step({ n, title, line }: { n: string; title: string; line: string }) {
+  return (
+    <View style={styles.step}>
+      <View style={styles.stepDot}>
+        <Text weight="bold" size={12} color={colors.white}>
+          {n}
+        </Text>
+      </View>
+      <Text weight="semibold" size={type.label} color={colors.text} style={styles.center}>
+        {title}
+      </Text>
+      <Text size={11} color={colors.secondary} style={styles.center}>
+        {line}
+      </Text>
+    </View>
+  );
+}
+
+/** One visit of the day: who, which service, how it stands, and the hours. */
+function VisitCard({ visit: v, onOpen }: { visit: Visit; onOpen: () => void }) {
+  return (
+    <Tap
+      onPress={onOpen}
+      accessibilityLabel={`${v.client}, ${v.service}, ${v.daily ? 'all day' : formatRange(v)}, ${statusLabel[v.status]}`}
+      style={styles.visit}>
+      <View style={styles.visitTop}>
+        <Avatar name={v.client} size={46} />
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight="bold" size={16} color={colors.text} numberOfLines={1}>
+            {v.client}
+          </Text>
+          <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
+            {v.service}
+          </Text>
+        </View>
+        <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
+      </View>
+      <View style={styles.visitRule} />
+      <View style={styles.visitFoot}>
+        <Clock size={15} color={colors.tealDark} strokeWidth={2.2} />
+        <Text weight="semibold" size={type.helper} color={colors.body} style={{ flex: 1 }}>
+          {v.daily ? 'All day · daily log' : formatRange(v)}
+        </Text>
+        {v.pendingSync ? <SyncTag pending /> : null}
+        <Chevron />
+      </View>
     </Tap>
   );
 }
 
 /**
- * The seven days of the week. Tapping a day lists only that day's visits, and a white pill glides
- * to it; tapping it again goes back to the whole week. Today has a mint edge, and a dot marks each
- * day with a visit.
+ * The seven days of the week. Tapping a day shows that day's visits, and a white pill glides to it.
+ * Today has a mint edge, and a dot marks each day with a visit.
  */
 function DayStrip({
   monday,
@@ -651,89 +776,106 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     boxShadow: shadow.dark,
   },
-  onlyDay: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 42,
-    paddingHorizontal: 14,
-    borderRadius: 21,
-    backgroundColor: colors.tealSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.22)',
-  },
   stripDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'transparent' },
 
-  dayBlock: { gap: 12, marginTop: 4 },
-  dayHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  dayDate: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+  weekNav: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
+  weekArrow: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.tealSoft,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
   },
-  dayCount: {
-    height: 26,
-    paddingHorizontal: 11,
-    borderRadius: 13,
-    justifyContent: 'center',
-    backgroundColor: colors.tealSoft,
+  weekArrowOff: { opacity: 0.35 },
+  weekName: { flex: 1, alignItems: 'center' },
+
+  dayTop: { gap: 2, marginTop: 2, marginBottom: 2 },
+  dayLine: { letterSpacing: -0.4, lineHeight: 27 },
+  center: { textAlign: 'center' },
+  visit: {
+    padding: 14,
+    gap: 12,
+    borderRadius: 24,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
   },
-  date: {
-    width: 62,
-    alignSelf: 'flex-start',
+  visitTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  visitRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  visitFoot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  free: { alignItems: 'center', gap: 4, paddingVertical: 18 },
+  nextLink: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 1,
-    paddingVertical: 12,
-    borderRadius: 16,
-    backgroundColor: colors.tealSoft,
+    gap: 4,
+    minHeight: 40,
+    marginTop: 10,
+    paddingLeft: 16,
+    paddingRight: 10,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: 'rgba(14,163,131,0.4)',
   },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 
-  info: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    padding: 14,
-    borderRadius: 18,
+  how: {
+    gap: 4,
+    padding: 16,
+    borderRadius: 24,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
     borderColor: 'rgba(14,163,131,0.22)',
   },
-  open: { padding: 14, gap: 14 },
-  openTop: { flexDirection: 'row', gap: 14 },
-  openText: { flex: 1, gap: 5 },
+  steps: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 12 },
+  step: { flex: 1, alignItems: 'center', gap: 2 },
+  stepDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    marginBottom: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.header,
+  },
+  stepLine: {
+    width: 18,
+    height: 2,
+    borderRadius: 1,
+    marginTop: 12,
+    marginHorizontal: -9,
+    backgroundColor: 'rgba(14,163,131,0.4)',
+  },
+  ask: { gap: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  open: { padding: 16, gap: 12, borderRadius: 24 },
+  openTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  openFacts: { gap: 7 },
+  hide: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.fill,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   why: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
-    marginTop: 3,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: colors.tealSoft,
   },
-  answers: { flexDirection: 'row', gap: 8 },
-  answer: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  answerSolid: {
-    backgroundColor: colors.header,
-    borderColor: colors.header,
-    boxShadow: '0 8px 16px rgba(11,59,60,0.22)',
-  },
+  answers: { flexDirection: 'row', gap: 10 },
+  answerSide: { flex: 1, minHeight: 46 },
+  answerMain: { flex: 1.25, minHeight: 46 },
   result: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -745,6 +887,30 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tealSoft,
   },
   resultWait: { backgroundColor: '#FEF6E7' },
+  resultOff: { backgroundColor: colors.fill },
+  track: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 2 },
+  trackLine: {
+    width: 22,
+    height: 2,
+    borderRadius: 1,
+    marginTop: 11,
+    marginHorizontal: -11,
+    backgroundColor: colors.border,
+  },
+  trackLineDone: { backgroundColor: colors.teal },
+  mark: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    marginBottom: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  markDone: { backgroundColor: colors.teal, borderColor: colors.teal },
+  markNow: { backgroundColor: '#FEF6E7', borderColor: '#F0A64A' },
   moreButton: {
     minHeight: 46,
     borderRadius: 23,

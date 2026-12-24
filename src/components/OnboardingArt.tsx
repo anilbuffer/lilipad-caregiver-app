@@ -515,15 +515,17 @@ function Bloom({
   width,
   turn,
   opacity,
+  cx = 160,
+  cy = 105,
 }: {
+  cx?: number;
+  cy?: number;
   petals: number;
   length: number;
   width: number;
   turn: number;
   opacity: number;
 }) {
-  const cx = 160;
-  const cy = 105;
   const d = `M${cx} ${cy} C${cx - width} ${cy - length * 0.45} ${cx - width * 0.6} ${cy - length * 0.85} ${cx} ${cy - length} C${cx + width * 0.6} ${cy - length * 0.85} ${cx + width} ${cy - length * 0.45} ${cx} ${cy} Z`;
   return (
     <G opacity={opacity}>
@@ -669,6 +671,146 @@ export function HeroArt() {
       <Cross x={46} y={84} s={5} opacity={0.22} />
       <Cross x={270} y={150} s={4} opacity={0.2} />
       <Circle cx={248} cy={64} r={1.8} fill={gold} opacity={0.8} />
+    </Svg>
+  );
+}
+
+/**
+ * The same picture, arranged for the top of Home. There the left side holds the date and the
+ * greeting, so the art keeps to the right and the top edge: the lotus opens from the top right
+ * corner behind the caregiver's initials, contour lines sweep in from the bottom left, and the
+ * pin, route, heartbeat and home run along the top between the date and the initials.
+ */
+/** `route` is the line along the top. A screen with a long line of text up there leaves it out. */
+export function HomeArt({ route = true }: { route?: boolean }) {
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 320 220" preserveAspectRatio="xMaxYMin slice">
+      <Defs>
+        <RadialGradient id="ha-halo" cx="286" cy="20" r="150" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.3} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={286} cy={20} r={150} fill="url(#ha-halo)" />
+
+      {/* The brand: the lotus, opening from the top right corner. */}
+      <Bloom cx={286} cy={22} petals={10} length={118} width={30} turn={0} opacity={0.2} />
+      <Bloom cx={286} cy={22} petals={10} length={86} width={24} turn={18} opacity={0.13} />
+
+      {/* The place: map contour lines from the bottom left corner. */}
+      {[44, 74, 104, 134].map((r, n) => (
+        <Ellipse
+          key={r}
+          cx={-6}
+          cy={226}
+          rx={r}
+          ry={r * 0.6}
+          fill="none"
+          stroke={colors.mint}
+          strokeWidth={1}
+          opacity={0.14 - n * 0.025}
+          transform="rotate(-18 -6 226)"
+        />
+      ))}
+
+      {route ? (
+        <>
+          {/* The work: pin, dotted route, one heartbeat, dotted route, home. */}
+          <Path
+            d="M136 30 H160 M214 30 H236"
+            stroke={colors.mint}
+            strokeWidth={1.3}
+            strokeLinecap="round"
+            strokeDasharray="1 5"
+            opacity={0.5}
+          />
+          <Path
+            d="M163 30 h6 l5 -11 l7 20 l6 -13 l4 4 h20"
+            fill="none"
+            stroke={colors.mint}
+            strokeWidth={1.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity={0.5}
+          />
+          <Path d="M126 31 C118.500 22 120 12 126 12 C132 12 133.500 22 126 31 Z" fill={colors.mint} opacity={0.14} />
+          <Path
+            d="M126 31 C118.500 22 120 12 126 12 C132 12 133.500 22 126 31 Z"
+            fill="none"
+            stroke={colors.mint}
+            strokeWidth={1.2}
+            strokeLinejoin="round"
+            opacity={0.55}
+          />
+          <Circle cx={126} cy={19.5} r={2.1} fill={colors.mint} opacity={0.65} />
+          <Path
+            d="M239 20 L250 10 L261 20 M242 18 V28 Q242 31 245 31 H255 Q258 31 258 28 V18"
+            fill="none"
+            stroke={colors.mint}
+            strokeWidth={1.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity={0.55}
+          />
+          <Path d={heart(250, 23.5, 3.2)} fill={colors.coral} opacity={0.9} />
+        </>
+      ) : null}
+
+      <Cross x={22} y={120} s={4} opacity={0.16} />
+      <Circle cx={196} cy={74} r={1.6} fill={gold} opacity={0.7} />
+    </Svg>
+  );
+}
+
+/**
+ * The picture inside a dark card, such as "This week" on Home. Light comes from the top right,
+ * where the lotus opens out of the corner; a warm glow sits low on the left; and two soft waves
+ * roll along the bottom edge, like the week going by. All of it stays faint, so the numbers on top
+ * are easy to read.
+ */
+export function CardArt() {
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 320 132" preserveAspectRatio="xMaxYMid slice">
+      <Defs>
+        <RadialGradient id="ca-mint" cx="300" cy="-6" r="170" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.34} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id="ca-warm" cx="-10" cy="150" r="150" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.coral} stopOpacity={0.16} />
+          <Stop offset="1" stopColor={colors.coral} stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id="ca-wave" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.16} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      <Rect x={-200} y={-60} width={720} height={260} fill="url(#ca-mint)" />
+      <Rect x={-200} y={-60} width={720} height={260} fill="url(#ca-warm)" />
+
+      {/* The lotus, opening out of the top right corner. */}
+      <Bloom cx={304} cy={-4} petals={12} length={112} width={26} turn={0} opacity={0.16} />
+      <Bloom cx={304} cy={-4} petals={12} length={78} width={20} turn={15} opacity={0.1} />
+
+      {/* Two soft waves along the bottom. */}
+      <Path
+        d="M-200 112 C-60 112 0 96 60 100 C120 104 150 122 210 116 C262 111 290 96 520 100 L520 200 L-200 200 Z"
+        fill="url(#ca-wave)"
+      />
+      <Path
+        d="M-200 112 C-60 112 0 96 60 100 C120 104 150 122 210 116 C262 111 290 96 520 100"
+        fill="none"
+        stroke={colors.mint}
+        strokeWidth={1}
+        opacity={0.22}
+      />
+      <Path
+        d="M-200 124 C-40 124 30 114 96 118 C160 122 200 130 520 122"
+        fill="none"
+        stroke={colors.mint}
+        strokeWidth={1}
+        opacity={0.12}
+      />
     </Svg>
   );
 }

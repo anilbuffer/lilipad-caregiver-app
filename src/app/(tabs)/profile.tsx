@@ -6,7 +6,9 @@ import {
   Clock,
   CloudUpload,
   Globe,
+  CalendarCheck,
   GraduationCap,
+  Hourglass,
   Lock,
   LogOut,
   MapPin,
@@ -19,17 +21,19 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAlerts } from '@/alerts';
 import { Badge, Chevron, DoneMark, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { Button, Screen, Tap, Text } from '@/components/ui';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import { CardArt } from '@/components/OnboardingArt';
+import { Button, GlassTile, GoChevrons, Screen, softWhite, Tap, Text } from '@/components/ui';
 import { Avatar, callNumber } from '@/components/visit';
-import { buildCredentials, inService } from '@/data/mock';
+import { buildCredentials, inService, officePhone } from '@/data/mock';
 import { services } from '@/data/services';
 import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/language';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
-import { colors, radius, shadow, tones, type } from '@/theme';
+import { colors, headerGradient, shadow, tones, type } from '@/theme';
 
-// A made-up office number for the demo (555-01xx numbers are never real).
-const OFFICE_PHONE = '(406) 555-0100';
+const OFFICE_PHONE = officePhone;
 
 type Panel = 'appearance' | 'language' | 'privacy' | 'sync' | 'location' | 'help';
 
@@ -39,7 +43,9 @@ type Panel = 'appearance' | 'language' | 'privacy' | 'sync' | 'location' | 'help
  */
 export default function Profile() {
   const router = useRouter();
-  const { today, timesToFix, me, role, online, syncing, pendingSync, drafts } = useStore();
+  const { today, timesToFix, me, role, online, syncing, pendingSync, drafts, thisWeek } = useStore();
+  // Hours are rounded to the half hour; a daily log counts as four.
+  const weekHours = Math.round(thisWeek.reduce((sum, v) => sum + (v.daily ? 4 : (v.end - v.start) / 60), 0) * 2) / 2;
   const { badge } = useAlerts();
   const credentials = useMemo(() => buildCredentials(today, role), [today, role]);
   const toRenew = credentials.filter((c) => c.tone !== 'green').length;
@@ -67,30 +73,62 @@ export default function Profile() {
 
   // Who is signed in, as one white card on the dark header.
   const hero = (
-    <Tap
-      onPress={() => router.navigate('/role')}
-      accessibilityLabel={`${me.name}, ${me.title}. Role and access`}
-      style={styles.who}>
-      <Avatar name={me.name} size={56} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text weight="bold" size={18} color={colors.text} numberOfLines={1}>
-          {me.name}
-        </Text>
-        <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-          {me.email}
-        </Text>
-        <View style={styles.role}>
-          <Text weight="semibold" size={type.label} color={colors.tealDark}>
-            {services[role].short} · {me.title}
-          </Text>
-        </View>
+    <>
+      {/* The card is the top of a small stack: two paler sheets show under it. */}
+      <View style={styles.stack}>
+        <View style={[styles.under, styles.underFar]} />
+        <View style={[styles.under, styles.underNear]} />
+        <Tap
+          onPress={() => router.navigate('/role')}
+          accessibilityLabel={`${me.name}, ${me.title}. Role and access`}
+          style={styles.who}>
+          <View style={styles.ring}>
+            <Avatar name={me.name} size={56} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text weight="bold" size={19} color={colors.text} style={{ letterSpacing: -0.3 }} numberOfLines={1}>
+              {me.name}
+            </Text>
+            <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
+              {me.email}
+            </Text>
+            <View style={styles.role}>
+              <Text weight="bold" size={type.label} color={colors.white}>
+                {services[role].short}
+              </Text>
+              <Text weight="medium" size={type.label} color="rgba(255,255,255,0.82)" numberOfLines={1}>
+                {me.title}
+              </Text>
+            </View>
+          </View>
+          <Chevron />
+        </Tap>
       </View>
-      <Chevron />
-    </Tap>
+
+      {/* The caregiver's week and training, as three small tiles. */}
+      <View style={styles.tiles}>
+        <GlassTile
+          label="Visits"
+          value={String(thisWeek.length)}
+          line="This week"
+          icon={CalendarCheck}
+          onPress={() => router.navigate('/schedule')}
+        />
+        <GlassTile label="Hours" value={String(Math.round(weekHours))} line="This week" icon={Hourglass} />
+        <GlassTile
+          label="Training h"
+          value={String(inService.done)}
+          line={toRenew ? `${toRenew} to renew` : `Of ${inService.required} hours`}
+          icon={GraduationCap}
+          color={toRenew ? '#FFD08A' : colors.mint}
+          onPress={() => router.navigate('/training')}
+        />
+      </View>
+    </>
   );
 
   return (
-    <Screen eyebrow="Profile" title="My account" hero={hero}>
+    <Screen eyebrow="Profile" title="My account" art="bloom" hero={hero}>
       <SectionLabel>My work</SectionLabel>
       <Group>
         <ListRow
@@ -116,7 +154,7 @@ export default function Profile() {
         />
       </Group>
 
-      <SectionLabel>Settings</SectionLabel>
+      <SectionLabel>Preferences</SectionLabel>
       <Group>
         <ListRow
           left={<Badge icon={Bell} tone="amber" />}
@@ -136,6 +174,10 @@ export default function Profile() {
           right={value(languages.find((l) => l.code === language)?.name ?? 'English')}
           onPress={() => setPanel('language')}
         />
+      </Group>
+
+      <SectionLabel>This phone</SectionLabel>
+      <Group>
         <ListRow
           left={<Badge icon={Lock} tone="grey" />}
           title="Privacy & Security"
@@ -156,22 +198,57 @@ export default function Profile() {
           )}
           onPress={() => setPanel('location')}
         />
-        <ListRow
-          left={<Badge icon={CircleHelp} tone="blue" />}
-          title="Help & Support"
-          onPress={() => setPanel('help')}
-        />
       </Group>
+
+      {/* Help is one call away: the office number, and the rest of the help behind a quieter button. */}
+      <View style={styles.help}>
+        <LinearGradient {...headerGradient} style={styles.fill} pointerEvents="none" />
+        <View style={[styles.fill, { opacity: 0.55 }]} pointerEvents="none">
+          <CardArt />
+        </View>
+        <Text weight="bold" size={11} color={colors.mint} style={styles.caps}>
+          Help & support
+        </Text>
+        <Text weight="bold" size={19} color={colors.white} style={{ letterSpacing: -0.3 }}>
+          Need a hand?
+        </Text>
+        <Text size={type.helper} color={softWhite}>
+          Your agency’s office is one call away. In an emergency call 911 first.
+        </Text>
+        <View style={styles.helpRow}>
+          <Tap
+            onPress={() => callNumber(OFFICE_PHONE)}
+            accessibilityLabel={`Call the office, ${OFFICE_PHONE}`}
+            style={styles.helpCall}
+            pressedStyle={{ backgroundColor: '#8BEACB' }}>
+            <Phone size={17} color={colors.header} strokeWidth={2.4} />
+            <Text weight="bold" size={type.body} color={colors.header}>
+              Call the office
+            </Text>
+          </Tap>
+          <Tap
+            onPress={() => setPanel('help')}
+            accessibilityLabel="More help"
+            style={styles.helpMore}
+            pressedStyle={{ backgroundColor: 'rgba(255,255,255,0.26)' }}>
+            <CircleHelp size={17} color={colors.white} strokeWidth={2.2} />
+            <Text weight="semibold" size={type.body} color={colors.white}>
+              More
+            </Text>
+          </Tap>
+        </View>
+      </View>
 
       <Tap
         onPress={() => router.replace('/login')}
         accessibilityLabel="Log out"
         style={styles.logout}
-        pressedStyle={{ backgroundColor: '#FBD5D5' }}>
-        <LogOut size={19} color={tones.red.fg} />
-        <Text weight="semibold" size={16} color={tones.red.fg}>
+        pressedStyle={{ backgroundColor: tones.red.bg }}>
+        <LogOut size={18} color={tones.red.fg} />
+        <Text weight="semibold" size={16} color={tones.red.fg} style={{ flex: 1 }}>
           Log out
         </Text>
+        <GoChevrons color={tones.red.fg} size={14} still />
       </Tap>
 
       <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
@@ -298,23 +375,66 @@ function Note({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
+  stack: { marginTop: 16, marginBottom: 12 },
+  under: { position: 'absolute', height: 40, borderRadius: 24, backgroundColor: colors.white },
+  underNear: { left: 12, right: 12, bottom: -6, opacity: 0.5 },
+  underFar: { left: 26, right: 26, bottom: -12, opacity: 0.25 },
   who: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     backgroundColor: colors.white,
     borderRadius: 24,
-    padding: 18,
-    marginTop: 16,
+    padding: 16,
     boxShadow: shadow.lift,
   },
+  ring: { padding: 3, borderRadius: 32, backgroundColor: colors.tealSoft },
   role: {
+    flexDirection: 'row',
     alignSelf: 'flex-start',
-    marginTop: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 9,
-    backgroundColor: colors.tealSoft,
+    gap: 6,
+    maxWidth: '100%',
+    marginTop: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.header,
+  },
+  tiles: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  caps: { textTransform: 'uppercase', letterSpacing: 1.2 },
+  fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  help: {
+    gap: 6,
+    padding: 18,
+    borderRadius: 26,
+    overflow: 'hidden',
+    backgroundColor: colors.header,
+    borderWidth: 1,
+    borderColor: 'rgba(94,224,181,0.22)',
+    boxShadow: shadow.dark,
+  },
+  helpRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  helpCall: {
+    flex: 1.5,
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 24,
+    backgroundColor: colors.mint,
+  },
+  helpMore: {
+    flex: 1,
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.24)',
   },
   count: {
     minWidth: 22,
@@ -329,9 +449,11 @@ const styles = StyleSheet.create({
     minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    borderRadius: radius.card,
-    backgroundColor: tones.red.bg,
+    gap: 12,
+    paddingHorizontal: 20,
+    borderRadius: 27,
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderColor: 'rgba(220,38,38,0.28)',
   },
 });

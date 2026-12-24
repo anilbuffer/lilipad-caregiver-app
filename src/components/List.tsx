@@ -1,4 +1,4 @@
-import { Check, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { Check, ChevronRight, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { prefersReducedMotion, Tap, Text } from '@/components/ui';
+import { GoChevrons, prefersReducedMotion, Tap, Text } from '@/components/ui';
 import { colors, noOutline, tones, type, type Tone } from '@/theme';
 
 // The app's list language: a quiet label, then floating white cards, one per row. Each card has a
@@ -34,7 +34,8 @@ const PASTEL: Record<Tone, string> = {
 const native = Platform.OS !== 'web';
 
 /** The shadow under a floating card: barely there at the edge, wide and soft underneath. */
-export const FLOAT = '0 1px 2px rgba(11,59,60,0.04), 0 10px 28px rgba(11,59,60,0.07)';
+export const FLOAT =
+  '0 1px 1px rgba(11,59,60,0.04), 0 6px 14px rgba(11,59,60,0.05), 0 20px 36px -12px rgba(11,59,60,0.12)';
 
 /** A small grey label above a group. */
 export function SectionLabel({ children, right }: { children: string; right?: ReactNode }) {
@@ -57,7 +58,7 @@ export function Chevron() {
   );
 }
 
-/** A small teal link with an arrow, for "see all" and the like. */
+/** A small outlined teal link for "see all" and the like, ending in the three moving arrows. */
 export function LinkChip({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Tap
@@ -68,7 +69,7 @@ export function LinkChip({ label, onPress }: { label: string; onPress: () => voi
       <Text weight="semibold" size={type.helper} color={colors.tealDark}>
         {label}
       </Text>
-      <ChevronRight size={14} color={colors.tealDark} strokeWidth={2.6} />
+      <GoChevrons color={colors.tealDark} size={12} />
     </Tap>
   );
 }
@@ -182,18 +183,27 @@ export function ListRow({
 
 /**
  * A sheet that rises from the bottom of the screen, for filling something in without leaving the
- * page. The page dims behind it while the sheet itself glides up. Tapping outside it, or "Done",
- * closes it.
+ * page. The page dims behind it while the sheet itself glides up. Its head is a white band with
+ * the sheet's badge, title and one quiet line; the edge of a second sheet shows above it, so it
+ * reads as the top of a stack. Tapping outside it, or the round close button, closes it.
  */
 export function Sheet({
   open,
   onClose,
   title,
+  line,
+  icon,
+  tone,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** One quiet line under the title, for example what is saved so far. */
+  line?: string;
+  /** With an icon, the head shows it in a round pastel badge. */
+  icon?: LucideIcon;
+  tone?: Tone;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -224,20 +234,31 @@ export function Sheet({
             { paddingBottom: insets.bottom + 18 },
             { transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [0, 90] }) }] },
           ]}>
-          <View style={styles.grabber} />
-          <View style={styles.sheetHead}>
-            <Text weight="bold" size={19} color={colors.text} style={{ flex: 1 }} accessibilityRole="header">
-              {title}
-            </Text>
-            <Tap
-              onPress={onClose}
-              accessibilityLabel={`Done with ${title}`}
-              style={styles.done}
-              pressedStyle={{ backgroundColor: '#D5EFE7' }}>
-              <Text weight="bold" size={type.body} color={colors.tealDark}>
-                Done
-              </Text>
-            </Tap>
+          {/* The edge of one more sheet, showing above this one. */}
+          <View style={styles.sheetBehind} pointerEvents="none" />
+          <View style={styles.sheetTop}>
+            <View style={styles.grabber} />
+            <View style={styles.sheetHead}>
+              {icon ? <Badge icon={icon} tone={tone} /> : null}
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text weight="bold" size={20} color={colors.text} numberOfLines={1} accessibilityRole="header">
+                  {title}
+                </Text>
+                {line ? (
+                  <Text weight="medium" size={type.helper} color={colors.secondary} numberOfLines={1}>
+                    {line}
+                  </Text>
+                ) : null}
+              </View>
+              <Tap
+                onPress={onClose}
+                accessibilityLabel={`Close ${title}`}
+                hitSlop={8}
+                style={styles.done}
+                pressedStyle={{ backgroundColor: '#D5EFE7' }}>
+                <X size={18} color={colors.tealDark} strokeWidth={2.6} />
+              </Tap>
+            </View>
           </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"
@@ -271,14 +292,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   linkChip: {
-    height: 30,
+    height: 32,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingLeft: 12,
-    paddingRight: 8,
-    borderRadius: 15,
+    gap: 2,
+    paddingLeft: 13,
+    paddingRight: 10,
+    borderRadius: 16,
     backgroundColor: colors.tealSoft,
+    borderWidth: 1.5,
+    borderColor: 'rgba(14,163,131,0.45)',
   },
   group: { gap: 10 },
   badge: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
@@ -315,6 +338,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 24,
     backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: FLOAT,
   },
 
@@ -331,19 +356,48 @@ const styles = StyleSheet.create({
   sheet: {
     maxHeight: '88%',
     backgroundColor: colors.page,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    boxShadow: '0 -14px 44px rgba(8,28,29,0.3)',
+  },
+  // A paler, narrower sheet whose top edge shows just above the real one.
+  sheetBehind: {
+    position: 'absolute',
+    top: -10,
+    left: 18,
+    right: 18,
+    height: 44,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingTop: 8,
-    boxShadow: '0 -10px 40px rgba(8,28,29,0.25)',
+    backgroundColor: 'rgba(255,255,255,0.55)',
   },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#CBD5E1' },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, paddingTop: 14, paddingBottom: 6 },
+  // The white head of the sheet, with a hairline where the body begins.
+  sheetTop: {
+    backgroundColor: colors.white,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingTop: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(11,59,60,0.07)',
+  },
+  grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#D9DFDD' },
+  sheetHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 16,
+  },
   done: {
-    height: 36,
-    paddingHorizontal: 16,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.tealSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.2)',
   },
-  sheetBody: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 10, gap: 16 },
+  sheetBody: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 12, gap: 16 },
 });

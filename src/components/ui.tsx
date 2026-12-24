@@ -2,6 +2,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   ArrowRight,
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   type LucideIcon,
@@ -33,7 +34,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HeroArt, HeroGlow } from "@/components/OnboardingArt";
+import { HeroArt, HeroGlow, HomeArt } from "@/components/OnboardingArt";
 import { useStore } from "@/store";
 import {
   colors,
@@ -258,12 +259,18 @@ export function Screen({
   intro,
   heroIcon,
   hero,
+  art,
   back,
   onBack,
   scrollRef,
   footer,
   children,
 }: {
+  /**
+   * "home" draws the brand picture (lotus, map lines, the care route) clearly behind the header.
+   * "bloom" is the same without the route, for a header with a long first line of text.
+   */
+  art?: "home" | "bloom";
   /** Small capital line above the headline, for example the date. */
   eyebrow?: string;
   /** The headline on the picture. */
@@ -290,6 +297,8 @@ export function Screen({
   // Goes up by one each time this screen comes into view, which plays the entrance again.
   const [seen, setSeen] = useState(0);
   useFocusEffect(useCallback(() => setSeen((n) => n + 1), []));
+  // How tall the floating footer is, so the page can scroll clear of it.
+  const [footHeight, setFootHeight] = useState(0);
 
   return (
     <View style={styles.root}>
@@ -309,10 +318,14 @@ export function Screen({
           </View>
           {/* The rings and sparkles from the welcome screens, kept very faint so text stays clear. */}
           <View
-            style={[styles.heroArt, styles.heroRings, { top: insets.top }]}
+            style={[
+              styles.heroArt,
+              art ? styles.heroHomeArt : styles.heroRings,
+              { top: insets.top },
+            ]}
             pointerEvents="none"
           >
-            <HeroArt />
+            {art ? <HomeArt route={art === "home"} /> : <HeroArt />}
           </View>
 
           {back ? (
@@ -348,7 +361,7 @@ export function Screen({
                 {title ? (
                   <Text
                     weight="bold"
-                    size={back ? 24 : 30}
+                    size={back ? 24 : 26}
                     color={colors.white}
                     style={back ? styles.heroTitle : styles.heroLargeTitle}
                     accessibilityRole="header"
@@ -394,7 +407,11 @@ export function Screen({
           <View
             style={[
               styles.content,
-              { paddingBottom: footer ? 20 : (back ? 28 : 98) + insets.bottom },
+              {
+                paddingBottom: footer
+                  ? Math.max(footHeight, 96) + 6
+                  : (back ? 28 : 98) + insets.bottom,
+              },
             ]}
           >
             {/* Each block rises in a moment after the one above it. */}
@@ -413,13 +430,25 @@ export function Screen({
         </View>
       </ScrollView>
       {footer ? (
+        // The footer floats over the page: the content fades out under it instead of meeting a line.
         <View
-          style={[
-            styles.footer,
-            { paddingBottom: Math.max(insets.bottom, 12) },
-          ]}
+          style={styles.footerFloat}
+          pointerEvents="box-none"
+          onLayout={(e) => setFootHeight(e.nativeEvent.layout.height)}
         >
-          {footer}
+          <LinearGradient
+            colors={["rgba(247,244,238,0)", colors.page]}
+            style={styles.footerFade}
+            pointerEvents="none"
+          />
+          <View
+            style={[
+              styles.footer,
+              { paddingBottom: Math.max(insets.bottom, 14) },
+            ]}
+          >
+            {footer}
+          </View>
         </View>
       ) : null}
     </View>
@@ -507,18 +536,25 @@ export function GlassTile({
   label,
   value,
   line,
+  icon: Icon,
   color = colors.mint,
   onPress,
 }: {
   label: string;
   value: string;
   line: string;
+  /** Shown in a small glass circle at the top of the tile. Without it the tile shows a dot. */
+  icon?: LucideIcon;
   color?: string;
   onPress?: () => void;
 }) {
   // A plain whole number counts up when it appears; anything else, like "32h", is shown as it is.
   const whole = /^\d+$/.test(value) ? Number(value) : null;
   const counted = useCountUp(whole ?? 0);
+  // "0/2" is shown as a big 0 and a small /2; "32h" as a big 32 and a small h.
+  const parts = /^(\d+(?:\.\d+)?)(.*)$/.exec(value);
+  const main = parts ? parts[1] : value;
+  const rest = parts ? parts[2] : "";
 
   return (
     <Glass
@@ -526,38 +562,61 @@ export function GlassTile({
       accessibilityLabel={`${label}: ${value}. ${line}`}
       style={styles.glassTile}
     >
+      {/* Light falling across the glass from the top left corner. */}
+      <LinearGradient
+        colors={["rgba(255,255,255,0.22)", "rgba(255,255,255,0)"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.tileSheen}
+        pointerEvents="none"
+      />
+      {/* The icon and the number share one row, so the tile stays short. */}
       <View style={styles.tileTop}>
-        <View style={[styles.tileDot, { backgroundColor: color }]} />
-        <Text
-          weight="semibold"
-          size={11}
-          color={softWhite}
-          style={[styles.tileCaps, { flexShrink: 1 }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.7}
-        >
-          {label}
-        </Text>
+        {Icon ? (
+          <View style={styles.tileIcon}>
+            <Icon size={14} color={color} strokeWidth={2.3} />
+          </View>
+        ) : (
+          <View style={[styles.tileDot, { backgroundColor: color }]} />
+        )}
+        {/* The number leads; whatever follows it ("/2", "h") is set smaller and softer. */}
+        <View style={styles.tileValue}>
+          <Text
+            weight="bold"
+            size={24}
+            color={colors.white}
+            style={styles.tileNumber}
+            numberOfLines={1}
+          >
+            {whole === null ? main : String(Math.round(counted))}
+          </Text>
+          {rest ? (
+            <Text weight="medium" size={13} color={softWhite} numberOfLines={1}>
+              {rest}
+            </Text>
+          ) : null}
+        </View>
+        {onPress ? (
+          <ArrowUpRight size={14} color={softWhite} strokeWidth={2.2} />
+        ) : null}
       </View>
       <Text
-        weight="bold"
-        size={24}
+        weight="semibold"
+        size={12.5}
         color={colors.white}
-        style={styles.number}
         numberOfLines={1}
         adjustsFontSizeToFit
-        minimumFontScale={0.6}
+        minimumFontScale={0.8}
       >
-        {whole === null ? value : String(Math.round(counted))}
+        {label}
       </Text>
       <Text
-        weight="semibold"
-        size={type.helper}
+        weight="medium"
+        size={11}
         color={color}
         numberOfLines={1}
         adjustsFontSizeToFit
-        minimumFontScale={0.7}
+        minimumFontScale={0.75}
       >
         {line}
       </Text>
@@ -810,7 +869,10 @@ export const styles = StyleSheet.create({
     left: 0,
   },
   heroRings: { opacity: 0.07 },
-  heroTop: { flexDirection: "row", alignItems: "center", gap: 10 },
+  // Clear enough to see, light enough that the greeting over it stays easy to read.
+  heroHomeArt: { opacity: 0.5 },
+  // Kept above whatever the header holds, so a picture that rises beside the arrow never covers it.
+  heroTop: { flexDirection: "row", alignItems: "center", gap: 10, zIndex: 2, alignSelf: "flex-start" },
   heroRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -848,12 +910,12 @@ export const styles = StyleSheet.create({
       "0 8px 20px rgba(94,224,181,0.45), inset 0 1px 0 rgba(255,255,255,0.6)",
   },
   medalSpark: { position: "absolute", top: 6, right: 8 },
+  footerFloat: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  footerFade: { height: 26 },
   footer: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.page,
     paddingHorizontal: 18,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    paddingTop: 2,
   },
   pressed: { opacity: 0.88 },
   chevrons: { flexDirection: "row", alignItems: "center", marginLeft: 4 },
@@ -865,7 +927,7 @@ export const styles = StyleSheet.create({
   buttonSoft: { borderWidth: 1.5, borderColor: "rgba(14,163,131,0.35)" },
   heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },
   heroTitle: { letterSpacing: -0.6, lineHeight: 29 },
-  heroLargeTitle: { letterSpacing: -0.9, lineHeight: 36 },
+  heroLargeTitle: { letterSpacing: -0.7, lineHeight: 31 },
   heroIntro: { lineHeight: 20, marginTop: 2 },
   glass: {
     backgroundColor: "rgba(255,255,255,0.15)",
@@ -879,8 +941,39 @@ export const styles = StyleSheet.create({
   block: { gap: space.gap },
   glassPressed: { backgroundColor: "rgba(255,255,255,0.24)" },
   // On a narrow phone the text in a tile shrinks to fit; it is never cut off.
-  glassTile: { flex: 1, paddingVertical: 14, paddingHorizontal: 12, gap: 2 },
-  tileTop: { flexDirection: "row", alignItems: "center", gap: 6 },
+  glassTile: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingTop: 11,
+    paddingBottom: 12,
+    gap: 0,
+    borderRadius: 20,
+    overflow: "hidden",
+  },
+  tileSheen: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
+  tileTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 28,
+    marginBottom: 6,
+  },
+  tileIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+  },
+  tileValue: { flex: 1, flexDirection: "row", alignItems: "baseline", gap: 2 },
+  tileNumber: {
+    fontVariant: ["tabular-nums"],
+    letterSpacing: -0.9,
+    lineHeight: 28,
+  },
   tileDot: { width: 7, height: 7, borderRadius: 4 },
   tileCaps: { textTransform: "uppercase", letterSpacing: 0.6 },
   sheet: {
@@ -928,9 +1021,13 @@ export const styles = StyleSheet.create({
     gap: space.gap,
     paddingBottom: 32,
   },
+  // A crisp white surface: a hairline edge so it holds its shape on the cream page, and a
+  // layered shadow (tight, mid, wide) so it reads as lifted.
   card: {
     backgroundColor: colors.white,
     borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: "rgba(11,59,60,0.05)",
     boxShadow: shadow.card,
   },
   cardHeader: {

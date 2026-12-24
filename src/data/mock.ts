@@ -470,6 +470,9 @@ export function buildCredentials(today: Date, line: ServiceLine = 'CFC'): Creden
 
 export const inService = { done: 8, required: 12 };
 
+/** A made-up office number for the demo (555-01xx numbers are never real). */
+export const officePhone = '(406) 555-0100';
+
 /** Sample text used by the mock "Tap to dictate" button, about the person the note is for. */
 export const sampleDictation = (client: string) => {
   const first = client.split(' ')[0];

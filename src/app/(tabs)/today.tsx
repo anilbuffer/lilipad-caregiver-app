@@ -1,8 +1,12 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   ArrowRight,
+  ArrowUpRight,
   Car,
+  Check,
   Clock,
+  Hourglass,
   Navigation,
   NotebookPen,
   Phone,
@@ -12,11 +16,12 @@ import {
 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, Chevron, Group, LinkChip, ListRow, MiniBars, SectionLabel, TextBadge } from '@/components/List';
+import { Badge, Group, LinkChip, ListRow, MiniBars, SectionLabel, TextBadge } from '@/components/List';
 import { CareArt } from '@/components/Art';
+import { CardArt } from '@/components/OnboardingArt';
 import { SyncPanel } from '@/components/Sync';
 import { isVisitDone as isDone, isVisitProblem as isProblem, TimelineStep as Step } from '@/components/Timeline';
-import { Button, GlassTile, Screen, Tap, Text } from '@/components/ui';
+import { Button, GlassTile, Screen, softWhite, Tap, Text } from '@/components/ui';
 import {
   asHours,
   asTimer,
@@ -41,7 +46,7 @@ import {
   type Visit,
 } from '@/data/mock';
 import { useStore } from '@/store';
-import { colors, radius, shadow, type } from '@/theme';
+import { colors, headerGradient, shadow, type } from '@/theme';
 
 /**
  * Home, kept to what a caregiver needs at a glance: how today stands, the visit happening now (or
@@ -84,11 +89,13 @@ export default function Today() {
     <View style={styles.tiles}>
       <GlassTile
         label="Done"
+        icon={Check}
         value={`${done}/${count}`}
         line={logsOnly ? 'Daily log' : count === 1 ? 'Visit today' : 'Visits today'}
       />
       <GlassTile
         label="Notes"
+        icon={NotebookPen}
         value={String(notesToWrite.length)}
         line="To write"
         color={notesToWrite.length ? '#FFD9A0' : colors.mint}
@@ -96,6 +103,7 @@ export default function Today() {
       />
       <GlassTile
         label="Clock"
+        icon={Clock}
         value={String(timesToFix.length)}
         line="To fix"
         color={timesToFix.length ? '#FFB199' : colors.mint}
@@ -105,7 +113,12 @@ export default function Today() {
   );
 
   return (
-    <Screen eyebrow={formatDay(today)} title={`${greeting(new Date())}, ${me.firstName}`} intro={warm} hero={hero}>
+    <Screen
+      eyebrow={formatDay(today)}
+      title={`${greeting(new Date())}, ${me.firstName}`}
+      intro={warm}
+      art="home"
+      hero={hero}>
       {/* Says nothing while online and synced. */}
       <SyncPanel />
 
@@ -230,12 +243,13 @@ function NowCard({
   const left = v.end - now;
   const share = live ? Math.min(1, Math.max(0, (now - v.start) / Math.max(1, v.end - v.start))) : 0;
 
+  // How the visit stands, in two or three words.
   const status = v.daily
-    ? 'No clock in or out for a daily log'
+    ? 'Daily log'
     : live
       ? left > 0
-        ? `${asHours(left)} left · clocked in ${v.clockIn}`
-        : `${asHours(-left)} past the planned end`
+        ? `${asHours(left)} left`
+        : `${asHours(-left)} over`
       : isToday
         ? until > 0
           ? `Starts in ${asHours(until)}`
@@ -246,107 +260,129 @@ function NowCard({
   const canStart = isToday && !v.clockIn && !v.daily;
 
   return (
-    <View style={[styles.now, live && styles.nowLive]}>
-      <Tap onPress={onOpen} accessibilityLabel={`Open visit with ${v.client}`} style={styles.nowTop}>
-        <View style={styles.nowHead}>
-          <View style={[styles.pill, live && { backgroundColor: colors.teal }]}>
-            {live ? <LiveDot color={colors.white} /> : null}
-            <Text weight="bold" size={type.label} color={live ? colors.white : colors.tealDark}>
-              {live ? 'Happening now' : `Up next · ${v.daily ? 'All day' : formatTime(v.start)}`}
-            </Text>
-          </View>
-          <Chevron />
+    // The top card of a small stack: the ends of two more sheets show underneath it.
+    <View style={styles.stack}>
+      <View style={[styles.under, styles.underFar]} />
+      <View style={[styles.under, styles.underNear]} />
+      <View style={[styles.now, live && styles.nowLive]}>
+        {/* Soft rings in the top right corner, behind everything. */}
+        <View style={[styles.ring, styles.ringBig]} pointerEvents="none" />
+        <View style={[styles.ring, styles.ringMid]} pointerEvents="none" />
+        <View style={[styles.ring, styles.ringSmall]} pointerEvents="none" />
+
+        {/* Who it is. Tapping here opens the visit; Maps and Call sit beside it. */}
+        <View style={styles.head}>
+          <Tap onPress={onOpen} accessibilityLabel={`Open visit with ${v.client}`} style={styles.who}>
+            <Avatar name={v.client} size={48} />
+            <View style={{ flex: 1, gap: 1 }}>
+              <View style={styles.overline}>
+                {live ? <LiveDot color={colors.teal} /> : null}
+                <Text weight="bold" size={11} color={colors.tealDark} style={styles.caps}>
+                  {live ? 'Happening now' : 'Up next'}
+                </Text>
+              </View>
+              <Text
+                weight="bold"
+                size={18}
+                color={colors.text}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
+                style={styles.name}>
+                {v.client}
+              </Text>
+              <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
+                {v.service}
+              </Text>
+            </View>
+          </Tap>
+          <Round icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
+          {v.phone ? <Round icon={Phone} label={`Call ${v.client}`} onPress={() => callNumber(v.phone!)} /> : null}
         </View>
-        <View style={styles.who}>
-          <Avatar name={v.client} size={52} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text weight="bold" size={21} color={colors.text} numberOfLines={1} style={styles.name}>
-              {v.client}
-            </Text>
-            <Text size={type.helper} color={colors.secondary} numberOfLines={2}>
-              {formatRange(v)} · {v.service}
-            </Text>
-          </View>
+
+        {/* When, and how it stands. */}
+        <View style={styles.facts}>
+          <Fact icon={Clock} text={v.daily ? 'All day' : formatRange(v)} />
+          <Fact icon={Hourglass} text={status} strong={live} />
+          {canStart ? (
+            <Tap
+              onPress={() =>
+                onChange(
+                  traveling
+                    ? { travelStartedAt: undefined, travelMinutes: minutesSince(v.travelStartedAt!) }
+                    : { travelStartedAt: Date.now() },
+                )
+              }
+              accessibilityLabel={traveling ? 'Stop travel time' : 'Start travel time for this visit'}
+              hitSlop={8}
+              style={[styles.travel, traveling && { backgroundColor: colors.header }]}>
+              {traveling ? (
+                <Square size={12} color={colors.white} strokeWidth={2.4} />
+              ) : (
+                <Car size={14} color={colors.tealDark} strokeWidth={2.2} />
+              )}
+              <Text weight="semibold" size={type.label} color={traveling ? colors.white : colors.tealDark}>
+                {traveling ? asTimer(v.travelStartedAt!, at) : 'Travel'}
+              </Text>
+            </Tap>
+          ) : null}
         </View>
+
         {live ? (
           <View style={styles.track}>
             <View style={[styles.trackFill, { width: `${Math.round(share * 100)}%` }]} />
           </View>
         ) : null}
-        <Text
-          weight="semibold"
-          size={type.helper}
-          color={live ? colors.tealDark : colors.body}
-          style={{ marginTop: 8 }}>
-          {status}
-        </Text>
-      </Tap>
 
-      {/* The main thing to do next, and the visit's details beside it. */}
-      <View style={styles.actions}>
-        {live ? (
-          <Button label="Clock out" icon={Square} style={styles.main} onPress={() => go('/clock-out/[id]')} />
-        ) : canStart ? (
-          <Button label="Start visit" iconAfter={ArrowRight} style={styles.main} onPress={() => go('/clock-in/[id]')} />
-        ) : (
-          <Button
-            label={v.daily ? 'Open daily log' : 'View visit'}
-            iconAfter={ArrowRight}
-            style={styles.main}
-            onPress={onOpen}
-          />
-        )}
-        {live || canStart ? <Button label="Details" kind="outline" style={{ flex: 1 }} onPress={onOpen} /> : null}
-      </View>
-
-      {/* The quiet extras, side by side. */}
-      <View style={styles.quick}>
-        <Quick icon={Navigation} label="Maps" onPress={() => openInMaps(v.address)} />
-        {v.phone ? <Quick icon={Phone} label="Call" onPress={() => callNumber(v.phone!)} /> : null}
-        {canStart ? (
-          <Quick
-            icon={traveling ? Square : Car}
-            on={traveling}
-            label={traveling ? asTimer(v.travelStartedAt!, at) : 'Travel'}
-            hint={traveling ? 'Stop travel time' : 'Start travel time for this visit'}
-            onPress={() =>
-              onChange(
-                traveling
-                  ? { travelStartedAt: undefined, travelMinutes: minutesSince(v.travelStartedAt!) }
-                  : { travelStartedAt: Date.now() },
-              )
-            }
-          />
-        ) : null}
+        {/* Two buttons of the same height: the quiet one, then the main one. */}
+        <View style={styles.actions}>
+          {live || canStart ? <Button label="Details" kind="soft" style={styles.side} onPress={onOpen} /> : null}
+          {live ? (
+            <Button label="Clock out" icon={Square} style={styles.main} onPress={() => go('/clock-out/[id]')} />
+          ) : canStart ? (
+            <Button
+              label="Start visit"
+              iconAfter={ArrowRight}
+              style={styles.main}
+              onPress={() => go('/clock-in/[id]')}
+            />
+          ) : (
+            <Button
+              label={v.daily ? 'Open daily log' : 'View visit'}
+              iconAfter={ArrowRight}
+              style={styles.main}
+              onPress={onOpen}
+            />
+          )}
+        </View>
       </View>
     </View>
   );
 }
 
-/** A small quiet action under the main buttons. */
-function Quick({
-  icon: Icon,
-  label,
-  hint,
-  on,
-  onPress,
-}: {
-  icon: LucideIcon;
-  label: string;
-  hint?: string;
-  on?: boolean;
-  onPress: () => void;
-}) {
+/** A small round icon button at the top of the card. */
+function Round({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   return (
     <Tap
       onPress={onPress}
-      accessibilityLabel={hint ?? label}
-      style={[styles.quickItem, on && { backgroundColor: colors.header }]}>
-      <Icon size={15} color={on ? colors.white : colors.tealDark} strokeWidth={2.2} />
-      <Text weight="semibold" size={type.helper} color={on ? colors.white : colors.tealDark} numberOfLines={1}>
-        {label}
-      </Text>
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={styles.round}
+      pressedStyle={{ backgroundColor: '#D5EFE7' }}>
+      <Icon size={17} color={colors.tealDark} strokeWidth={2.2} />
     </Tap>
+  );
+}
+
+/** One short fact with its icon, such as the hours of the visit. */
+function Fact({ icon: Icon, text, strong }: { icon: LucideIcon; text: string; strong?: boolean }) {
+  return (
+    <View style={styles.fact}>
+      <Icon size={15} color={strong ? colors.tealDark : colors.secondary} strokeWidth={2.1} />
+      <Text weight={strong ? 'bold' : 'medium'} size={type.helper} color={strong ? colors.tealDark : colors.body}>
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -380,42 +416,80 @@ function WeekCard({ visits, today, onOpen }: { visits: Visit[]; today: Date; onO
   const due = visits.filter((v) => v.day <= today);
   const finished = due.filter(isDone).length;
   const percent = due.length ? Math.round((finished / due.length) * 100) : 0;
+  // Hours, rounded to the half hour: what is finished, and what the whole week holds.
+  const hoursOf = (list: Visit[]) =>
+    Math.round(list.reduce((sum, v) => sum + (v.daily ? 4 : (v.end - v.start) / 60), 0) * 2) / 2;
+  const doneHours = hoursOf(visits.filter(isDone));
+  const allHours = hoursOf(visits);
+  const sunday = addDays(monday, 6);
+  const range = `${formatShortDay(monday)} – ${
+    sunday.getMonth() === monday.getMonth() ? sunday.getDate() : formatShortDay(sunday)
+  }`;
 
   return (
     <Tap
       onPress={onOpen}
-      accessibilityLabel={`This week: ${finished} of ${due.length} visits finished so far. Open schedule`}
+      accessibilityLabel={`This week, ${range}: ${finished} of ${due.length} visits finished so far, ${doneHours} of ${allHours} hours. Open schedule`}
       style={styles.week}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+      <LinearGradient {...headerGradient} style={styles.weekFill} pointerEvents="none" />
+      {/* Light from the corner, the lotus, and two soft waves along the bottom. */}
+      <View style={[styles.weekFill, { opacity: 0.55 }]} pointerEvents="none">
+        <CardArt />
+      </View>
+
+      {/* What this card is, the dates it covers, and a cue that it opens the schedule. */}
+      <View style={styles.weekHead}>
+        <Text weight="bold" size={11} color={colors.mint} style={styles.caps}>
           This week
         </Text>
-        <Text weight="bold" size={30} color={colors.text} style={{ letterSpacing: -1 }}>
-          {percent}%
+        <Text weight="medium" size={type.label} color={softWhite} style={{ flex: 1 }}>
+          {range}
         </Text>
-        <Text size={type.helper} color={colors.secondary}>
-          {finished} of {due.length} finished so far
-        </Text>
+        <View style={styles.weekGo}>
+          <ArrowUpRight size={14} color={colors.white} strokeWidth={2.3} />
+        </View>
       </View>
-      <View style={styles.bars}>
-        {days.map((d, i) => (
-          <View key={i} style={styles.barCol}>
-            <View style={styles.barSlot}>
-              <View
-                style={[
-                  styles.bar,
-                  { height: d.state === 'none' ? 6 : Math.max(12, Math.round((d.hours / most) * 56)) },
-                  d.state === 'done' && { backgroundColor: colors.teal },
-                  d.state === 'problem' && { backgroundColor: '#F0A64A' },
-                  d.state === 'todo' && d.isToday && { backgroundColor: colors.mint },
-                ]}
-              />
-            </View>
-            <Text weight={d.isToday ? 'bold' : 'medium'} size={11} color={d.isToday ? colors.text : colors.empty}>
-              {d.letter}
+
+      <View style={styles.weekBody}>
+        {/* The headline number, then the two facts behind it. */}
+        <View style={{ flex: 1 }}>
+          <View style={styles.weekFigure}>
+            <Text weight="bold" size={34} color={colors.white} style={styles.weekNumber}>
+              {percent}
+            </Text>
+            <Text weight="semibold" size={17} color={colors.mint}>
+              %
             </Text>
           </View>
-        ))}
+          <Text weight="semibold" size={type.helper} color={colors.white} numberOfLines={1}>
+            {finished} of {due.length} visits done
+          </Text>
+          <Text weight="medium" size={type.label} color={softWhite} numberOfLines={1}>
+            {doneHours}h of {allHours}h worked
+          </Text>
+        </View>
+
+        {/* Seven days. Today stands in a pale capsule of its own. */}
+        <View style={styles.bars}>
+          {days.map((d, i) => (
+            <View key={i} style={[styles.barCol, d.isToday && styles.barColToday]}>
+              <View style={styles.barSlot}>
+                <View
+                  style={[
+                    styles.bar,
+                    { height: d.state === 'none' ? 5 : Math.max(10, Math.round((d.hours / most) * 46)) },
+                    d.state === 'done' && { backgroundColor: colors.mint },
+                    d.state === 'problem' && { backgroundColor: '#FFC56E' },
+                    d.state === 'todo' && d.isToday && { backgroundColor: colors.white },
+                  ]}
+                />
+              </View>
+              <Text weight={d.isToday ? 'bold' : 'medium'} size={10.5} color={d.isToday ? colors.white : softWhite}>
+                {d.letter}
+              </Text>
+            </View>
+          ))}
+        </View>
       </View>
     </Tap>
   );
@@ -425,58 +499,101 @@ const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
   tiles: { flexDirection: 'row', gap: 10, marginTop: 18 },
 
+  stack: { marginBottom: 14 },
+  // The two sheets under the card: each narrower and fainter than the one above it.
+  under: {
+    position: 'absolute',
+    height: 48,
+    borderRadius: 26,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.08)',
+  },
+  underNear: { left: 14, right: 14, bottom: -8, boxShadow: '0 10px 18px -10px rgba(11,59,60,0.2)' },
+  underFar: { left: 30, right: 30, bottom: -16, opacity: 0.7, boxShadow: '0 10px 18px -10px rgba(11,59,60,0.16)' },
   now: {
     backgroundColor: colors.white,
-    borderRadius: 24,
-    padding: 18,
+    borderRadius: 26,
+    padding: 16,
     gap: 14,
     borderWidth: 1.5,
-    borderColor: 'transparent',
+    borderColor: 'rgba(11,59,60,0.06)',
     boxShadow: shadow.lift,
+    overflow: 'hidden',
   },
-  nowLive: { borderColor: colors.teal },
-  nowTop: { gap: 3 },
-  nowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  pill: {
+  nowLive: { borderColor: 'rgba(14,163,131,0.55)' },
+  ring: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.1)',
+    backgroundColor: 'rgba(14,163,131,0.045)',
+  },
+  ringBig: { top: -110, right: -110, width: 280, height: 280, borderRadius: 140 },
+  ringMid: { top: -80, right: -80, width: 200, height: 200, borderRadius: 100 },
+  ringSmall: { top: -50, right: -50, width: 124, height: 124, borderRadius: 62 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  overline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  name: { letterSpacing: -0.4 },
+  round: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.22)',
+    boxShadow: '0 4px 10px -4px rgba(11,59,60,0.18)',
+  },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 8 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  travel: {
     height: 28,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 12,
+    gap: 6,
+    paddingHorizontal: 11,
     borderRadius: 14,
     backgroundColor: colors.tealSoft,
   },
-  name: { letterSpacing: -0.5 },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   rest: { alignItems: 'center', gap: 6, paddingVertical: 26 },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.tealSoft, marginTop: 12, overflow: 'hidden' },
-  trackFill: { height: 6, borderRadius: 3, backgroundColor: colors.teal },
+  track: { height: 5, borderRadius: 3, backgroundColor: colors.tealSoft, overflow: 'hidden' },
+  trackFill: { height: 5, borderRadius: 3, backgroundColor: colors.teal },
   actions: { flexDirection: 'row', gap: 10 },
-  main: { flex: 1.5 },
-  quick: { flexDirection: 'row', gap: 8 },
-  quickItem: {
-    flex: 1,
-    minHeight: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderRadius: 14,
-    backgroundColor: colors.tealRow,
-    paddingHorizontal: 8,
-  },
+  side: { flex: 1, minHeight: 48 },
+  main: { flex: 1.25, minHeight: 48 },
 
   week: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 16,
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    padding: 18,
-    boxShadow: shadow.card,
+    gap: 10,
+    backgroundColor: colors.header,
+    borderRadius: 26,
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(94,224,181,0.22)',
+    boxShadow: shadow.dark,
   },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  barCol: { alignItems: 'center', gap: 6 },
-  barSlot: { height: 56, justifyContent: 'flex-end' },
-  bar: { width: 14, borderRadius: 7, backgroundColor: '#E5EBEA' },
+  weekFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  weekHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  weekGo: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  weekBody: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  weekFigure: { flexDirection: 'row', alignItems: 'baseline', gap: 2, marginBottom: 2 },
+  weekNumber: { letterSpacing: -1.4, lineHeight: 38, fontVariant: ['tabular-nums'] },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  barCol: { alignItems: 'center', gap: 5, paddingHorizontal: 5, paddingTop: 6, paddingBottom: 5, borderRadius: 11 },
+  barColToday: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  barSlot: { height: 46, justifyContent: 'flex-end' },
+  bar: { width: 11, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.18)' },
 });

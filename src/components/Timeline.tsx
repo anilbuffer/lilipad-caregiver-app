@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderWidth: 1.5,
-    borderColor: 'transparent',
+    borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: shadow.card,
   },
   cardLive: { borderColor: colors.teal },

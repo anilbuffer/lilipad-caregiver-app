@@ -41,6 +41,7 @@ import {
 import {
   Button,
   FadeIn,
+  GoChevrons,
   Message,
   prefersReducedMotion,
   Screen,
@@ -49,16 +50,17 @@ import {
   Tap,
   Text,
 } from '@/components/ui';
-import { Badge, Chevron, DoneMark, FLOAT, Sheet } from '@/components/List';
+import { Badge, Chevron, DoneMark, FLOAT, SectionLabel, Sheet } from '@/components/List';
+import { PlanBody } from '@/components/PlanBody';
 import {
   asHours,
   asTimer,
+  Avatar,
   callNumber,
   LiveBadge,
   LiveDot,
   minutesSince,
   openInMaps,
-  PillAction,
   useNowMinutes,
   useSeconds,
 } from '@/components/visit';
@@ -227,134 +229,295 @@ function VisitBody({ visit: v }: { visit: Visit }) {
     onToggle: () => setOpen((now) => (now === key ? null : key)),
   });
 
+  // The two sides of a visit: what to record today, and the person's care plan to read.
+  const [tab, setTab] = useState<VisitTab>('details');
+
+  const first = v.client.split(' ')[0];
+  const headline =
+    v.status === 'in_progress'
+      ? `You are with ${first} now.`
+      : v.status === 'scheduled'
+        ? v.daily
+          ? `Daily log for ${first}.`
+          : `Visit with ${first} at ${formatTime(v.start)}.`
+        : `Your visit with ${first}.`;
+
+  // Who the visit is with, in the middle of the header, then the two tabs.
   const hero = (
-    <View style={styles.place}>
-      <View style={styles.placeTop}>
-        <MapPin size={18} color={colors.mint} />
-        <Text weight="semibold" size={type.body} color={colors.white} style={{ flex: 1 }}>
-          {v.address}
+    <View style={styles.heroStack}>
+      <View style={styles.who}>
+        <View style={styles.whoRing}>
+          <Avatar name={v.client} size={72} />
+        </View>
+        <Text
+          weight="bold"
+          size={22}
+          color={colors.white}
+          style={styles.whoName}
+          accessibilityRole="header"
+          numberOfLines={1}>
+          {v.client}
         </Text>
+        <Text size={type.helper} color={softWhite} numberOfLines={1}>
+          {v.service}
+        </Text>
+        {/* Which service line this is, and which waiver or benefit pays for it. */}
+        <View style={styles.lineRow}>
+          <View style={styles.lineTag}>
+            <Text weight="bold" size={type.label} color={colors.header}>
+              {info.short}
+            </Text>
+          </View>
+          {v.waiver ? (
+            <View style={styles.waiverTag}>
+              <Text weight="semibold" size={type.label} color={colors.white}>
+                {v.waiver === 'CFC' ? 'CFC benefit' : `${v.waiver} waiver`}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </View>
-      <View style={styles.placeActions}>
-        <PillAction kind="glass" icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
-        {v.phone ? <PillAction kind="glass" icon={Phone} label="Call" onPress={() => callNumber(v.phone!)} /> : null}
-      </View>
+      <HeroTabs value={tab} onChange={setTab} />
     </View>
   );
 
   return (
-    <Screen
-      back
-      eyebrow={formatDay(v.day)}
-      title={v.client}
-      intro={`${formatRange(v)} · ${v.service}`}
-      hero={hero}
-      footer={visitFooter(v, router, save)}>
-      {/* Which service line this is, and which waiver or benefit pays for it. */}
-      <View style={styles.lineRow}>
-        <View style={styles.lineTag}>
-          <Text weight="bold" size={type.label} color={colors.white}>
-            {info.short}
-          </Text>
-        </View>
-        <Text size={type.helper} color={colors.body} style={{ flex: 1 }} numberOfLines={1}>
-          {info.name}
-        </Text>
-        {v.waiver ? (
-          <View style={styles.waiverTag}>
-            <Text weight="semibold" size={type.label} color={colors.tealDark}>
-              {v.waiver === 'CFC' ? 'CFC benefit' : `${v.waiver} waiver`}
+    <Screen back art="bloom" hero={hero} footer={visitFooter(v, router, save)}>
+      {tab === 'plan' ? <PlanBody key="plan" summary name={v.client} lines={[v.line]} /> : null}
+
+      {/* How the visit stands, in one sentence, like the Schedule tab says the day. */}
+      {tab === 'details' ? (
+        <View key="say" style={styles.say}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text weight="bold" size={21} color={colors.text} style={styles.sayLine}>
+              {headline}
+            </Text>
+            <Text size={type.helper} color={colors.secondary}>
+              {formatDay(v.day)} · {v.daily ? 'All day' : formatRange(v)}
             </Text>
           </View>
-        ) : null}
-      </View>
+          <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
+        </View>
+      ) : null}
 
-      {v.daily ? <DailyCard visit={v} /> : <ClockCard visit={v} today={today} now={now} />}
+      {/* Where it is and how to reach them. */}
+      {tab === 'details' ? (
+        <View key="facts" style={styles.facts}>
+          <FactRow icon={MapPin} label="Address" value={v.address}>
+            <Tap
+              onPress={() => openInMaps(v.address)}
+              accessibilityLabel="Open in Maps"
+              hitSlop={6}
+              style={styles.factButton}
+              pressedStyle={{ backgroundColor: colors.tealSoft }}>
+              <Navigation size={17} color={colors.tealDark} strokeWidth={2.2} />
+            </Tap>
+          </FactRow>
+          {v.phone ? (
+            <>
+              <View style={styles.factRule} />
+              <FactRow icon={Phone} label="Phone" value={v.phone}>
+                <Tap
+                  onPress={() => callNumber(v.phone!)}
+                  accessibilityLabel={`Call ${v.client}`}
+                  hitSlop={6}
+                  style={styles.factButton}
+                  pressedStyle={{ backgroundColor: colors.tealSoft }}>
+                  <Phone size={17} color={colors.tealDark} strokeWidth={2.2} />
+                </Tap>
+              </FactRow>
+            </>
+          ) : null}
+        </View>
+      ) : null}
+
+      {tab !== 'details' ? null : v.daily ? (
+        <DailyCard visit={v} />
+      ) : (
+        // The clock card is the top of a small stack: two more dark sheets show under it.
+        <View style={styles.clockStack}>
+          <View style={[styles.clockUnder, styles.clockUnderFar]} />
+          <View style={[styles.clockUnder, styles.clockUnderNear]} />
+          <ClockCard visit={v} today={today} now={now} />
+        </View>
+      )}
 
       {/* Everything else is one short list. Each row shows what is saved and opens a sheet to fill it in. */}
-      <View style={styles.group}>
-        <AdlCard
-          key={`adl-${v.id}`}
-          info={info}
-          fold={fold('adls')}
-          done={v.adls ?? []}
-          onSave={(adls) => save({ adls })}
-        />
-        {info.vitals ? (
-          <>
-            <VitalsCard key={`vitals-${v.id}`} fold={fold('vitals')} visit={v} onSave={save} />
-          </>
-        ) : null}
-        {info.meds ? (
-          <>
-            <PickCard
-              fold={fold('meds')}
-              icon={Pill}
-              tone="blue"
-              title="Medications"
-              items={medsFor(v.client)}
-              yes="Given"
-              no="Not given"
-              value={v.meds ?? {}}
-              onChange={(meds) => save({ meds })}
-            />
-          </>
-        ) : null}
-        {info.goals ? (
-          <>
-            <GoalsCard
-              fold={fold('goals')}
-              goals={goalsFor(v.client)}
-              done={v.goals ?? []}
-              onChange={(goals) => save({ goals })}
-            />
-          </>
-        ) : null}
-        {info.report ? (
-          <>
-            <ReportCard key={`report-${v.id}`} fold={fold('report')} visit={v} report={info.report} onSave={save} />
-          </>
-        ) : null}
-        {info.signOff ? (
-          <>
-            <SignOffCard key={`sign-${v.id}`} fold={fold('sign')} visit={v} onSave={save} />
-          </>
-        ) : null}
-        <NoteCard visit={v} />
-        {v.daily ? null : (
-          <>
-            <BreakCard fold={fold('breaks')} visit={v} onSave={save} />
-          </>
-        )}
-        <AmountCard
-          key={`miles-${v.id}`}
-          fold={fold('miles')}
-          icon={Gauge}
-          tone="blue"
-          title="Mileage"
-          unit="miles"
-          steps={[1, 5, 10]}
-          value={v.miles}
-          onSave={(miles) => save({ miles })}
-        />
-        <AmountCard
-          key={`cost-${v.id}`}
-          fold={fold('cost')}
-          icon={Receipt}
-          tone="amber"
-          title="Expenses"
-          unit="$"
-          unitFirst
-          value={v.expenses}
-          onSave={(expenses) => save({ expenses })}
-        />
-        {v.daily ? null : (
-          <>
-            <TravelCard key={`travel-${v.id}-${v.travelMinutes ?? 0}`} fold={fold('travel')} visit={v} onSave={save} />
-          </>
-        )}
-      </View>
+      {tab === 'details' ? <SectionLabel>Visit record</SectionLabel> : null}
+      {tab === 'details' ? (
+        <View key="record" style={styles.group}>
+          <AdlCard
+            key={`adl-${v.id}`}
+            info={info}
+            fold={fold('adls')}
+            done={v.adls ?? []}
+            onSave={(adls) => save({ adls })}
+          />
+          {info.vitals ? (
+            <>
+              <VitalsCard key={`vitals-${v.id}`} fold={fold('vitals')} visit={v} onSave={save} />
+            </>
+          ) : null}
+          {info.meds ? (
+            <>
+              <PickCard
+                fold={fold('meds')}
+                icon={Pill}
+                tone="blue"
+                title="Medications"
+                items={medsFor(v.client)}
+                yes="Given"
+                no="Not given"
+                value={v.meds ?? {}}
+                onChange={(meds) => save({ meds })}
+              />
+            </>
+          ) : null}
+          {info.goals ? (
+            <>
+              <GoalsCard
+                fold={fold('goals')}
+                goals={goalsFor(v.client)}
+                done={v.goals ?? []}
+                onChange={(goals) => save({ goals })}
+              />
+            </>
+          ) : null}
+          {info.report ? (
+            <>
+              <ReportCard key={`report-${v.id}`} fold={fold('report')} visit={v} report={info.report} onSave={save} />
+            </>
+          ) : null}
+          {info.signOff ? (
+            <>
+              <SignOffCard key={`sign-${v.id}`} fold={fold('sign')} visit={v} onSave={save} />
+            </>
+          ) : null}
+          <NoteCard visit={v} />
+          {v.daily ? null : (
+            <>
+              <BreakCard fold={fold('breaks')} visit={v} onSave={save} />
+            </>
+          )}
+          <AmountCard
+            key={`miles-${v.id}`}
+            fold={fold('miles')}
+            icon={Gauge}
+            tone="blue"
+            title="Mileage"
+            unit="miles"
+            steps={[1, 5, 10]}
+            value={v.miles}
+            onSave={(miles) => save({ miles })}
+          />
+          <AmountCard
+            key={`cost-${v.id}`}
+            fold={fold('cost')}
+            icon={Receipt}
+            tone="amber"
+            title="Expenses"
+            unit="$"
+            unitFirst
+            value={v.expenses}
+            onSave={(expenses) => save({ expenses })}
+          />
+          {v.daily ? null : (
+            <>
+              <TravelCard
+                key={`travel-${v.id}-${v.travelMinutes ?? 0}`}
+                fold={fold('travel')}
+                visit={v}
+                onSave={save}
+              />
+            </>
+          )}
+        </View>
+      ) : null}
     </Screen>
+  );
+}
+
+type VisitTab = 'details' | 'plan';
+const VISIT_TABS: { key: VisitTab; label: string }[] = [
+  { key: 'details', label: 'Visit details' },
+  { key: 'plan', label: 'Care plan' },
+];
+
+/** The two tabs on the header: a white pill glides under the chosen one. */
+function HeroTabs({ value, onChange }: { value: VisitTab; onChange: (next: VisitTab) => void }) {
+  const index = value === 'plan' ? 1 : 0;
+  const [slide] = useState(() => new Animated.Value(index));
+  const [width, setWidth] = useState(0);
+  // The track has 4 px of padding on each side; the rest is shared equally.
+  const each = width ? (width - 8) / 2 : 0;
+
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      slide.setValue(index);
+      return;
+    }
+    Animated.spring(slide, { toValue: index, friction: 9, tension: 70, useNativeDriver: native }).start();
+  }, [slide, index]);
+
+  return (
+    <View style={styles.heroTabs} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {each ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.heroTabPill,
+            { width: each },
+            { transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, each] }) }] },
+          ]}
+        />
+      ) : null}
+      {VISIT_TABS.map((t) => {
+        const on = t.key === value;
+        return (
+          <Tap
+            key={t.key}
+            onPress={() => onChange(t.key)}
+            accessibilityRole="tab"
+            accessibilityLabel={t.label}
+            accessibilityState={{ selected: on }}
+            style={styles.heroTab}>
+            <Text weight="semibold" size={type.body} color={on ? colors.header : 'rgba(255,255,255,0.86)'}>
+              {t.label}
+            </Text>
+          </Tap>
+        );
+      })}
+    </View>
+  );
+}
+
+/** One plain row of the visit: a small label, the value under it, and one thing to do on the right. */
+function FactRow({
+  icon: Icon,
+  label,
+  value,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  children?: ReactNode;
+}) {
+  return (
+    <View style={styles.fact}>
+      <View style={styles.factIcon}>
+        <Icon size={17} color={colors.tealDark} strokeWidth={2.2} />
+      </View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text size={type.label} color={colors.secondary}>
+          {label}
+        </Text>
+        <Text weight="semibold" size={type.body} color={colors.text} numberOfLines={2}>
+          {value}
+        </Text>
+      </View>
+      {children}
+    </View>
   );
 }
 
@@ -414,7 +577,13 @@ function Section({
         {done ? <DoneMark /> : <Chevron />}
       </Tap>
       {link ? null : (
-        <Sheet open={fold.open} onClose={fold.onToggle} title={title}>
+        <Sheet
+          open={fold.open}
+          onClose={fold.onToggle}
+          title={title}
+          icon={Icon}
+          tone={tone ?? 'teal'}
+          line={summary ? `Saved so far: ${summary}` : 'Nothing added yet'}>
           {children}
         </Sheet>
       )}
@@ -430,11 +599,14 @@ function visitFooter(
 ): ReactNode {
   if (v.daily) {
     if (v.status === 'logged') return null;
+    const picked = v.adls?.length ?? 0;
     return (
-      <Button
-        label="Submit daily log"
-        icon={Check}
-        disabled={(v.adls?.length ?? 0) === 0}
+      <Dock
+        icon={ClipboardCheck}
+        label="Daily log"
+        value={picked ? `${picked} ${picked === 1 ? 'task' : 'tasks'} ticked` : 'Tick a task first'}
+        action="Submit log"
+        disabled={picked === 0}
         onPress={() => save({ status: 'logged' })}
       />
     );
@@ -442,10 +614,12 @@ function visitFooter(
   if (v.clockIn && v.clockOut) return null;
   if (v.status === 'missing_clock_out' || v.status === 'no_clock_in') {
     return (
-      <Button
-        label="Fix this clock time"
-        icon={Clock}
-        kind="dark"
+      <Dock
+        icon={FileWarning}
+        warn
+        label="Needs a fix"
+        value={statusLabel[v.status]}
+        action="Fix time"
         onPress={() => router.navigate('/time-corrections')}
       />
     );
@@ -453,43 +627,115 @@ function visitFooter(
   // Clocking in and out each open their own short screen, which checks the time window and location.
   if (!v.clockIn) {
     return (
-      <Button
-        label="Clock in"
-        icon={Play}
+      <Dock
+        icon={Clock}
+        label="Starts at"
+        value={formatTime(v.start)}
+        action="Clock in"
         onPress={() => router.navigate({ pathname: '/clock-in/[id]', params: { id: v.id } })}
       />
     );
   }
   const paused = v.breakStartedAt != null;
   return (
-    <View style={styles.footRow}>
-      {/* Pausing starts a break; resuming stops it and adds it to the visit's breaks. */}
-      <Button
-        label={paused ? 'Resume' : 'Pause'}
-        icon={paused ? Play : Pause}
-        kind="soft"
-        style={{ flex: 1 }}
-        onPress={() =>
-          save(
-            paused
-              ? {
-                  breaks: [
-                    ...(v.breaks ?? []),
-                    { type: v.breakType ?? 'Rest break', minutes: minutesSince(v.breakStartedAt!) },
-                  ],
-                  breakStartedAt: undefined,
-                  breakType: undefined,
-                }
-              : { breakStartedAt: Date.now(), breakType: 'Rest break' },
-          )
-        }
-      />
-      <Button
-        label="Clock out"
-        icon={Square}
-        style={{ flex: 1.5 }}
-        onPress={() => router.navigate({ pathname: '/clock-out/[id]', params: { id: v.id } })}
-      />
+    // Pausing starts a break; resuming stops it and adds it to the visit's breaks.
+    <Dock
+      icon={paused ? Play : Pause}
+      iconLabel={paused ? 'Resume the visit' : 'Pause for a break'}
+      onIcon={() =>
+        save(
+          paused
+            ? {
+                breaks: [
+                  ...(v.breaks ?? []),
+                  { type: v.breakType ?? 'Rest break', minutes: minutesSince(v.breakStartedAt!) },
+                ],
+                breakStartedAt: undefined,
+                breakType: undefined,
+              }
+            : { breakStartedAt: Date.now(), breakType: 'Rest break' },
+        )
+      }
+      live={!paused}
+      warn={paused}
+      label={paused ? 'On a break' : 'Clocked in'}
+      value={paused ? 'Tap to resume' : v.clockIn}
+      action="Clock out"
+      onPress={() => router.navigate({ pathname: '/clock-out/[id]', params: { id: v.id } })}
+    />
+  );
+}
+
+/**
+ * The visit's floating bar, in the same dark glass as the tab bar: on the left where the visit
+ * stands (with a round button when there is something to pause), on the right the one next step
+ * as a mint pill with the moving arrows.
+ */
+function Dock({
+  icon: Icon,
+  iconLabel,
+  onIcon,
+  label,
+  value,
+  live,
+  warn,
+  action,
+  disabled,
+  onPress,
+}: {
+  icon: LucideIcon;
+  /** What the round button does, when it is a button. */
+  iconLabel?: string;
+  onIcon?: () => void;
+  label: string;
+  value: string;
+  /** Shows the pulsing dot beside the label. */
+  live?: boolean;
+  /** Amber, for a break or a problem. */
+  warn?: boolean;
+  action: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const tint = warn ? '#FFD08A' : colors.mint;
+  const round = (
+    <View style={[styles.dockRound, warn && styles.dockRoundWarn]}>
+      <Icon size={19} color={tint} strokeWidth={2.3} />
+    </View>
+  );
+  return (
+    <View style={styles.dock}>
+      <LinearGradient {...headerGradient} style={styles.dockFill} pointerEvents="none" />
+      {onIcon ? (
+        <Tap onPress={onIcon} accessibilityLabel={iconLabel} hitSlop={6} style={styles.dockTap}>
+          {round}
+        </Tap>
+      ) : (
+        round
+      )}
+      <View style={styles.dockText}>
+        <View style={styles.dockLabel}>
+          {live ? <LiveDot color={colors.mint} /> : null}
+          <Text weight="semibold" size={11} color={tint} style={styles.caps} numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
+        <Text weight="bold" size={16} color={colors.white} numberOfLines={1}>
+          {value}
+        </Text>
+      </View>
+      <Tap
+        onPress={disabled ? undefined : onPress}
+        disabled={disabled}
+        accessibilityLabel={action}
+        accessibilityState={{ disabled: !!disabled }}
+        style={[styles.dockGo, disabled && styles.dockGoOff]}
+        pressedStyle={{ backgroundColor: '#8BEACB' }}>
+        <Text weight="bold" size={type.body} color={colors.header} numberOfLines={1}>
+          {action}
+        </Text>
+        <GoChevrons color={colors.header} still={disabled} size={15} />
+      </Tap>
     </View>
   );
 }
@@ -612,9 +858,10 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
   return (
     <View style={styles.clock}>
       <LinearGradient {...headerGradient} style={StyleSheet.absoluteFill} />
+      <View style={styles.clockGlow} pointerEvents="none" />
 
       <View style={styles.head}>
-        <Text weight="medium" size={type.helper} color={softWhite} style={{ flex: 1 }}>
+        <Text weight="bold" size={11} color={colors.mint} style={[styles.overline, { flex: 1 }]}>
           Clock in and out
         </Text>
         {v.status === 'in_progress' ? (
@@ -626,11 +873,11 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
 
       <View style={styles.clockBig}>
         <Pop on={phase} style={{ alignSelf: 'flex-start' }}>
-          <Text weight="semibold" size={34} color={colors.white} style={styles.bigText}>
+          <Text weight="bold" size={36} color={colors.white} style={styles.bigText}>
             {big}
           </Text>
         </Pop>
-        <Text size={type.body} color={softWhite}>
+        <Text weight="medium" size={type.helper} color={softWhite}>
           {small}
         </Text>
       </View>
@@ -1330,31 +1577,114 @@ function TravelCard({
 }
 
 const styles = StyleSheet.create({
-  footRow: { flexDirection: 'row', gap: 10 },
-  rowIcon: { width: 28, alignItems: 'center' },
-  caps: { textTransform: 'uppercase', letterSpacing: 1.2 },
-  place: {
-    marginTop: 12,
-    padding: 12,
+  dock: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
-    borderRadius: 18,
+    minHeight: 68,
+    padding: 8,
+    borderRadius: 34,
+    overflow: 'hidden',
+    backgroundColor: colors.header,
+    borderWidth: 1,
+    borderColor: 'rgba(94,224,181,0.24)',
+    boxShadow: '0 14px 30px -8px rgba(11,59,60,0.5), 0 4px 10px rgba(11,59,60,0.18)',
+  },
+  dockFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  dockTap: { borderRadius: 26 },
+  dockRound: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: 'rgba(255,255,255,0.22)',
   },
-  placeTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  placeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  dockRoundWarn: { backgroundColor: 'rgba(255,208,138,0.14)', borderColor: 'rgba(255,208,138,0.4)' },
+  dockText: { flex: 1, gap: 1 },
+  dockLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dockGo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    height: 52,
+    paddingLeft: 20,
+    paddingRight: 14,
+    borderRadius: 26,
+    backgroundColor: colors.mint,
+    boxShadow: '0 6px 14px rgba(94,224,181,0.28)',
+  },
+  dockGoOff: { opacity: 0.45 },
+  rowIcon: { width: 28, alignItems: 'center' },
+  caps: { textTransform: 'uppercase', letterSpacing: 1.2 },
+  // The person sits level with the back arrow, in the middle of the header.
+  heroStack: { marginTop: -34, gap: 16 },
+  who: { alignItems: 'center' },
+  whoRing: { padding: 3, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.22)', marginBottom: 10 },
+  whoName: { letterSpacing: -0.4, maxWidth: '100%' },
+  heroTabs: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+  heroTab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
+  heroTabPill: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 999,
+    backgroundColor: colors.white,
+    boxShadow: '0 6px 16px rgba(0,0,0,0.22)',
+  },
+  // When, where and the phone number: one white card with hairlines between the rows.
+  facts: {
+    paddingHorizontal: 14,
+    borderRadius: 24,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
+  },
+  say: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 2 },
+  sayLine: { letterSpacing: -0.4, lineHeight: 27 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 },
+  factIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.tealSoft,
+  },
+  factRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 50 },
+  factButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.fill,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
 
   card: { padding: space.card, gap: 12 },
-  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
-  lineTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.header },
+  lineRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 10 },
+  lineTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.mint },
   waiverTag: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: colors.tealSoft,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.24)',
+    borderColor: 'rgba(255,255,255,0.26)',
   },
   group2: { gap: 8 },
   vitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
@@ -1418,16 +1748,44 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(14,163,131,0.24)',
   },
 
+  clockStack: { marginBottom: 16 },
+  // Each sheet under the card is narrower and paler than the one above it.
+  clockUnder: { position: 'absolute', height: 52, borderRadius: 26 },
+  clockUnderNear: {
+    left: 14,
+    right: 14,
+    bottom: -9,
+    backgroundColor: '#2A6460',
+    boxShadow: '0 12px 20px -10px rgba(11,59,60,0.35)',
+  },
+  clockUnderFar: {
+    left: 30,
+    right: 30,
+    bottom: -18,
+    backgroundColor: '#7FA5A1',
+    boxShadow: '0 12px 20px -10px rgba(11,59,60,0.25)',
+  },
   clock: {
-    padding: 20,
-    gap: 16,
+    padding: 18,
+    gap: 14,
     borderRadius: 26,
     overflow: 'hidden',
     backgroundColor: colors.header,
-    boxShadow: '0 16px 32px rgba(11,59,60,0.24)',
+    boxShadow: '0 10px 22px rgba(11,59,60,0.22)',
   },
   clockBig: { gap: 2 },
-  bigText: { fontVariant: ['tabular-nums'], letterSpacing: -0.8, lineHeight: 40 },
+  bigText: { fontVariant: ['tabular-nums'], letterSpacing: -1.3, lineHeight: 42 },
+  overline: { textTransform: 'uppercase', letterSpacing: 0.9 },
+  // A round patch of mint light in the top right corner of the dark card.
+  clockGlow: {
+    position: 'absolute',
+    top: -90,
+    right: -60,
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+    backgroundColor: 'rgba(94,224,181,0.1)',
+  },
   times: {
     flexDirection: 'row',
     borderRadius: 16,
@@ -1476,21 +1834,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 42,
-    paddingLeft: 10,
-    paddingRight: 14,
-    borderRadius: 21,
+    minHeight: 44,
+    paddingLeft: 12,
+    paddingRight: 16,
+    borderRadius: 22,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(11,59,60,0.08)',
+    boxShadow: '0 4px 10px -6px rgba(11,59,60,0.16)',
   },
-  adlOn: { backgroundColor: colors.tealSoft, borderColor: 'rgba(14,163,131,0.4)' },
+  adlOn: { backgroundColor: '#DDF3EC', borderColor: 'rgba(14,163,131,0.5)', boxShadow: 'none' },
   tick: {
     width: 20,
     height: 20,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: colors.empty,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#B9C6C4',
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',

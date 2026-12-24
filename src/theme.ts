@@ -75,7 +75,7 @@ export const touch = 52;
 
 // Soft, teal-tinted shadows: a tight one for the edge and a wide one for depth.
 export const shadow = {
-  card: '0 1px 2px rgba(11,59,60,0.05), 0 8px 20px rgba(11,59,60,0.05)',
+  card: '0 1px 1px rgba(11,59,60,0.04), 0 6px 14px rgba(11,59,60,0.05), 0 20px 36px -12px rgba(11,59,60,0.12)',
   lift: '0 2px 6px rgba(11,59,60,0.06), 0 22px 48px rgba(11,59,60,0.14)',
   teal: '0 8px 20px rgba(14,163,131,0.32)',
   dark: '0 8px 20px rgba(11,59,60,0.28)',
