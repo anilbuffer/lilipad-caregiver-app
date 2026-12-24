@@ -2,9 +2,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   ArrowRight,
-  Bell,
   ChevronLeft,
-  Sparkle,
   type LucideIcon,
 } from "lucide-react-native";
 import {
@@ -35,13 +33,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeroArt, HeroGlow } from "@/components/OnboardingArt";
-import { caregiver, greeting } from "@/data/mock";
+import { caregiver } from "@/data/mock";
 import {
   colors,
   fonts,
   headerGradient,
   noOutline,
-  pageGradient,
   radius,
   shadow,
   space,
@@ -115,8 +112,6 @@ export function Tap({
         setPressed(false);
         to(1);
       }}
-      onHoverIn={() => (off ? undefined : to(1.02))}
-      onHoverOut={() => to(1)}
       style={[
         style,
         pressed && pressedStyle,
@@ -264,6 +259,7 @@ export function Screen({
   back,
   onBack,
   scrollRef,
+  footer,
   children,
 }: {
   /** Small capital line above the headline, for example the date. */
@@ -282,6 +278,8 @@ export function Screen({
   onBack?: () => void;
   /** Lets a screen scroll back to the top, for example to show a message after an action. */
   scrollRef?: RefObject<ScrollRef | null>;
+  /** The main action of the screen, held in a bar at the bottom so it never scrolls away. */
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -314,92 +312,44 @@ export function Screen({
             <HeroArt />
           </View>
 
-          <View style={styles.heroTop}>
-            {back ? (
-              <>
-                <Pressable
-                  // A screen opened directly (a link, or after a reload) has nothing to go back to,
-                  // so Back goes to Today instead of doing nothing.
-                  onPress={() =>
-                    onBack
-                      ? onBack()
-                      : router.canGoBack()
-                        ? router.back()
-                        : router.replace("/today")
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel="Back"
-                  hitSlop={8}
-                  style={styles.headerButton}
-                >
-                  <ChevronLeft size={22} color={colors.white} />
-                </Pressable>
-                <View style={styles.headerTitle} />
-              </>
-            ) : (
-              <>
-                {/* Who is signed in, on the left as in the phone's own apps. */}
-                <View style={styles.avatar}>
-                  <Text weight="bold" size={13} color={colors.header}>
-                    {caregiver.initials}
-                  </Text>
-                </View>
-                <View style={styles.headerTitle}>
-                  <Text
-                    weight="medium"
-                    size={type.label}
-                    color={softWhite}
-                    numberOfLines={1}
-                  >
-                    {greeting(new Date())}
-                  </Text>
-                  <Text
-                    weight="bold"
-                    size={17}
-                    color={colors.white}
-                    numberOfLines={1}
-                  >
-                    {caregiver.firstName}
-                  </Text>
-                </View>
-              </>
-            )}
-            <View
-              style={styles.headerButton}
-              accessibilityLabel="Notifications, 1 new"
-            >
-              <Bell size={19} color={colors.white} />
-              <View style={styles.bellDot} />
+          {back ? (
+            <View style={styles.heroTop}>
+              <Pressable
+                // A screen opened directly (a link, or after a reload) has nothing to go back to,
+                // so Back goes to Today instead of doing nothing.
+                onPress={() =>
+                  onBack
+                    ? onBack()
+                    : router.canGoBack()
+                      ? router.back()
+                      : router.replace("/today")
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Back"
+                hitSlop={8}
+                style={styles.headerButton}
+              >
+                <ChevronLeft size={22} color={colors.white} />
+              </Pressable>
             </View>
-            {back ? (
-              <View style={styles.avatar}>
-                <Text weight="bold" size={13} color={colors.header}>
-                  {caregiver.initials}
-                </Text>
-              </View>
-            ) : null}
-          </View>
+          ) : null}
 
           {eyebrow || title || intro ? (
             <FadeIn trigger={seen} soft={!back} style={styles.heroRow}>
               <View style={styles.heroText}>
                 {eyebrow ? (
-                  <Text
-                    weight="bold"
-                    size={type.label}
-                    color={colors.mint}
-                    style={styles.heroCaps}
-                  >
+                  <Text weight="medium" size={type.helper} color={softWhite}>
                     {eyebrow}
                   </Text>
                 ) : null}
                 {title ? (
                   <Text
                     weight="bold"
-                    size={24}
+                    size={back ? 24 : 30}
                     color={colors.white}
-                    style={styles.heroTitle}
+                    style={back ? styles.heroTitle : styles.heroLargeTitle}
                     accessibilityRole="header"
+                    numberOfLines={2}
                   >
                     {title}
                   </Text>
@@ -409,12 +359,23 @@ export function Screen({
                     size={type.body}
                     color={softWhite}
                     style={styles.heroIntro}
+                    numberOfLines={2}
                   >
                     {intro}
                   </Text>
                 ) : null}
               </View>
-              {heroIcon ? <HeroMedal icon={heroIcon} /> : null}
+              {/* Who is signed in, on a tab screen. */}
+              {back ? null : (
+                <View
+                  style={styles.avatar}
+                  accessibilityLabel={`Signed in as ${caregiver.firstName}`}
+                >
+                  <Text weight="bold" size={13} color={colors.header}>
+                    {caregiver.initials}
+                  </Text>
+                </View>
+              )}
             </FadeIn>
           ) : null}
           {hero ? (
@@ -425,13 +386,12 @@ export function Screen({
         </LinearGradient>
 
         <View style={styles.sheet}>
-          <LinearGradient {...pageGradient} style={StyleSheet.absoluteFill} />
           {/* A tab screen leaves room for the floating tab bar, which the page scrolls behind.
               A screen with a back arrow has no tab bar, so it only keeps clear of the home bar. */}
           <View
             style={[
               styles.content,
-              { paddingBottom: (back ? 28 : 98) + insets.bottom },
+              { paddingBottom: footer ? 20 : (back ? 28 : 98) + insets.bottom },
             ]}
           >
             {/* Each block rises in a moment after the one above it. */}
@@ -449,27 +409,16 @@ export function Screen({
           </View>
         </View>
       </ScrollView>
-    </View>
-  );
-}
-
-/** The icon beside the headline: a mint disc inside two faint glass rings, with a small sparkle. */
-function HeroMedal({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <View style={styles.medal} pointerEvents="none">
-      <View style={styles.medalRing}>
-        <LinearGradient
-          colors={["#9AF0D2", colors.mint, "#22CFA8"]}
-          start={{ x: 0.1, y: 0 }}
-          end={{ x: 0.9, y: 1 }}
-          style={styles.medalDisc}
+      {footer ? (
+        <View
+          style={[
+            styles.footer,
+            { paddingBottom: Math.max(insets.bottom, 12) },
+          ]}
         >
-          <Icon size={24} color={colors.header} strokeWidth={2.2} />
-        </LinearGradient>
-      </View>
-      <View style={styles.medalSpark}>
-        <Sparkle size={13} color={colors.white} fill={colors.white} />
-      </View>
+          {footer}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -755,7 +704,7 @@ export const styles = StyleSheet.create({
   headerTitle: { flex: 1 },
   heroHeader: {
     paddingHorizontal: space.page,
-    paddingBottom: 48,
+    paddingBottom: 44,
     overflow: "hidden",
   },
   heroArt: {
@@ -765,13 +714,13 @@ export const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
   },
-  heroRings: { opacity: 0.2 },
+  heroRings: { opacity: 0.07 },
   heroTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   heroRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: 12,
-    marginTop: 18,
+    marginTop: 10,
   },
   heroText: { flex: 1, gap: 3 },
   medal: {
@@ -804,8 +753,16 @@ export const styles = StyleSheet.create({
       "0 8px 20px rgba(94,224,181,0.45), inset 0 1px 0 rgba(255,255,255,0.6)",
   },
   medalSpark: { position: "absolute", top: 6, right: 8 },
+  footer: {
+    backgroundColor: colors.white,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
   heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },
   heroTitle: { letterSpacing: -0.6, lineHeight: 29 },
+  heroLargeTitle: { letterSpacing: -0.9, lineHeight: 36 },
   heroIntro: { lineHeight: 20, marginTop: 2 },
   glass: {
     backgroundColor: "rgba(255,255,255,0.15)",
@@ -825,11 +782,11 @@ export const styles = StyleSheet.create({
   tileCaps: { textTransform: "uppercase", letterSpacing: 0.6 },
   sheet: {
     flexGrow: 1,
-    marginTop: -28,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    marginTop: -24,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     overflow: "hidden",
-    backgroundColor: colors.cream,
+    backgroundColor: colors.page,
   },
   headerButton: {
     width: 38,
@@ -864,15 +821,13 @@ export const styles = StyleSheet.create({
   },
   content: {
     padding: space.page,
-    paddingTop: 20,
+    paddingTop: 22,
     gap: space.gap,
     paddingBottom: 32,
   },
   card: {
     backgroundColor: colors.white,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.9)",
     boxShadow: shadow.card,
   },
   cardHeader: {

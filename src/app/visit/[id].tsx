@@ -13,7 +13,6 @@ import {
   Clock,
   Coffee,
   Gauge,
-  ChevronDown,
   ChevronRight,
   Lock,
   MapPin,
@@ -31,7 +30,6 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
-  Easing,
   Platform,
   StyleSheet,
   TextInput,
@@ -45,7 +43,6 @@ import {
   Button,
   Card,
   FadeIn,
-  IconSquare,
   Message,
   prefersReducedMotion,
   Screen,
@@ -54,6 +51,7 @@ import {
   Tap,
   Text,
 } from '@/components/ui';
+import { Sheet } from '@/components/List';
 import {
   asHours,
   asTimer,
@@ -128,87 +126,6 @@ function Bar({ share, dark }: { share: number; dark?: boolean }) {
         ]}
       />
     </View>
-  );
-}
-
-/** A soft ring that breathes out from behind a button, to say "this is ready to tap". */
-function Halo({ active, color, children }: { active: boolean; color: string; children: ReactNode }) {
-  const [ring] = useState(() => new Animated.Value(0));
-
-  useEffect(() => {
-    if (!active || prefersReducedMotion()) return;
-    const pulse = Animated.loop(
-      Animated.timing(ring, { toValue: 1, duration: 1700, easing: Easing.out(Easing.quad), useNativeDriver: native }),
-    );
-    pulse.start();
-    return () => {
-      pulse.stop();
-      ring.setValue(0);
-    };
-  }, [active, ring]);
-
-  return (
-    <View>
-      {active ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.halo,
-            { backgroundColor: color },
-            {
-              opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] }),
-              transform: [
-                { scaleX: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) },
-                { scaleY: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) },
-              ],
-            },
-          ]}
-        />
-      ) : null}
-      {children}
-    </View>
-  );
-}
-
-/** One slim line: how many of the four things this visit needs are done (clock in, ADLs, note, clock out). */
-function Checklist({ visit: v }: { visit: Visit }) {
-  // A daily log has no clock, so it counts its tasks, its note and whether it was handed in.
-  const steps = v.daily
-    ? [(v.adls?.length ?? 0) > 0, !!v.note?.trim(), v.status === 'logged']
-    : [!!v.clockIn, (v.adls?.length ?? 0) > 0, !!v.note?.trim(), !!v.clockOut];
-  const done = steps.filter(Boolean).length;
-
-  return (
-    <View style={styles.progress}>
-      <View style={{ flex: 1 }}>
-        <Bar share={done / steps.length} />
-      </View>
-      <Pop on={done}>
-        <Text weight="bold" size={type.label} color={colors.tealDark}>
-          {done} of {steps.length} done
-        </Text>
-      </Pop>
-    </View>
-  );
-}
-
-/** Turns its arrow upside down, smoothly, while `open`. */
-function Turn({ open, children }: { open: boolean; children: ReactNode }) {
-  const [turn] = useState(() => new Animated.Value(open ? 1 : 0));
-
-  useEffect(() => {
-    if (prefersReducedMotion()) {
-      turn.setValue(open ? 1 : 0);
-      return;
-    }
-    Animated.spring(turn, { toValue: open ? 1 : 0, friction: 8, tension: 90, useNativeDriver: native }).start();
-  }, [open, turn]);
-
-  return (
-    <Animated.View
-      style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}>
-      {children}
-    </Animated.View>
   );
 }
 
@@ -301,12 +218,11 @@ export default function VisitScreen() {
 function VisitBody({ visit: v }: { visit: Visit }) {
   const { today, updateVisit } = useStore();
   const now = useNowMinutes();
+  const router = useRouter();
   const save = (change: Partial<Visit>) => updateVisit(v.id, change);
   const info = services[v.line];
-  // Which row of the list is open. A running timer opens its own row so it is never hidden.
-  const [open, setOpen] = useState<string | null>(
-    v.breakStartedAt != null ? 'breaks' : v.travelStartedAt != null ? 'travel' : null,
-  );
+  // Which row of the list has its sheet open.
+  const [open, setOpen] = useState<string | null>(null);
   const fold = (key: string): Fold => ({
     open: open === key,
     onToggle: () => setOpen((now) => (now === key ? null : key)),
@@ -328,9 +244,13 @@ function VisitBody({ visit: v }: { visit: Visit }) {
   );
 
   return (
-    <Screen back eyebrow={formatDay(v.day)} title={v.client} intro={`${formatRange(v)} · ${v.service}`} hero={hero}>
-      <Checklist visit={v} />
-
+    <Screen
+      back
+      eyebrow={formatDay(v.day)}
+      title={v.client}
+      intro={`${formatRange(v)} · ${v.service}`}
+      hero={hero}
+      footer={visitFooter(v, router, save)}>
       {/* Which service line this is, and which waiver or benefit pays for it. */}
       <View style={styles.lineRow}>
         <View style={styles.lineTag}>
@@ -350,13 +270,9 @@ function VisitBody({ visit: v }: { visit: Visit }) {
         ) : null}
       </View>
 
-      {v.daily ? (
-        <DailyCard visit={v} onSubmit={() => save({ status: 'logged' })} />
-      ) : (
-        <ClockCard visit={v} today={today} now={now} />
-      )}
+      {v.daily ? <DailyCard visit={v} /> : <ClockCard visit={v} today={today} now={now} />}
 
-      {/* Everything else is one short list. Each row shows what is saved and opens when tapped, one at a time. */}
+      {/* Everything else is one short list. Each row shows what is saved and opens a sheet to fill it in. */}
       <Card style={styles.group}>
         <AdlCard
           key={`adl-${v.id}`}
@@ -448,16 +364,15 @@ function VisitBody({ visit: v }: { visit: Visit }) {
   );
 }
 
-/** Whether a row of the list is open, and how to open or close it. */
+/** Whether a row's sheet is open, and how to open or close it. */
 type Fold = { open: boolean; onToggle: () => void };
 
 /**
- * One row of the visit list: an icon, a title and what is saved so far. Tapping the row opens its
- * content underneath; tapping again closes it.
+ * One row of the visit list: an icon, a title and what is saved so far. Tapping the row slides a
+ * sheet up from the bottom with the row's content, so the list itself never grows.
  */
 function Section({
-  icon,
-  tone,
+  icon: Icon,
   title,
   summary,
   done,
@@ -466,14 +381,14 @@ function Section({
   children,
 }: {
   icon: LucideIcon;
-  tone: Tone;
+  tone?: Tone;
   title: string;
   /** What is saved so far, for example "3/9" or "12 miles". Without it the row says "Add". */
   summary?: string;
-  /** Shows a small green tick on the icon once this part of the visit has something saved. */
+  /** Turns the icon teal once this part of the visit has something saved. */
   done?: boolean;
   fold: Fold;
-  /** The row leads to another screen instead of opening in place, so its arrow points right. */
+  /** The row leads to another screen instead of opening a sheet. */
   link?: boolean;
   children: ReactNode;
 }) {
@@ -483,39 +398,101 @@ function Section({
         onPress={fold.onToggle}
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${summary ?? 'nothing added yet'}`}
-        accessibilityState={link ? undefined : { expanded: fold.open }}
-        style={styles.rowHead}>
-        <View>
-          <IconSquare icon={icon} tone={tone} />
-          {done ? (
-            <Pop on={done} style={styles.doneBadge}>
-              <Check size={10} color={colors.white} strokeWidth={4} />
-            </Pop>
-          ) : null}
+        style={styles.rowHead}
+        pressedStyle={{ backgroundColor: colors.fill }}>
+        <View style={styles.rowIcon}>
+          <Icon size={20} color={done ? colors.teal : colors.empty} strokeWidth={2.1} />
         </View>
-        <Text weight="bold" size={type.body} color={colors.text} style={{ flex: 1 }}>
+        <Text weight="semibold" size={15} color={colors.text} style={{ flex: 1 }}>
           {title}
         </Text>
-        {summary ? (
-          <Pop on={summary} style={styles.tally}>
-            <Text weight="bold" size={type.label} color={colors.tealDark}>
-              {summary}
-            </Text>
-          </Pop>
-        ) : (
-          <Text weight="semibold" size={type.helper} color={colors.secondary}>
-            Add
+        <Pop on={summary}>
+          <Text
+            weight={summary ? 'semibold' : 'medium'}
+            size={type.helper}
+            color={summary ? colors.tealDark : colors.empty}>
+            {summary ?? 'Add'}
           </Text>
-        )}
-        {link ? (
-          <ChevronRight size={18} color={colors.secondary} />
-        ) : (
-          <Turn open={fold.open}>
-            <ChevronDown size={18} color={colors.secondary} />
-          </Turn>
-        )}
+        </Pop>
+        <ChevronRight size={18} color={colors.empty} />
       </Tap>
-      {fold.open ? <FadeIn style={styles.rowBody}>{children}</FadeIn> : null}
+      {link ? null : (
+        <Sheet open={fold.open} onClose={fold.onToggle} title={title}>
+          {children}
+        </Sheet>
+      )}
+    </View>
+  );
+}
+
+/** The one main action for the visit, shown in the bar at the bottom of the screen. */
+function visitFooter(
+  v: Visit,
+  router: ReturnType<typeof useRouter>,
+  save: (change: Partial<Visit>) => void,
+): ReactNode {
+  if (v.daily) {
+    if (v.status === 'logged') return null;
+    return (
+      <Button
+        label="Submit daily log"
+        icon={Check}
+        disabled={(v.adls?.length ?? 0) === 0}
+        onPress={() => save({ status: 'logged' })}
+      />
+    );
+  }
+  if (v.clockIn && v.clockOut) return null;
+  if (v.status === 'missing_clock_out' || v.status === 'no_clock_in') {
+    return (
+      <Button
+        label="Fix this clock time"
+        icon={Clock}
+        kind="dark"
+        onPress={() => router.navigate('/time-corrections')}
+      />
+    );
+  }
+  // Clocking in and out each open their own short screen, which checks the time window and location.
+  if (!v.clockIn) {
+    return (
+      <Button
+        label="Clock in"
+        icon={Play}
+        onPress={() => router.navigate({ pathname: '/clock-in/[id]', params: { id: v.id } })}
+      />
+    );
+  }
+  const paused = v.breakStartedAt != null;
+  return (
+    <View style={styles.footRow}>
+      {/* Pausing starts a break; resuming stops it and adds it to the visit's breaks. */}
+      <Button
+        label={paused ? 'Resume' : 'Pause'}
+        icon={paused ? Play : Pause}
+        kind="soft"
+        style={{ flex: 1 }}
+        onPress={() =>
+          save(
+            paused
+              ? {
+                  breaks: [
+                    ...(v.breaks ?? []),
+                    { type: v.breakType ?? 'Rest break', minutes: minutesSince(v.breakStartedAt!) },
+                  ],
+                  breakStartedAt: undefined,
+                  breakType: undefined,
+                }
+              : { breakStartedAt: Date.now(), breakType: 'Rest break' },
+          )
+        }
+      />
+      <Button
+        label="Clock out"
+        icon={Square}
+        style={{ flex: 1.5 }}
+        onPress={() => router.navigate({ pathname: '/clock-out/[id]', params: { id: v.id } })}
+      />
     </View>
   );
 }
@@ -591,8 +568,6 @@ function Rule({ ok, title, line }: { ok: boolean; title: string; line: string })
  * button can be used right now.
  */
 function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: number }) {
-  const router = useRouter();
-  const { updateVisit } = useStore();
   // A break started from this card pauses the visit; the big line then shows the break's timer.
   const paused = v.breakStartedAt != null;
   const at = useSeconds(paused);
@@ -610,8 +585,6 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
 
   const phase = !v.clockIn ? 'in' : !v.clockOut ? 'out' : 'done';
   const gate = phase === 'done' ? null : callWindow(phase, v, today, now);
-  const missed = v.status === 'missing_clock_out' || v.status === 'no_clock_in';
-  const allowed = !!gate?.ok && located === true;
   const w = agencyRules.windowMinutes;
 
   // The big line: when the visit starts, how long it has been going, or that it is over.
@@ -668,30 +641,32 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
       <Bar share={share} dark />
 
       {/* Planned times on the left, recorded times on the right of each half. */}
-      <View style={styles.times}>
-        <View style={styles.time}>
-          <Text size={type.label} color={softWhite}>
-            Clock in
-          </Text>
-          {/* The time lands with a bounce the moment it is recorded. */}
-          <Pop on={v.clockIn} style={styles.timeValue}>
-            <Text weight="semibold" size={17} color={v.clockIn ? colors.white : 'rgba(255,255,255,0.38)'}>
-              {v.clockIn ?? '— —'}
+      {phase === 'in' ? null : (
+        <View style={styles.times}>
+          <View style={styles.time}>
+            <Text size={type.label} color={softWhite}>
+              Clock in
             </Text>
-          </Pop>
-        </View>
-        <View style={styles.timeRule} />
-        <View style={styles.time}>
-          <Text size={type.label} color={softWhite}>
-            Clock out
-          </Text>
-          <Pop on={v.clockOut} style={styles.timeValue}>
-            <Text weight="semibold" size={17} color={v.clockOut ? colors.white : 'rgba(255,255,255,0.38)'}>
-              {v.clockOut ?? '— —'}
+            {/* The time lands with a bounce the moment it is recorded. */}
+            <Pop on={v.clockIn} style={styles.timeValue}>
+              <Text weight="semibold" size={17} color={v.clockIn ? colors.white : 'rgba(255,255,255,0.38)'}>
+                {v.clockIn ?? '— —'}
+              </Text>
+            </Pop>
+          </View>
+          <View style={styles.timeRule} />
+          <View style={styles.time}>
+            <Text size={type.label} color={softWhite}>
+              Clock out
             </Text>
-          </Pop>
+            <Pop on={v.clockOut} style={styles.timeValue}>
+              <Text weight="semibold" size={17} color={v.clockOut ? colors.white : 'rgba(255,255,255,0.38)'}>
+                {v.clockOut ?? '— —'}
+              </Text>
+            </Pop>
+          </View>
         </View>
-      </View>
+      )}
 
       {phase === 'done' ? (
         <FadeIn style={styles.rule}>
@@ -704,21 +679,15 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
         </FadeIn>
       ) : (
         <>
-          <View style={styles.rules}>
-            <Rule ok={!!gate?.ok} title={`${w}-minute window`} line={gate?.line ?? ''} />
-            <Rule
-              ok={located === true}
-              title="Location"
-              line={
-                located === null
-                  ? 'Checking…'
-                  : located
-                    ? 'On. Demo: distance to the home is not checked.'
-                    : 'Off, so the app cannot check where you are.'
-              }
-            />
-          </View>
-
+          {/* A rule is only mentioned when it is in the way. */}
+          {(gate && !gate.ok) || located === false ? (
+            <View style={styles.rules}>
+              {gate && !gate.ok ? <Rule ok={false} title={`${w}-minute window`} line={gate.line} /> : null}
+              {located === false ? (
+                <Rule ok={false} title="Location" line="Off, so the app cannot check where you are." />
+              ) : null}
+            </View>
+          ) : null}
           {located === false ? (
             <Button
               label="Turn on location"
@@ -727,78 +696,6 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
               onPress={async () => setLocated((await askForLocation()).granted)}
             />
           ) : null}
-
-          {missed ? (
-            <Button
-              label="Fix this clock time"
-              icon={Clock}
-              kind="soft"
-              onPress={() => router.navigate('/time-corrections')}
-            />
-          ) : (
-            // A slow ring breathes behind the button once it can be used.
-            <Halo active={allowed} color={colors.white}>
-              <Tap
-                // Clocking in and out each open their own short screen. That screen checks the time window and
-                // location, so this button is never locked: it always leads somewhere that explains.
-                onPress={() =>
-                  router.navigate({
-                    pathname: phase === 'in' ? '/clock-in/[id]' : '/clock-out/[id]',
-                    params: { id: v.id },
-                  })
-                }
-                accessibilityLabel={phase === 'in' ? 'Clock in' : 'Clock out'}
-                style={styles.clockButton}>
-                <View style={[styles.clockButtonIcon, phase === 'out' && { backgroundColor: colors.danger }]}>
-                  {phase === 'in' ? (
-                    <Play size={12} color={colors.white} fill={colors.white} />
-                  ) : (
-                    <Square size={10} color={colors.white} fill={colors.white} />
-                  )}
-                </View>
-                <Text weight="semibold" size={16} color={colors.header}>
-                  {phase === 'in' ? 'Clock in' : 'Clock out'}
-                </Text>
-              </Tap>
-            </Halo>
-          )}
-          {phase === 'out' && !missed ? (
-            // Pausing starts a break; resuming stops it and adds it to the visit's breaks.
-            <Tap
-              onPress={() =>
-                updateVisit(
-                  v.id,
-                  paused
-                    ? {
-                        breaks: [
-                          ...(v.breaks ?? []),
-                          { type: v.breakType ?? 'Rest break', minutes: minutesSince(v.breakStartedAt!) },
-                        ],
-                        breakStartedAt: undefined,
-                        breakType: undefined,
-                      }
-                    : { breakStartedAt: Date.now(), breakType: 'Rest break' },
-                )
-              }
-              accessibilityLabel={paused ? 'Resume visit' : 'Pause for a break'}
-              style={[styles.pauseButton, paused && styles.pauseButtonOn]}>
-              {paused ? (
-                <Play size={14} color={colors.header} fill={colors.header} />
-              ) : (
-                <Pause size={15} color={colors.white} />
-              )}
-              <Text weight="semibold" size={15} color={paused ? colors.header : colors.white}>
-                {paused ? 'Resume visit' : 'Pause for a break'}
-              </Text>
-            </Tap>
-          ) : null}
-          <Text size={type.label} color="rgba(255,255,255,0.6)" style={{ textAlign: 'center' }}>
-            {missed
-              ? 'The time window has passed. Send a correction to your agency instead.'
-              : phase === 'in'
-                ? 'Next: a short checklist, then you confirm.'
-                : 'Next: check the details and confirm.'}
-          </Text>
         </>
       )}
     </View>
@@ -1092,9 +989,8 @@ function SignOffCard({
 }
 
 /** The top card for a daily log: there is no clock, only the day and a button to hand the log in. */
-function DailyCard({ visit: v, onSubmit }: { visit: Visit; onSubmit: () => void }) {
+function DailyCard({ visit: v }: { visit: Visit }) {
   const sent = v.status === 'logged';
-  const tasks = v.adls?.length ?? 0;
   return (
     <View style={styles.clock}>
       <LinearGradient {...headerGradient} style={StyleSheet.absoluteFill} />
@@ -1114,26 +1010,6 @@ function DailyCard({ visit: v, onSubmit }: { visit: Visit; onSubmit: () => void 
             : 'No clock in or out. Record the day below, then submit.'}
         </Text>
       </View>
-      {sent ? null : (
-        <>
-          <Tap
-            onPress={onSubmit}
-            disabled={tasks === 0}
-            accessibilityLabel="Submit daily log"
-            accessibilityState={{ disabled: tasks === 0 }}
-            style={[styles.clockButton, tasks === 0 && { opacity: 0.45 }]}>
-            <View style={styles.clockButtonIcon}>
-              <Check size={13} color={colors.white} strokeWidth={3.5} />
-            </View>
-            <Text weight="semibold" size={16} color={colors.header}>
-              Submit daily log
-            </Text>
-          </Tap>
-          <Text size={type.label} color="rgba(255,255,255,0.6)" style={{ textAlign: 'center' }}>
-            {tasks === 0 ? 'Tick at least one daily support first.' : 'You can submit once for this day.'}
-          </Text>
-        </>
-      )}
     </View>
   );
 }
@@ -1446,6 +1322,8 @@ function TravelCard({
 }
 
 const styles = StyleSheet.create({
+  footRow: { flexDirection: 'row', gap: 10 },
+  rowIcon: { width: 28, alignItems: 'center' },
   caps: { textTransform: 'uppercase', letterSpacing: 1.2 },
   place: {
     marginTop: 12,

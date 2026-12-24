@@ -16,6 +16,7 @@ export function SyncPanel() {
   const waiting = pendingSync.length;
 
   if (online && waiting === 0) {
+    if (drafts.length === 0) return null;
     return (
       <View style={styles.quiet}>
         <LiveDot />

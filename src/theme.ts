@@ -11,6 +11,8 @@ export const colors = {
   mint: '#5EE0B5',
   coral: '#F28C6F',
   cream: '#F7F3EC',
+  // The flat page colour behind every card.
+  page: '#F3F5F4',
   white: '#FFFFFF',
   border: '#E2E8F0',
   line: '#F1F5F9',
@@ -67,13 +69,13 @@ export const type = {
   bigNumber: 23,
 } as const;
 
-export const radius = { card: 20, control: 14, tag: 999 } as const;
-export const space = { gap: 12, card: 16, page: 16 } as const;
+export const radius = { card: 18, control: 14, tag: 999 } as const;
+export const space = { gap: 14, card: 16, page: 18 } as const;
 export const touch = 48;
 
 // Soft, teal-tinted shadows: a tight one for the edge and a wide one for depth.
 export const shadow = {
-  card: '0 1px 2px rgba(11,59,60,0.05), 0 10px 28px rgba(11,59,60,0.07)',
+  card: '0 1px 2px rgba(11,59,60,0.05)',
   lift: '0 2px 6px rgba(11,59,60,0.06), 0 22px 48px rgba(11,59,60,0.14)',
   teal: '0 8px 20px rgba(14,163,131,0.32)',
   dark: '0 8px 20px rgba(11,59,60,0.28)',
