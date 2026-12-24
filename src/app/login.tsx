@@ -51,7 +51,6 @@ export default function Login() {
 
   return (
     <AuthShell
-      stacked
       onBack={() => router.replace('/language')}
       backLabel="Back to language"
       below={

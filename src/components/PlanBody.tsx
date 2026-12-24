@@ -10,7 +10,7 @@ import {
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Face } from '@/components/Art';
 import { Badge, FLOAT } from '@/components/List';
@@ -46,6 +46,18 @@ export function PlanBody({
   const shownLine = line && lines.includes(line) ? line : lines[0];
   const info = services[shownLine];
   const givesMeds = lines.some((l) => services[l].meds);
+
+  // The parts of the plan, as tabs. Only the parts this person has are offered.
+  const parts: { key: Part; label: string; icon: LucideIcon }[] = [
+    ...(plan ? [{ key: 'careful' as const, label: 'Be careful', icon: ShieldAlert }] : []),
+    ...(plan ? [{ key: 'goals' as const, label: 'Goals', icon: Target }] : []),
+    { key: 'tasks' as const, label: 'Care tasks', icon: ClipboardCheck },
+    ...(givesMeds ? [{ key: 'meds' as const, label: 'Medications', icon: Pill }] : []),
+    ...(plan ? [{ key: 'likes' as const, label: 'Likes', icon: Heart }] : []),
+    ...(plan ? [{ key: 'contacts' as const, label: 'Who to call', icon: UserRound }] : []),
+  ];
+  const [part, setPart] = useState<Part>('careful');
+  const shown = parts.some((p) => p.key === part) ? part : parts[0].key;
 
   return (
     <View style={styles.stack}>
@@ -93,9 +105,36 @@ export function PlanBody({
 
       {lead}
 
+      {/* One part of the plan at a time: slide the tabs sideways to reach the rest. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.partsBleed}
+        contentContainerStyle={styles.parts}
+        accessibilityRole="tablist">
+        {parts.map((p) => {
+          const on = p.key === shown;
+          return (
+            <Tap
+              key={p.key}
+              onPress={() => setPart(p.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={p.label}
+              style={[styles.part, on && styles.partOn]}>
+              <p.icon size={16} color={on ? colors.mint : colors.tealDark} strokeWidth={2.2} />
+              <Text weight="semibold" size={type.helper} color={on ? colors.white : colors.body}>
+                {p.label}
+              </Text>
+            </Tap>
+          );
+        })}
+      </ScrollView>
+
       {plan ? (
         <>
           <Block
+            on={shown === 'careful'}
             icon={ShieldAlert}
             tone="amber"
             title="Be careful about"
@@ -105,7 +144,12 @@ export function PlanBody({
             ))}
           </Block>
 
-          <Block icon={Target} tone="purple" title="Goals" line={count(plan.goals.length, 'goal')}>
+          <Block
+            on={shown === 'goals'}
+            icon={Target}
+            tone="purple"
+            title="Goals"
+            line={count(plan.goals.length, 'goal')}>
             {plan.goals.map((g) => (
               <Line key={g} dot={colors.teal} text={g} />
             ))}
@@ -114,7 +158,12 @@ export function PlanBody({
       ) : null}
 
       {/* The tasks, for one service at a time when the person has more than one */}
-      <Block icon={ClipboardCheck} tone="green" title="Care tasks" line={`${info.name} · ${info.role}`}>
+      <Block
+        on={shown === 'tasks'}
+        icon={ClipboardCheck}
+        tone="green"
+        title="Care tasks"
+        line={`${info.name} · ${info.role}`}>
         {lines.length > 1 ? (
           <View style={styles.tags} accessibilityRole="tablist">
             {lines.map((l) => {
@@ -156,7 +205,7 @@ export function PlanBody({
       </Block>
 
       {givesMeds ? (
-        <Block icon={Pill} tone="blue" title="Medications" line="Given and recorded on the visit">
+        <Block on={shown === 'meds'} icon={Pill} tone="blue" title="Medications" line="Given and recorded on the visit">
           {medsFor(name).map((m) => (
             <Line key={m} dot={colors.teal} text={m} />
           ))}
@@ -166,6 +215,7 @@ export function PlanBody({
       {plan ? (
         <>
           <Block
+            on={shown === 'likes'}
             icon={Heart}
             tone="red"
             title="How they like things"
@@ -175,7 +225,12 @@ export function PlanBody({
             ))}
           </Block>
 
-          <Block icon={UserRound} tone="teal" title="Who to call" line={count(plan.contacts.length, 'contact')}>
+          <Block
+            on={shown === 'contacts'}
+            icon={UserRound}
+            tone="teal"
+            title="Who to call"
+            line={count(plan.contacts.length, 'contact')}>
             {plan.contacts.map((c, i) => (
               <View key={c.name}>
                 {i > 0 ? <View style={styles.rule} /> : null}
@@ -212,22 +267,27 @@ export function PlanBody({
 /** "3 goals", "1 contact". */
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** One part of the plan: an icon, a title, and its lines. */
+type Part = 'careful' | 'goals' | 'tasks' | 'meds' | 'likes' | 'contacts';
+
+/** One part of the plan: an icon, a title, and its lines. It is shown only while its tab is chosen. */
 function Block({
+  on,
   icon,
   tone,
   title,
   line,
   children,
 }: {
+  on: boolean;
   icon: LucideIcon;
   tone: Tone;
   title: string;
   line?: string;
   children: ReactNode;
 }) {
+  if (!on) return null;
   return (
-    <View style={styles.card}>
+    <FadeIn soft style={styles.card}>
       <View style={styles.who}>
         <Badge icon={icon} tone={tone} />
         <View style={{ flex: 1 }}>
@@ -243,7 +303,7 @@ function Block({
       </View>
       <View style={styles.cardRule} />
       {children}
-    </View>
+    </FadeIn>
   );
 }
 
@@ -271,6 +331,21 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: FLOAT,
   },
+  // The tabs run to the edges of the screen, so the next one peeks in and invites a slide.
+  partsBleed: { marginHorizontal: -space.page, flexGrow: 0 },
+  parts: { gap: 8, paddingHorizontal: space.page, paddingVertical: 2 },
+  part: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    height: 42,
+    paddingHorizontal: 14,
+    borderRadius: 21,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  partOn: { backgroundColor: colors.header, borderColor: colors.header },
   cardRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   about: {
     gap: 10,

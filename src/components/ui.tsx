@@ -726,15 +726,16 @@ export function GoChevrons({
         },
       ]}
     >
-      {beats.map((beat, i) => (
+      {(back ? beats.slice(0, 1) : beats).map((beat, i) => (
         <Animated.View
           key={i}
           style={{
             [back ? "marginRight" : "marginLeft"]: i ? -size * 0.42 : 0,
-            opacity: still ? rest[i] : wave.interpolate(beat),
+            // Back is one steady arrow; forward is three that light up in turn.
+            opacity: back ? 1 : still ? rest[i] : wave.interpolate(beat),
           }}
         >
-          <Arrow size={size} color={color} strokeWidth={2.8} />
+          <Arrow size={back ? size + 6 : size} color={color} strokeWidth={back ? 2.6 : 2.8} />
         </Animated.View>
       ))}
     </Animated.View>

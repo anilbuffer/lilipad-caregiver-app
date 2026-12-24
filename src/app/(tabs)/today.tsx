@@ -260,10 +260,7 @@ function NowCard({
   const canStart = isToday && !v.clockIn && !v.daily;
 
   return (
-    // The top card of a small stack: the ends of two more sheets show underneath it.
-    <View style={styles.stack}>
-      <View style={[styles.under, styles.underFar]} />
-      <View style={[styles.under, styles.underNear]} />
+    <View>
       <View style={[styles.now, live && styles.nowLive]}>
         {/* Soft rings in the top right corner, behind everything. */}
         <View style={[styles.ring, styles.ringBig]} pointerEvents="none" />
@@ -499,18 +496,6 @@ const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
   tiles: { flexDirection: 'row', gap: 10, marginTop: 18 },
 
-  stack: { marginBottom: 14 },
-  // The two sheets under the card: each narrower and fainter than the one above it.
-  under: {
-    position: 'absolute',
-    height: 48,
-    borderRadius: 26,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.08)',
-  },
-  underNear: { left: 14, right: 14, bottom: -8, boxShadow: '0 10px 18px -10px rgba(11,59,60,0.2)' },
-  underFar: { left: 30, right: 30, bottom: -16, opacity: 0.7, boxShadow: '0 10px 18px -10px rgba(11,59,60,0.16)' },
   now: {
     backgroundColor: colors.white,
     borderRadius: 26,

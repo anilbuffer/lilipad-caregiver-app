@@ -334,10 +334,7 @@ function VisitBody({ visit: v }: { visit: Visit }) {
       {tab !== 'details' ? null : v.daily ? (
         <DailyCard visit={v} />
       ) : (
-        // The clock card is the top of a small stack: two more dark sheets show under it.
-        <View style={styles.clockStack}>
-          <View style={[styles.clockUnder, styles.clockUnderFar]} />
-          <View style={[styles.clockUnder, styles.clockUnderNear]} />
+        <View>
           <ClockCard visit={v} today={today} now={now} />
         </View>
       )}
@@ -1748,23 +1745,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(14,163,131,0.24)',
   },
 
-  clockStack: { marginBottom: 16 },
-  // Each sheet under the card is narrower and paler than the one above it.
-  clockUnder: { position: 'absolute', height: 52, borderRadius: 26 },
-  clockUnderNear: {
-    left: 14,
-    right: 14,
-    bottom: -9,
-    backgroundColor: '#2A6460',
-    boxShadow: '0 12px 20px -10px rgba(11,59,60,0.35)',
-  },
-  clockUnderFar: {
-    left: 30,
-    right: 30,
-    bottom: -18,
-    backgroundColor: '#7FA5A1',
-    boxShadow: '0 12px 20px -10px rgba(11,59,60,0.25)',
-  },
   clock: {
     padding: 18,
     gap: 14,

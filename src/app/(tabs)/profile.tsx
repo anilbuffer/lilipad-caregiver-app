@@ -74,10 +74,7 @@ export default function Profile() {
   // Who is signed in, as one white card on the dark header.
   const hero = (
     <>
-      {/* The card is the top of a small stack: two paler sheets show under it. */}
       <View style={styles.stack}>
-        <View style={[styles.under, styles.underFar]} />
-        <View style={[styles.under, styles.underNear]} />
         <Tap
           onPress={() => router.navigate('/role')}
           accessibilityLabel={`${me.name}, ${me.title}. Role and access`}
@@ -375,10 +372,7 @@ function Note({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
-  stack: { marginTop: 16, marginBottom: 12 },
-  under: { position: 'absolute', height: 40, borderRadius: 24, backgroundColor: colors.white },
-  underNear: { left: 12, right: 12, bottom: -6, opacity: 0.5 },
-  underFar: { left: 26, right: 26, bottom: -12, opacity: 0.25 },
+  stack: { marginTop: 16, marginBottom: 6 },
   who: {
     flexDirection: 'row',
     alignItems: 'center',

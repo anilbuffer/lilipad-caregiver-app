@@ -234,8 +234,6 @@ export function Sheet({
             { paddingBottom: insets.bottom + 18 },
             { transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [0, 90] }) }] },
           ]}>
-          {/* The edge of one more sheet, showing above this one. */}
-          <View style={styles.sheetBehind} pointerEvents="none" />
           <View style={styles.sheetTop}>
             <View style={styles.grabber} />
             <View style={styles.sheetHead}>
@@ -359,17 +357,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     boxShadow: '0 -14px 44px rgba(8,28,29,0.3)',
-  },
-  // A paler, narrower sheet whose top edge shows just above the real one.
-  sheetBehind: {
-    position: 'absolute',
-    top: -10,
-    left: 18,
-    right: 18,
-    height: 44,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: 'rgba(255,255,255,0.55)',
   },
   // The white head of the sheet, with a hairline where the body begins.
   sheetTop: {
