@@ -501,104 +501,174 @@ function Cross({ x, y, s, opacity = 0.3 }: { x: number; y: number; s: number; op
     <Path
       d={`M${x - s} ${y} H${x + s} M${x} ${y - s} V${y + s}`}
       stroke={colors.mint}
-      strokeWidth={s * 0.7}
+      strokeWidth={s * 0.6}
       strokeLinecap="round"
       opacity={opacity}
     />
   );
 }
 
+/** One ring of lotus petals opening around the logo: the brand's flower, as a faint outline. */
+function Bloom({
+  petals,
+  length,
+  width,
+  turn,
+  opacity,
+}: {
+  petals: number;
+  length: number;
+  width: number;
+  turn: number;
+  opacity: number;
+}) {
+  const cx = 160;
+  const cy = 105;
+  const d = `M${cx} ${cy} C${cx - width} ${cy - length * 0.45} ${cx - width * 0.6} ${cy - length * 0.85} ${cx} ${cy - length} C${cx + width * 0.6} ${cy - length * 0.85} ${cx + width} ${cy - length * 0.45} ${cx} ${cy} Z`;
+  return (
+    <G opacity={opacity}>
+      {Array.from({ length: petals }, (_, n) => (
+        <Path
+          key={n}
+          d={d}
+          fill="none"
+          stroke={colors.mint}
+          strokeWidth={1}
+          strokeLinejoin="round"
+          transform={`rotate(${turn + (360 / petals) * n} ${cx} ${cy})`}
+        />
+      ))}
+    </G>
+  );
+}
+
 /**
- * The picture behind the logo before sign-in, drawn from the work itself: caring for people's
- * health at home. A big, faint heart leans in from the top right, a heartbeat runs across the
- * bottom, a small home with a heart in it sits low on the left, a map pin with a dotted route
- * shows the way from the caregiver to that home, and a few medical crosses are scattered about. Everything is a thin pale line, and the middle is left clear for the logo.
+ * The picture behind the logo before sign-in. It is quiet on purpose, and made of three ideas:
+ *
+ * 1. The brand: the logo's lotus opens behind the badge as two faint rings of petals.
+ * 2. The place: soft map contour lines sweep in from two corners, like a map seen from above.
+ * 3. The work: one fine line near the bottom starts at the caregiver's map pin, runs as a dotted
+ *    route, beats once like a heart in the middle, and ends at the home of the person cared for.
+ *
+ * Everything is a thin pale line on the deep teal, and the middle stays clear for the logo.
  */
 export function HeroArt() {
   return (
     <Svg width="100%" height="100%" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid slice">
       <Defs>
-        <RadialGradient id="h-light" cx="40" cy="10" r="230" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.3} />
+        <RadialGradient id="h-light" cx="30" cy="0" r="240" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.26} />
           <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
         </RadialGradient>
-        <RadialGradient id="h-warm" cx="300" cy="250" r="150" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={colors.coral} stopOpacity={0.16} />
+        <RadialGradient id="h-warm" cx="310" cy="270" r="150" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.coral} stopOpacity={0.14} />
           <Stop offset="1" stopColor={colors.coral} stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id="h-halo" cx="160" cy="105" r="120" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.22} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
         </RadialGradient>
       </Defs>
       <Rect x={-200} y={-100} width={720} height={500} fill="url(#h-light)" />
       <Rect x={-200} y={-100} width={720} height={500} fill="url(#h-warm)" />
+      <Circle cx={160} cy={105} r={120} fill="url(#h-halo)" />
 
-      {/* Care: a large heart leaning in from the top right, with a second line just inside it. */}
-      <Path d={heart(286, 62, 62)} fill={colors.mint} opacity={0.06} />
-      <Path d={heart(286, 62, 62)} fill="none" stroke={colors.mint} strokeWidth={1.3} opacity={0.3} />
-      <Path d={heart(286, 62, 46)} fill="none" stroke={colors.mint} strokeWidth={1} opacity={0.14} />
+      {/* The place: map contour lines from the top right and the bottom left corners. */}
+      {[52, 84, 116, 148].map((r, n) => (
+        <Ellipse
+          key={`a${r}`}
+          cx={318}
+          cy={6}
+          rx={r}
+          ry={r * 0.68}
+          fill="none"
+          stroke={colors.mint}
+          strokeWidth={1}
+          opacity={0.13 - n * 0.025}
+          transform="rotate(-24 318 6)"
+        />
+      ))}
+      {[46, 76, 106].map((r, n) => (
+        <Ellipse
+          key={`b${r}`}
+          cx={-4}
+          cy={300}
+          rx={r}
+          ry={r * 0.6}
+          fill="none"
+          stroke={colors.mint}
+          strokeWidth={1}
+          opacity={0.11 - n * 0.025}
+          transform="rotate(-18 -4 300)"
+        />
+      ))}
 
-      {/* Home care: a small house with a heart inside, low on the left. */}
-      <Path d="M18 186 L44 162 L70 186 V214 Q70 218 66 218 H22 Q18 218 18 214 Z" fill={colors.mint} opacity={0.06} />
+      {/* The brand: the lotus opening behind the logo. */}
+      <Bloom petals={8} length={100} width={28} turn={0} opacity={0.13} />
+      <Bloom petals={8} length={76} width={22} turn={22.5} opacity={0.09} />
+
+      {/* The work: pin, dotted route, one heartbeat, dotted route, home. */}
       <Path
-        d="M12 190 L44 160 L76 190 M18 186 V214 Q18 218 22 218 H66 Q70 218 70 214 V186"
-        fill="none"
-        stroke={colors.mint}
-        strokeWidth={1.3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        opacity={0.3}
-      />
-      <Path d={heart(44, 199, 8)} fill={colors.coral} opacity={0.75} />
-
-      {/*
-        The distance from the caregiver to the person's home: a map pin for the caregiver, a dotted
-        route down to the house, and a dotted ring around the house for the clock-in area.
-      */}
-      <Circle
-        cx={44}
-        cy={192}
-        r={46}
-        fill="none"
-        stroke={colors.mint}
-        strokeWidth={1}
-        strokeDasharray="2 5"
-        opacity={0.2}
-      />
-      <Path
-        d="M96 84 C132 108 40 112 62 148"
-        fill="none"
+        d="M44 226 H112 M214 226 H266"
         stroke={colors.mint}
         strokeWidth={1.4}
         strokeLinecap="round"
         strokeDasharray="1 6"
+        opacity={0.42}
+      />
+      <Path
+        d="M116 226 h10 l6 -6 l6 6 h10 l7 -30 l10 50 l8 -28 l5 8 h12 l6 -6 l6 6 h8"
+        fill="none"
+        stroke={colors.mint}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
         opacity={0.4}
       />
-      <Circle cx={62} cy={150} r={2.6} fill={colors.mint} opacity={0.45} />
-      <Ellipse cx={96} cy={85} rx={7} ry={2.4} fill={colors.mint} opacity={0.14} />
-      <Path d="M96 84 C84 71 86 56 96 56 C106 56 108 71 96 84 Z" fill={colors.mint} opacity={0.1} />
+      {/* The caregiver's pin, standing on the line. */}
+      <Ellipse cx={34} cy={227} rx={7} ry={2.2} fill={colors.mint} opacity={0.16} />
+      <Path d="M34 226 C23 213 25 199 34 199 C43 199 45 213 34 226 Z" fill={colors.mint} opacity={0.12} />
       <Path
-        d="M96 84 C84 71 86 56 96 56 C106 56 108 71 96 84 Z"
+        d="M34 226 C23 213 25 199 34 199 C43 199 45 213 34 226 Z"
         fill="none"
         stroke={colors.mint}
         strokeWidth={1.3}
         strokeLinejoin="round"
-        opacity={0.34}
+        opacity={0.5}
       />
-      <Circle cx={96} cy={66.5} r={3.2} fill={colors.mint} opacity={0.4} />
-
-      {/* Health: one heartbeat running across the bottom, edge to edge. */}
-      <Path
-        d="M-300 226 H112 l7 -7 l7 7 h12 l8 -34 l11 58 l9 -34 l6 10 h16 l7 -7 l7 7 H640"
+      <Circle cx={34} cy={209.5} r={3} fill={colors.mint} opacity={0.6} />
+      {/* The home, with the clock-in area as a dotted ring around it. */}
+      <Circle
+        cx={286}
+        cy={212}
+        r={30}
         fill="none"
         stroke={colors.mint}
-        strokeWidth={1.6}
+        strokeWidth={1}
+        strokeDasharray="1 5"
+        strokeLinecap="round"
+        opacity={0.26}
+      />
+      <Path
+        d="M272 206 L286 193 L300 206 V222 Q300 226 296 226 H276 Q272 226 272 222 Z"
+        fill={colors.mint}
+        opacity={0.1}
+      />
+      <Path
+        d="M267 209 L286 192 L305 209 M272 205 V222 Q272 226 276 226 H296 Q300 226 300 222 V205"
+        fill="none"
+        stroke={colors.mint}
+        strokeWidth={1.3}
         strokeLinecap="round"
         strokeLinejoin="round"
-        opacity={0.34}
+        opacity={0.5}
       />
+      <Path d={heart(286, 214, 5.2)} fill={colors.coral} opacity={0.85} />
 
-      {/* A few medical crosses and a small warm heart, scattered where there is room. */}
-      <Cross x={262} y={186} s={5} opacity={0.3} />
-      <Cross x={112} y={30} s={4} opacity={0.2} />
-      <Path d={heart(232, 150, 5)} fill={gold} opacity={0.8} />
+      {/* Two small medical crosses and a speck of gold, far from the logo. */}
+      <Cross x={46} y={84} s={5} opacity={0.22} />
+      <Cross x={270} y={150} s={4} opacity={0.2} />
+      <Circle cx={248} cy={64} r={1.8} fill={gold} opacity={0.8} />
     </Svg>
   );
 }
