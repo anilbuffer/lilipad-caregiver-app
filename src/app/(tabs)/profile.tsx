@@ -7,6 +7,7 @@ import {
   CloudUpload,
   Globe,
   CalendarCheck,
+  Check,
   GraduationCap,
   Hourglass,
   Lock,
@@ -20,7 +21,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAlerts } from '@/alerts';
-import { Badge, Chevron, DoneMark, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Chevron, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { CardArt } from '@/components/OnboardingArt';
@@ -253,28 +254,25 @@ export default function Profile() {
       </Text>
 
       <Sheet open={panel === 'appearance'} onClose={close} title="Appearance">
-        <Group>
-          <ListRow title="Light" right={<DoneMark />} />
-          <ListRow title="Dark" line="Not available yet" />
-        </Group>
+        <Choices
+          value="light"
+          options={[
+            { key: 'light', name: 'Light', line: 'Easy to read in a bright room' },
+            { key: 'dark', name: 'Dark', line: 'Not available yet', off: true },
+          ]}
+        />
         <Note>LiliPad OS uses its light look for now, so it stays easy to read in a bright room.</Note>
       </Sheet>
 
       <Sheet open={panel === 'language'} onClose={close} title="Language">
-        <Group>
-          {languages.map((l) => (
-            <ListRow
-              key={l.code}
-              title={l.name}
-              right={l.code === language ? <DoneMark /> : null}
-              onPress={() => {
-                saveLanguage(l.code);
-                setLanguage(l.code);
-              }}
-              label={`${l.name}${l.code === language ? ', chosen' : ''}`}
-            />
-          ))}
-        </Group>
+        <Choices
+          value={language}
+          options={languages.map((l) => ({ key: l.code, name: l.name, line: LANGUAGE_NAMES[l.code] }))}
+          onChange={(code) => {
+            saveLanguage(code);
+            setLanguage(code);
+          }}
+        />
         <Note>Your choice is saved on this phone. The screens are in English only in this demo.</Note>
       </Sheet>
 
@@ -348,6 +346,63 @@ export default function Profile() {
         <Note>In an emergency call 911 first, then your agency. The office number here is made up for the demo.</Note>
       </Sheet>
     </Screen>
+  );
+}
+
+/** Each language's name in English, shown small under its own name. */
+const LANGUAGE_NAMES: Record<LanguageCode, string> = {
+  en: 'English',
+  es: 'Spanish',
+  fr: 'French',
+  de: 'German',
+  ar: 'Arabic',
+  pt: 'Portuguese',
+};
+
+/**
+ * Pick one from a short list: a single card with a hairline between the rows and a round mark at
+ * the end of each. The chosen row has a soft teal wash and a filled mark. Nothing here leads to
+ * another screen, so there are no arrows.
+ */
+function Choices<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { key: T; name: string; line?: string; off?: boolean }[];
+  value: T;
+  onChange?: (next: T) => void;
+}) {
+  return (
+    <View style={styles.choices} accessibilityRole="radiogroup">
+      {options.map((o, i) => {
+        const on = o.key === value;
+        return (
+          <Tap
+            key={o.key}
+            onPress={o.off || !onChange ? undefined : () => onChange(o.key)}
+            disabled={o.off}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on, disabled: !!o.off }}
+            accessibilityLabel={`${o.name}${o.line ? `, ${o.line}` : ''}`}
+            style={[styles.choice, i > 0 && styles.choiceRule, on && styles.choiceOn, o.off && { opacity: 0.5 }]}>
+            <View style={styles.choiceText}>
+              <Text weight="semibold" size={16} color={colors.text} style={styles.choiceName}>
+                {o.name}
+              </Text>
+              {o.line && o.line !== o.name ? (
+                <Text size={type.label} color={colors.secondary}>
+                  {o.line}
+                </Text>
+              ) : null}
+            </View>
+            <View style={[styles.radio, on && styles.radioOn]}>
+              {on ? <Check size={14} color={colors.white} strokeWidth={3.2} /> : null}
+            </View>
+          </Tap>
+        );
+      })}
+    </View>
   );
 }
 
@@ -430,6 +485,37 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.24)',
   },
+  choices: {
+    borderRadius: 24,
+    overflow: 'hidden',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.06)',
+  },
+  choice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 60,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  choiceRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  choiceOn: { backgroundColor: colors.tealSoft },
+  // Every name starts at the same edge, whichever way its own script runs.
+  choiceText: { flex: 1, gap: 1, alignItems: 'flex-start' },
+  choiceName: { writingDirection: 'ltr', textAlign: 'left' },
+  radio: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+  },
+  radioOn: { borderColor: colors.teal, backgroundColor: colors.teal },
   count: {
     minWidth: 22,
     height: 22,

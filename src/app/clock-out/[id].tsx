@@ -6,7 +6,6 @@ import {
   Clock,
   Home,
   Hourglass,
-  LogIn,
   MapPin,
   NotebookPen,
   Paperclip,
@@ -16,7 +15,8 @@ import {
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 
-import { Button, Card, FadeIn, Message, prefersReducedMotion, Screen, Tap, Text } from '@/components/ui';
+import { Badge, DoneMark, FLOAT, Group, ListRow, SectionLabel } from '@/components/List';
+import { Button, Card, FadeIn, Message, prefersReducedMotion, Screen, softWhite, Tap, Text } from '@/components/ui';
 import { asHours, Avatar, useNowMinutes } from '@/components/visit';
 import { MapArt, Row, Status } from '@/components/VisitFlow';
 import { formatDay, formatTime, type Visit } from '@/data/mock';
@@ -86,11 +86,64 @@ function Flow({ visit: v }: { visit: Visit }) {
 
   if (!done) {
     const ready = located === true && gate.ok;
-    return (
-      <Screen back eyebrow={formatDay(v.day)} title="Clock out" intro="Check the details, then finish your visit.">
-        <FadeIn style={styles.stack}>
-          <MapArt address={v.address} on={located === true} />
+    const tasks = v.adls?.length ?? 0;
 
+    // The time worked, large, on the header: the one number this screen is about.
+    const hero = (
+      <View style={styles.total}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text weight="bold" size={11} color={colors.mint} style={styles.caps}>
+            Total time
+          </Text>
+          <Text weight="bold" size={36} color={colors.white} style={styles.totalValue}>
+            {worked}
+          </Text>
+          <Text weight="medium" size={type.helper} color={softWhite}>
+            {v.clockIn ?? '—'} → {formatTime(now)}
+          </Text>
+        </View>
+        <View style={styles.totalWho}>
+          <View style={styles.ring}>
+            <Avatar name={v.client} size={52} />
+          </View>
+          <Text weight="semibold" size={type.label} color={colors.white} numberOfLines={1}>
+            {v.client.split(' ')[0]}
+          </Text>
+        </View>
+      </View>
+    );
+
+    return (
+      <Screen
+        back
+        art="bloom"
+        eyebrow={formatDay(v.day)}
+        title="Clock out"
+        hero={hero}
+        footer={
+          <View style={styles.foot}>
+            <Text size={type.label} color={colors.secondary} style={styles.center}>
+              {!gate.ok
+                ? gate.line
+                : ready
+                  ? 'You can do this once. The time cannot be changed afterwards.'
+                  : 'Clock out unlocks when location is on.'}
+            </Text>
+            <Button
+              label="Clock out"
+              icon={Square}
+              kind="danger"
+              disabled={!ready}
+              onPress={() => {
+                clockOut(v.id);
+                setDone(true);
+              }}
+            />
+          </View>
+        }>
+        {/* Where the visit is and whether the phone's location is on, as one card. */}
+        <View style={styles.where}>
+          <MapArt address={v.address} on={located === true} />
           <Status
             ok={located === true}
             wait={located === null}
@@ -103,40 +156,6 @@ function Flow({ visit: v }: { visit: Visit }) {
                   : 'Turn on location so the app can check where you are.'
             }
           />
-
-          <Card style={styles.rows}>
-            <View style={styles.doneClient}>
-              <Avatar name={v.client} size={44} />
-              <View style={{ flex: 1 }}>
-                <Text weight="bold" size={type.cardTitle} color={colors.text} numberOfLines={1}>
-                  {v.client}
-                </Text>
-                <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-                  {v.address}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.rule} />
-            <Row icon={LogIn} label="Clock in" value={v.clockIn ?? '—'} />
-            <View style={styles.rule} />
-            <Row icon={Clock} label="Current time" value={formatTime(now)} />
-            <View style={styles.rule} />
-            <Row icon={Hourglass} label="Total time" value={worked} />
-            <View style={styles.rule} />
-            <Row icon={NotebookPen} label="Visit note" value={noted ? 'Saved' : 'Not added'} done={noted} />
-          </Card>
-
-          {noted ? null : (
-            <Tap
-              onPress={() => router.navigate({ pathname: '/visit-notes/[id]', params: { id: v.id } })}
-              accessibilityRole="link"
-              style={styles.link}>
-              <Text weight="semibold" size={type.body} color={colors.tealDark} style={styles.underline}>
-                Add a visit note first
-              </Text>
-            </Tap>
-          )}
-
           {located === false ? (
             <Button
               label="Turn on location"
@@ -145,25 +164,26 @@ function Flow({ visit: v }: { visit: Visit }) {
               onPress={async () => setLocated((await askForLocation()).granted)}
             />
           ) : null}
+        </View>
 
-          <Button
-            label="Clock out"
-            icon={Square}
-            kind="danger"
-            disabled={!ready}
-            onPress={() => {
-              clockOut(v.id);
-              setDone(true);
-            }}
+        {/* The two things worth a look before leaving. Each row opens where it is filled in. */}
+        <SectionLabel>Before you go</SectionLabel>
+        <Group>
+          <ListRow
+            left={<Badge icon={NotebookPen} tone={noted ? 'green' : 'amber'} />}
+            title="Visit note"
+            line={noted ? 'Saved' : 'Not added yet. Tap to write it'}
+            right={noted ? <DoneMark /> : null}
+            onPress={() => router.navigate({ pathname: '/visit-notes/[id]', params: { id: v.id } })}
           />
-          <Text size={type.helper} color={colors.secondary} style={styles.center}>
-            {!gate.ok
-              ? gate.line
-              : ready
-                ? 'You can do this once. The time cannot be changed afterwards.'
-                : 'Clock out unlocks when location is on.'}
-          </Text>
-        </FadeIn>
+          <ListRow
+            left={<Badge icon={ClipboardCheck} tone={tasks ? 'green' : 'amber'} />}
+            title="Care tasks"
+            line={tasks ? `${tasks} recorded` : 'None recorded yet. Tap to add'}
+            right={tasks ? <DoneMark /> : null}
+            onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
+          />
+        </Group>
       </Screen>
     );
   }
@@ -258,6 +278,31 @@ function Medal() {
 
 const styles = StyleSheet.create({
   stack: { gap: space.gap },
+  caps: { textTransform: 'uppercase', letterSpacing: 1.2 },
+  total: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  totalValue: { letterSpacing: -1, lineHeight: 42, fontVariant: ['tabular-nums'] },
+  totalWho: { alignItems: 'center', gap: 5, maxWidth: 84 },
+  ring: { padding: 3, borderRadius: 32, backgroundColor: 'rgba(255,255,255,0.22)' },
+  where: {
+    padding: 8,
+    gap: 8,
+    borderRadius: 28,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
+  },
+  foot: { gap: 8 },
   center: { textAlign: 'center' },
 
   doneClient: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },

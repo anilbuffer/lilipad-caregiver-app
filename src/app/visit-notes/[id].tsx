@@ -8,6 +8,7 @@ import {
   Images,
   NotebookPen,
   Paperclip,
+  Plus,
   Sparkles,
   X,
   type LucideIcon,
@@ -15,7 +16,8 @@ import {
 import { useEffect, useState } from 'react';
 import { Image, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, FadeIn, Message, Screen, Tap, Text } from '@/components/ui';
+import { Badge, FLOAT, ListRow } from '@/components/List';
+import { Button, FadeIn, Message, Screen, softWhite, Tap, Text } from '@/components/ui';
 import { Avatar } from '@/components/visit';
 import { formatDay, formatRange, type Attachment, type Visit } from '@/data/mock';
 import { useStore } from '@/store';
@@ -59,51 +61,37 @@ function Form({ visit: v }: { visit: Visit }) {
     return () => clearTimeout(timer);
   }, [saved, router, v.id]);
 
+  const addPhrase = (phrase: string) => {
+    const next = (note.trim() ? `${note.trim()} ${phrase}` : phrase).slice(0, NOTE_LIMIT);
+    setNote(next);
+    setSaved(false);
+  };
+
+  // Who the note is about, on the header.
+  const hero = (
+    <View style={styles.who}>
+      <View style={styles.ring}>
+        <Avatar name={v.client} size={46} />
+      </View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text weight="bold" size={17} color={colors.white} numberOfLines={1}>
+          {v.client}
+        </Text>
+        <Text size={type.helper} color={softWhite} numberOfLines={1}>
+          {formatRange(v)} · {v.service}
+        </Text>
+      </View>
+    </View>
+  );
+
   return (
-    <Screen back eyebrow={formatDay(v.day)} title="Visit notes" intro="Add notes about this visit, then save.">
-      <FadeIn style={styles.stack}>
-        <Card style={styles.client}>
-          <Avatar name={v.client} size={48} />
-          <View style={{ flex: 1 }}>
-            <Text weight="bold" size={type.cardTitle} color={colors.text} numberOfLines={1}>
-              {v.client}
-            </Text>
-            <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-              {formatRange(v)} · {v.service}
-            </Text>
-          </View>
-        </Card>
-
-        <Card style={styles.card}>
-          <View style={styles.labelRow}>
-            <NotebookPen size={16} color={colors.tealDark} />
-            <Text weight="semibold" size={type.body} color={colors.text} style={{ flex: 1 }}>
-              Notes
-            </Text>
-            <Text size={type.label} color={note.length >= NOTE_LIMIT ? colors.danger : colors.secondary}>
-              {note.length}/{NOTE_LIMIT}
-            </Text>
-          </View>
-          <NoteBox
-            value={note}
-            onChangeText={(text) => {
-              setNote(text);
-              setSaved(false);
-            }}
-          />
-          <Text size={type.label} color={colors.secondary}>
-            Write what you did and how the client was. Your agency can read this note.
-          </Text>
-        </Card>
-
-        <Attachments
-          files={files}
-          onChange={(next) => {
-            setFiles(next);
-            setSaved(false);
-          }}
-        />
-
+    <Screen
+      back
+      art="bloom"
+      eyebrow={formatDay(v.day)}
+      title="Visit notes"
+      hero={hero}
+      footer={
         <Button
           label={saved ? 'Saved' : 'Save notes'}
           icon={saved ? Check : undefined}
@@ -115,19 +103,88 @@ function Form({ visit: v }: { visit: Visit }) {
             setSaved(true);
           }}
         />
-        <Tap
-          onPress={() => router.navigate({ pathname: '/notes', params: { visit: v.id } })}
-          accessibilityRole="link"
-          style={styles.link}>
-          <Sparkles size={15} color={colors.tealDark} />
-          <Text weight="semibold" size={type.helper} color={colors.tealDark}>
-            Write it with the AI coach instead
+      }>
+      <View style={styles.card}>
+        <View style={styles.head}>
+          <Badge icon={NotebookPen} tone="purple" />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="bold" size={17} color={colors.text} style={styles.title}>
+              What happened today?
+            </Text>
+            <Text size={type.helper} color={colors.secondary}>
+              Your agency can read this note.
+            </Text>
+          </View>
+        </View>
+        <NoteBox
+          value={note}
+          onChangeText={(text) => {
+            setNote(text);
+            setSaved(false);
+          }}
+        />
+        {/* How much room is left, as a thin bar and a count. */}
+        <View style={styles.room}>
+          <View style={styles.roomTrack}>
+            <View
+              style={[
+                styles.roomFill,
+                { width: `${(note.length / NOTE_LIMIT) * 100}%` },
+                note.length >= NOTE_LIMIT && { backgroundColor: colors.danger },
+              ]}
+            />
+          </View>
+          <Text weight="medium" size={type.label} color={note.length >= NOTE_LIMIT ? colors.danger : colors.secondary}>
+            {note.length}/{NOTE_LIMIT}
           </Text>
-        </Tap>
-      </FadeIn>
+        </View>
+        {/* Common lines, added with one tap. */}
+        <Text weight="bold" size={11} color={colors.secondary} style={styles.caps}>
+          Quick add
+        </Text>
+        <View style={styles.phrases}>
+          {PHRASES.map((phrase) => (
+            <Tap
+              key={phrase}
+              onPress={() => addPhrase(phrase)}
+              disabled={note.length >= NOTE_LIMIT}
+              accessibilityLabel={`Add: ${phrase}`}
+              style={styles.phrase}
+              pressedStyle={{ backgroundColor: colors.tealSoft }}>
+              <Plus size={13} color={colors.tealDark} strokeWidth={2.6} />
+              <Text weight="medium" size={type.helper} color={colors.body}>
+                {phrase}
+              </Text>
+            </Tap>
+          ))}
+        </View>
+      </View>
+
+      <Attachments
+        files={files}
+        onChange={(next) => {
+          setFiles(next);
+          setSaved(false);
+        }}
+      />
+
+      <ListRow
+        left={<Badge icon={Sparkles} tone="amber" />}
+        title="Write it with the AI coach"
+        line="Get help with the wording"
+        onPress={() => router.navigate({ pathname: '/notes', params: { visit: v.id } })}
+      />
     </Screen>
   );
 }
+
+/** Short lines a caregiver often writes, offered as one-tap starts. Examples for the demo. */
+const PHRASES = [
+  'In good spirits today.',
+  'Ate and drank well.',
+  'Took medications as reminded.',
+  'No changes to report.',
+];
 
 /**
  * Photos and files for the note: take a photo, choose from the gallery, or add a document. What is
@@ -192,23 +249,22 @@ function Attachments({ files, onChange }: { files: Attachment[]; onChange: (next
   };
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.labelRow}>
-        <Paperclip size={16} color={colors.tealDark} />
-        <Text weight="semibold" size={type.body} color={colors.text} style={{ flex: 1 }}>
-          Add photos{' '}
-          <Text size={type.helper} color={colors.secondary}>
-            (optional)
+    <View style={styles.card}>
+      <View style={styles.head}>
+        <Badge icon={Paperclip} tone="blue" />
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight="bold" size={17} color={colors.text} style={styles.title}>
+            Photos and files
           </Text>
-        </Text>
-        <Text size={type.label} color={colors.secondary}>
-          {files.length}/{ATTACH_LIMIT}
-        </Text>
+          <Text size={type.helper} color={colors.secondary}>
+            Optional · {files.length} of {ATTACH_LIMIT} added
+          </Text>
+        </View>
       </View>
 
       <View style={styles.pickers}>
         <Picker icon={Camera} label="Take photo" onPress={takePhoto} disabled={full} />
-        <Picker icon={Images} label="Choose from gallery" onPress={fromGallery} disabled={full} />
+        <Picker icon={Images} label="From gallery" onPress={fromGallery} disabled={full} />
         <Picker icon={FileText} label="Add document" onPress={addDocument} disabled={full} />
       </View>
 
@@ -242,7 +298,7 @@ function Attachments({ files, onChange }: { files: Attachment[]; onChange: (next
           ))}
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -298,9 +354,46 @@ function NoteBox({ value, onChangeText }: { value: string; onChangeText: (text: 
 const styles = StyleSheet.create({
   stack: { gap: space.gap },
   center: { textAlign: 'center' },
-  client: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  card: { padding: space.card, gap: 10 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  caps: { textTransform: 'uppercase', letterSpacing: 1.2, marginTop: 2 },
+  who: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+    padding: 12,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  ring: { padding: 3, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.22)' },
+  card: {
+    padding: space.card,
+    gap: 12,
+    borderRadius: 24,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
+  },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  title: { letterSpacing: -0.2 },
+  room: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  roomTrack: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: colors.border },
+  roomFill: { height: 4, borderRadius: 2, backgroundColor: colors.teal },
+  phrases: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  phrase: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 36,
+    paddingLeft: 10,
+    paddingRight: 13,
+    borderRadius: 18,
+    backgroundColor: colors.fill,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   note: {
     ...noOutline,
     minHeight: 150,
@@ -319,10 +412,10 @@ const styles = StyleSheet.create({
   pickers: { flexDirection: 'row', gap: 8 },
   picker: {
     flex: 1,
-    minHeight: 92,
+    minHeight: 96,
     gap: 8,
     padding: 10,
-    borderRadius: 16,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.fill,
@@ -330,9 +423,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   pickerIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.tealSoft,
@@ -351,12 +444,4 @@ const styles = StyleSheet.create({
   thumb: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.border },
   thumbDoc: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft },
   remove: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  link: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: 12,
-  },
 });
