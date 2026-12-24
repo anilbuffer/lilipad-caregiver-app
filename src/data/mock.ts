@@ -445,6 +445,13 @@ export function buildCredentials(today: Date): Credential[] {
       status: 'Renew soon',
       tone: 'amber',
     },
+    {
+      id: 'evaluation',
+      name: 'Annual evaluation',
+      detail: `Due ${formatShortDay(addDays(today, 14))}, ${addDays(today, 14).getFullYear()}`,
+      status: 'Due soon',
+      tone: 'amber',
+    },
   ];
 }
 

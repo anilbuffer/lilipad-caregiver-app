@@ -1,9 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Tabs } from 'expo-router';
-import { CalendarClock, ClipboardList, Ellipsis, House, type LucideIcon } from 'lucide-react-native';
+import { Bell, CalendarClock, CircleUserRound, ClipboardList, Ellipsis, House, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { useAlerts } from '@/alerts';
 import { prefersReducedMotion, Text } from '@/components/ui';
 import { useStore } from '@/store';
 import { colors, fonts, headerGradient, noOutline } from '@/theme';
@@ -13,12 +14,15 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 const icons: Record<string, LucideIcon> = {
   today: House,
   schedule: CalendarClock,
+  alerts: Bell,
   'care-plan': ClipboardList,
-  more: Ellipsis,
+  profile: CircleUserRound,
 };
 
 export default function TabLayout() {
   const { timesToFix } = useStore();
+  // Late clock times and unread office messages, as the number on the Alerts tab.
+  const { badge } = useAlerts();
 
   return (
     <Tabs
@@ -37,8 +41,9 @@ export default function TabLayout() {
       }}>
       <Tabs.Screen name="today" options={{ title: 'Today' }} />
       <Tabs.Screen name="schedule" options={{ title: 'Schedule' }} />
+      <Tabs.Screen name="alerts" options={{ title: 'Alerts', tabBarBadge: badge || undefined }} />
       <Tabs.Screen name="care-plan" options={{ title: 'Care Plan' }} />
-      <Tabs.Screen name="more" options={{ title: 'More', tabBarBadge: timesToFix.length || undefined }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarBadge: timesToFix.length || undefined }} />
     </Tabs>
   );
 }

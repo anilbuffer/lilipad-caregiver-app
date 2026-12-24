@@ -52,6 +52,9 @@ type Store = {
   /** Takes an open visit off the list without answering it. */
   hideOpenVisit: (id: string) => void;
   showHiddenOpenVisits: () => void;
+  /** Ids of office messages this caregiver has opened. */
+  readMessages: string[];
+  readMessage: (id: string) => void;
   /** False while the phone has no connection. */
   online: boolean;
   /** True for a moment after the connection comes back, while waiting changes are sent. */
@@ -148,6 +151,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [allOpen, requested],
   );
+  const [readMessages, setReadMessages] = useState<string[]>([]);
+  const readMessage = useCallback(
+    (id: string) => setReadMessages((list) => (list.includes(id) ? list : [...list, id])),
+    [],
+  );
   const declineOpenVisit = useCallback((id: string) => setDeclined((list) => [...list, id]), []);
   const hideOpenVisit = useCallback((id: string) => setHidden((list) => [...list, id]), []);
   const showHiddenOpenVisits = useCallback(() => setHidden([]), []);
@@ -210,6 +218,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       declineOpenVisit,
       hideOpenVisit,
       showHiddenOpenVisits,
+      readMessages,
+      readMessage,
       online,
       syncing: online && waiting,
       pendingSync: visits.filter((v) => v.pendingSync),
@@ -233,6 +243,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     declineOpenVisit,
     hideOpenVisit,
     showHiddenOpenVisits,
+    readMessages,
+    readMessage,
     online,
     waiting,
     clockIn,
