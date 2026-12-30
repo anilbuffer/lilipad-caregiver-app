@@ -1753,3 +1753,173 @@ export function HeroGlow() {
     </Svg>
   );
 }
+
+/**
+ * The picture behind the title of a signed-in screen, drawn like the welcome slides so the inside
+ * of the app looks like the door into it. The left side stays almost empty, because the title
+ * sits there. `schedule` is the sunrise and the road with the day's visits; `visits` is the heart
+ * with its finished tasks and the heartbeat.
+ */
+export function HeaderScene({ name }: { name: 'schedule' | 'visits' }) {
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 360 220" preserveAspectRatio="xMaxYMin slice">
+      <G transform="translate(0 -16)">{name === 'schedule' ? <ScheduleScene /> : <VisitsScene />}</G>
+    </Svg>
+  );
+}
+
+function ScheduleScene() {
+  return (
+    <>
+      <Defs>
+        <LinearGradient id="hs-far" x1="0" y1="52" x2="0" y2="92" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor="#167068" stopOpacity={1} />
+          <Stop offset="1" stopColor="#167068" stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id="hs-near" x1="0" y1="62" x2="0" y2="96" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor="#0A3A3A" stopOpacity={1} />
+          <Stop offset="1" stopColor="#0A3A3A" stopOpacity={0} />
+        </LinearGradient>
+        <RadialGradient id="hs-sun" cx="40%" cy="30%" r="80%">
+          <Stop offset="0" stopColor="#FFFBEF" />
+          <Stop offset="1" stopColor="#FFC56B" />
+        </RadialGradient>
+      </Defs>
+      <Stars
+        points={[
+          [150, 14, 1],
+          [186, 30, 1.1],
+          [252, 12, 1],
+          [128, 44, 0.9],
+        ]}
+      />
+      <Glow id="hs-glow" x={212} y={58} r={78} color="#FFC56B" strength={0.42} />
+      <Beams id="hs-rays" x={212} y={60} from={-165} to={-15} count={8} length={74} color="#FFE2B0" opacity={0.1} />
+      <Circle cx={212} cy={60} r={20} fill="#FFE2B0" opacity={0.22} />
+      <Circle cx={212} cy={60} r={14} fill="url(#hs-sun)" />
+      <Cloud x={254} y={40} s={0.3} opacity={0.2} />
+      <Cloud x={162} y={50} s={0.24} opacity={0.14} />
+      <Path
+        d="M236 24 q3 -3.5 6 0 q3 -3.5 6 0"
+        stroke={white}
+        strokeOpacity={0.55}
+        strokeWidth={1.1}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Path
+        d="M226 34 q2 -2.5 4 0 q2 -2.5 4 0"
+        stroke={white}
+        strokeOpacity={0.4}
+        strokeWidth={1}
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* A low ridge that fades away at both ends, so it never meets the controls below */}
+      <Path d="M118 92 Q150 60 186 68 Q214 76 240 60 Q268 46 304 92 Z" fill="url(#hs-far)" />
+      <Pine x={252} y={60} h={7} fill="#0E4F4B" />
+      <Pine x={260} y={62} h={5} fill="#0E4F4B" />
+      <Path d="M130 96 Q170 70 206 78 Q236 84 258 72 Q280 66 296 96 Z" fill="url(#hs-near)" />
+      <Pin id="hs-p2" x={176} y={72} s={0.2} from="#B4F7E0" to="#0B8F73" />
+      <Pin id="hs-p1" x={236} y={80} s={0.27} from="#FFD3C2" to={colors.coral} tick />
+      <Sparkle x={272} y={66} s={3} color="#FFE2B0" opacity={0.8} />
+    </>
+  );
+}
+
+function VisitsScene() {
+  const beat = 'M120 82 H178 l5 -9 l6 19 l6 -31 l7 36 l5 -15 H236 l4 -6 l5 12 l4 -6 H300';
+  return (
+    <>
+      <Defs>
+        <RadialGradient id="hv-heart" cx="34%" cy="26%" r="90%">
+          <Stop offset="0" stopColor="#FFE1D6" />
+          <Stop offset="0.45" stopColor={colors.coral} />
+          <Stop offset="1" stopColor="#B9503A" />
+        </RadialGradient>
+        <RadialGradient id="hv-moon" cx="35%" cy="30%" r="80%">
+          <Stop offset="0" stopColor="#B4F7E0" />
+          <Stop offset="1" stopColor="#0B8F73" />
+        </RadialGradient>
+        <LinearGradient id="hv-beat" x1="120" y1="0" x2="300" y2="0" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0} />
+          <Stop offset="0.3" stopColor={colors.mint} stopOpacity={1} />
+          <Stop offset="0.75" stopColor={colors.mint} stopOpacity={1} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      <Stars
+        points={[
+          [146, 14, 1],
+          [176, 34, 1.1],
+          [262, 12, 1],
+          [128, 50, 0.9],
+        ]}
+      />
+      <Glow id="hv-glow" x={212} y={46} r={76} color={colors.coral} strength={0.4} />
+      <Beams id="hv-rays" x={212} y={46} from={0} to={330} count={12} length={70} color="#FFD3C2" opacity={0.06} />
+      <Circle cx={212} cy={46} r={36} stroke={white} strokeOpacity={0.12} strokeWidth={1} fill="none" />
+      <Ellipse
+        cx={212}
+        cy={48}
+        rx={52}
+        ry={18}
+        transform="rotate(-16 212 48)"
+        stroke={white}
+        strokeOpacity={0.32}
+        strokeWidth={1}
+        strokeDasharray="2 5"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Path d={heart(212, 47, 19)} fill="url(#hv-heart)" />
+      <Path d={heart(212, 47, 19)} stroke={white} strokeOpacity={0.55} strokeWidth={1} fill="none" />
+      <Path
+        d="M204.5 46 l5.2 5.2 l9.8 -11.4"
+        stroke={white}
+        strokeWidth={3.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      {(
+        [
+          [164, 60, 5.5],
+          [258, 30, 5],
+          [256, 64, 6],
+        ] as const
+      ).map(([x, y, r]) => (
+        <G key={x}>
+          <Circle cx={x} cy={y} r={r * 1.7} fill={colors.mint} opacity={0.16} />
+          <Circle cx={x} cy={y} r={r} fill="url(#hv-moon)" stroke={white} strokeWidth={1.1} />
+          <Path
+            d={`M${x - r * 0.4} ${y} l${r * 0.3} ${r * 0.3} l${r * 0.55} ${-r * 0.62}`}
+            stroke={white}
+            strokeWidth={r * 0.24}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </G>
+      ))}
+      <Path
+        d={beat}
+        stroke="url(#hv-beat)"
+        strokeOpacity={0.3}
+        strokeWidth={5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <Path
+        d={beat}
+        stroke="url(#hv-beat)"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <Sparkle x={178} y={22} s={4} color={gold} opacity={0.95} />
+    </>
+  );
+}

@@ -22,19 +22,8 @@ import { Animated, Platform, StyleSheet, View } from 'react-native';
 
 import { CareArt } from '@/components/Art';
 import { SyncTag } from '@/components/Sync';
-import {
-  Button,
-  Card,
-  FadeIn,
-  Message,
-  prefersReducedMotion,
-  Screen,
-  softWhite,
-  StatusTag,
-  Tap,
-  Text,
-} from '@/components/ui';
-import { Avatar } from '@/components/visit';
+import { Button, Card, FadeIn, Message, prefersReducedMotion, Screen, softWhite, Tap, Text } from '@/components/ui';
+import { VisitTicket } from '@/components/visit';
 import {
   addDays,
   formatDay,
@@ -42,13 +31,11 @@ import {
   formatRange,
   formatShortDay,
   sameDay,
-  statusLabel,
-  statusTone,
   startOfWeek,
   type OpenVisit,
   type Visit,
 } from '@/data/mock';
-import { Chevron, FLOAT, SectionLabel, TextBadge } from '@/components/List';
+import { FLOAT, SectionLabel, TextBadge } from '@/components/List';
 import { useStore } from '@/store';
 import { colors, shadow, space, tones, type } from '@/theme';
 import { conflictFor, conflictLine, limitProblem, weekHours, weeklyLimitOn } from '@/visitRules';
@@ -209,7 +196,7 @@ export default function Schedule() {
           : `${FULL_MONTHS[pickedDay.getMonth()]} ${pickedDay.getFullYear()}`
       }
       title={view === 'open' ? 'Open Visits' : 'My Schedule'}
-      art="bloom"
+      art={view === 'open' ? 'bloom' : 'schedule'}
       hero={hero}>
       {view === 'open' ? (
         <FadeIn key="open" soft style={styles.stack}>
@@ -292,10 +279,13 @@ export default function Schedule() {
             <HoursMeter hours={weekHours(pickedDay, allVisits)} limit={weeklyLimitOn(pickedDay, today)} today={today} />
           )}
 
-          {dayVisits.map((v) => (
-            <VisitCard
+          {dayVisits.map((v, i) => (
+            <VisitTicket
               key={v.id}
               visit={v}
+              lead="time"
+              order={i}
+              aside={v.pendingSync ? <SyncTag pending /> : undefined}
               onOpen={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
             />
           ))}
@@ -604,38 +594,6 @@ function Step({ n, title, line }: { n: string; title: string; line: string }) {
         {line}
       </Text>
     </View>
-  );
-}
-
-/** One visit of the day: who, which service, how it stands, and the hours. */
-function VisitCard({ visit: v, onOpen }: { visit: Visit; onOpen: () => void }) {
-  return (
-    <Tap
-      onPress={onOpen}
-      accessibilityLabel={`${v.client}, ${v.service}, ${v.daily ? 'all day' : formatRange(v)}, ${statusLabel[v.status]}`}
-      style={styles.visit}>
-      <View style={styles.visitTop}>
-        <Avatar name={v.client} size={46} />
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="bold" size={14} color={colors.text} numberOfLines={1}>
-            {v.client}
-          </Text>
-          <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-            {v.service}
-          </Text>
-        </View>
-        <Chevron />
-      </View>
-      <View style={styles.visitRule} />
-      <View style={styles.visitFoot}>
-        <Clock size={15} color={colors.tealDark} strokeWidth={2.2} />
-        <Text weight="semibold" size={type.helper} color={colors.body} style={{ flex: 1 }}>
-          {v.daily ? 'All day · daily log' : formatRange(v)}
-        </Text>
-        {v.pendingSync ? <SyncTag pending /> : null}
-        <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
-      </View>
-    </Tap>
   );
 }
 

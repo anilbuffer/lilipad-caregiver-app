@@ -1,12 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { LucideIcon } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Linking, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Face } from '@/components/Art';
 import { prefersReducedMotion, Tap, Text } from '@/components/ui';
-import { formatTime, type Visit } from '@/data/mock';
-import { colors, type } from '@/theme';
+import { formatTime, statusLabel, statusTone, type Visit } from '@/data/mock';
+import { colors, tones, type } from '@/theme';
 
 const native = Platform.OS !== 'web';
 
@@ -266,4 +266,156 @@ const styles = StyleSheet.create({
   },
   actionSolid: { backgroundColor: colors.header, borderColor: colors.header },
   actionGlass: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.24)' },
+});
+
+const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Springs its content into place from the right, one after another by `order`. */
+export function Rise({
+  order = 0,
+  style,
+  children,
+}: {
+  order?: number;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const [enter] = useState(() => new Animated.Value(prefersReducedMotion() ? 1 : 0));
+  useEffect(() => {
+    Animated.spring(enter, {
+      toValue: 1,
+      delay: 60 + Math.min(order, 8) * 70,
+      friction: 8,
+      tension: 68,
+      useNativeDriver: native,
+    }).start();
+  }, [enter, order]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: enter.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1] }),
+          transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }],
+        },
+      ]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * One visit, the same on every list. A tinted tile leads with the time (on a day's schedule) or
+ * the date (on a list across days), in the colour of how the visit stands. Then who it is, the
+ * service, and its state in words with a dot, with no boxes round them. Anything a screen wants
+ * to add, such as what is still missing, goes underneath.
+ */
+export function VisitTicket({
+  visit: v,
+  lead,
+  order = 0,
+  onOpen,
+  label,
+  aside,
+  children,
+}: {
+  visit: Visit;
+  lead: 'time' | 'day';
+  order?: number;
+  onOpen: () => void;
+  /** What a screen reader says, when the default is not enough. */
+  label?: string;
+  /** Something small after the state, such as "waiting to sync". */
+  aside?: ReactNode;
+  children?: ReactNode;
+}) {
+  const tone = tones[statusTone[v.status]];
+  const [clock, half] = formatTime(v.start).split(' ');
+  const big = lead === 'day' ? String(v.day.getDate()) : v.daily ? 'All' : clock;
+  const small = lead === 'day' ? WEEK[v.day.getDay()] : v.daily ? 'day' : half;
+  const when = v.daily
+    ? 'Daily log'
+    : lead === 'day'
+      ? `${formatTime(v.start)} – ${formatTime(v.end)}`
+      : `${asHours(v.end - v.start)} · until ${formatTime(v.end)}`;
+
+  return (
+    <Rise order={order}>
+      <Tap
+        onPress={onOpen}
+        accessibilityLabel={label ?? `${v.client}, ${v.service}, ${when}, ${statusLabel[v.status]}`}
+        style={ticket.card}
+        pressedStyle={{ backgroundColor: colors.tealRow }}>
+        <View style={ticket.row}>
+          <View style={[ticket.lead, { backgroundColor: tone.bg }]}>
+            {lead === 'day' ? (
+              <Text weight="semibold" size={11} color={tone.fg} style={ticket.caps}>
+                {small}
+              </Text>
+            ) : null}
+            <Text weight="bold" size={lead === 'day' ? 20 : 17} color={colors.header} style={ticket.big}>
+              {big}
+            </Text>
+            {lead === 'day' ? null : (
+              <Text weight="semibold" size={11} color={tone.fg} style={ticket.caps}>
+                {small}
+              </Text>
+            )}
+            <View style={[ticket.bar, { backgroundColor: tone.edge }]} />
+          </View>
+          <View style={ticket.text}>
+            <Text weight="semibold" size={15} color={colors.text} numberOfLines={1}>
+              {v.client}
+            </Text>
+            <Text size={12} color={colors.secondary} numberOfLines={1}>
+              {v.service}
+            </Text>
+            <Text size={12} color={colors.secondary} numberOfLines={1}>
+              {when}
+            </Text>
+            <View style={ticket.state}>
+              <View style={[ticket.dot, { backgroundColor: tone.edge }]} />
+              <Text weight="semibold" size={12} color={tone.fg} numberOfLines={1}>
+                {statusLabel[v.status]}
+              </Text>
+            </View>
+          </View>
+          <View style={ticket.who}>
+            <Avatar name={v.client} size={40} />
+          </View>
+          <ChevronRight size={18} color={colors.tealDark} strokeWidth={2.2} opacity={0.7} />
+        </View>
+        {aside ? <View style={ticket.aside}>{aside}</View> : null}
+        {children}
+      </Tap>
+    </Rise>
+  );
+}
+
+const ticket = StyleSheet.create({
+  card: {
+    padding: 12,
+    gap: 12,
+    borderRadius: 22,
+    backgroundColor: colors.white,
+    boxShadow: '0 1px 2px rgba(11,59,60,0.04), 0 14px 28px -14px rgba(11,59,60,0.18)',
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  lead: {
+    width: 62,
+    alignSelf: 'stretch',
+    minHeight: 72,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  big: { letterSpacing: -0.6, lineHeight: 23 },
+  caps: { textTransform: 'uppercase', letterSpacing: 0.8 },
+  bar: { position: 'absolute', left: 18, right: 18, bottom: 6, height: 3, borderRadius: 2 },
+  text: { flex: 1, gap: 1 },
+  state: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  who: { borderRadius: 22, borderWidth: 2, borderColor: colors.white, boxShadow: '0 4px 10px rgba(11,59,60,0.14)' },
+  aside: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 });

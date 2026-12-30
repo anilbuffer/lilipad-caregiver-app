@@ -1,14 +1,13 @@
 import { useRouter } from 'expo-router';
-import { CircleCheck, ClipboardPen, Clock, FileWarning, Hourglass, TriangleAlert } from 'lucide-react-native';
+import { CircleCheck, ClipboardPen, FileWarning, Hourglass, TriangleAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CareArt } from '@/components/Art';
-import { Chevron, FLOAT } from '@/components/List';
 import { isVisitDone } from '@/components/Timeline';
-import { FadeIn, GlassTile, Screen, Stats, StatusTag, Tap, Text } from '@/components/ui';
-import { Avatar, useNowMinutes } from '@/components/visit';
-import { formatDay, formatRange, statusLabel, statusTone, type Visit } from '@/data/mock';
+import { FadeIn, GlassTile, GoChevrons, Screen, Stats, StatusTag, Tap, Text } from '@/components/ui';
+import { useNowMinutes, VisitTicket } from '@/components/visit';
+import { formatDay, statusLabel, type Visit } from '@/data/mock';
 import { useStore } from '@/store';
 import { colors, tones, type } from '@/theme';
 import { chartingDaysLeft, chartingLine, docsMissing, hoursWorked } from '@/visitRules';
@@ -94,7 +93,7 @@ export default function Visits() {
         : 'Finished, with every record in.';
 
   return (
-    <Screen eyebrow="My visits" title="Visits" art="bloom" hero={hero}>
+    <Screen eyebrow="My visits" title="Visits" art="visits" hero={hero}>
       <FadeIn key={tab} soft style={styles.stack}>
         <View style={styles.say}>
           <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
@@ -106,7 +105,7 @@ export default function Visits() {
         </View>
 
         {list.length ? (
-          list.map((v) => <VisitRow key={v.id} visit={v} today={today} onOpen={() => open(v.id)} />)
+          list.map((v, i) => <VisitRow key={v.id} visit={v} today={today} order={i} onOpen={() => open(v.id)} />)
         ) : (
           <View style={styles.empty}>
             <CareArt size={110} />
@@ -121,65 +120,73 @@ export default function Visits() {
 }
 
 /** One visit: who and when, how it stands, and anything still missing from its records. */
-function VisitRow({ visit: v, today, onOpen }: { visit: Visit; today: Date; onOpen: () => void }) {
+function VisitRow({
+  visit: v,
+  today,
+  order,
+  onOpen,
+}: {
+  visit: Visit;
+  today: Date;
+  order: number;
+  onOpen: () => void;
+}) {
   const missing = docsMissing(v);
   const left = missing.length ? chartingDaysLeft(v, today) : null;
   return (
-    <Tap
-      onPress={onOpen}
-      accessibilityLabel={`${v.client}, ${formatDay(v.day)}, ${statusLabel[v.status]}${
+    <VisitTicket
+      visit={v}
+      lead="day"
+      order={order}
+      onOpen={onOpen}
+      label={`${v.client}, ${formatDay(v.day)}, ${statusLabel[v.status]}${
         missing.length ? `. Missing: ${missing.join(', ')}` : ''
       }`}
-      style={[styles.row, missing.length > 0 && styles.rowDue]}>
-      <View style={styles.top}>
-        <Avatar name={v.client} size={46} />
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="bold" size={14} color={colors.text} numberOfLines={1}>
-            {v.client}
-          </Text>
-          <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-            {v.service}
-          </Text>
-        </View>
-        <Chevron />
-      </View>
-      <View style={styles.rule} />
-      <View style={styles.foot}>
-        <Clock size={15} color={colors.tealDark} strokeWidth={2.2} />
-        <Text weight="semibold" size={type.helper} color={colors.body} style={{ flex: 1 }} numberOfLines={1}>
-          {formatDay(v.day)} · {v.daily ? 'All day' : formatRange(v)}
-        </Text>
-      </View>
-      <View style={styles.foot}>
-        <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
-        {v.unscheduled ? (
-          <StatusTag
-            label={v.unscheduled.approval === 'pending' ? 'Unscheduled · waiting' : 'Unscheduled · approved'}
-            tone="amber"
-          />
-        ) : null}
-        {left !== null ? <StatusTag label={chartingLine(left)} tone={left <= 0 ? 'red' : 'amber'} /> : null}
-      </View>
+      aside={
+        v.unscheduled || left !== null ? (
+          <>
+            {v.unscheduled ? (
+              <StatusTag
+                label={v.unscheduled.approval === 'pending' ? 'Unscheduled · waiting' : 'Unscheduled · approved'}
+                tone="amber"
+              />
+            ) : null}
+            {left !== null ? <StatusTag label={chartingLine(left)} tone={left <= 0 ? 'red' : 'amber'} /> : null}
+          </>
+        ) : null
+      }>
       {missing.length ? (
         <View style={styles.missing}>
-          <FileWarning size={16} color={tones.amber.fg} />
-          <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-            <Text weight="semibold" size={type.helper} color={colors.text}>
-              Missing:
-            </Text>{' '}
-            {missing.join(' · ')}
-          </Text>
+          <View style={styles.missingTop}>
+            <FileWarning size={14} color={tones.amber.fg} />
+            <Text weight="semibold" size={12} color={tones.amber.fg} style={{ flex: 1 }}>
+              {missing.length} to finish
+            </Text>
+            <Text weight="semibold" size={12} color={colors.tealDark}>
+              Finish now
+            </Text>
+            <GoChevrons color={colors.tealDark} size={12} />
+          </View>
+          <View style={styles.chips}>
+            {missing.map((m) => (
+              <View key={m} style={styles.chip}>
+                <Text weight="medium" size={12} color={colors.body}>
+                  {m}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
       ) : null}
       {left !== null && left < 0 ? (
-        <View style={[styles.missing, { backgroundColor: tones.red.bg }]}>
-          <TriangleAlert size={16} color={tones.red.fg} />
+        <View style={styles.late}>
+          <TriangleAlert size={15} color={tones.red.fg} />
           <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
             The time to chart this visit has passed. Call the office to add to it.
           </Text>
         </View>
       ) : null}
-    </Tap>
+    </VisitTicket>
   );
 }
 
@@ -199,26 +206,17 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: colors.white, boxShadow: '0 6px 16px rgba(0,0,0,0.22)' },
   say: { gap: 2, marginTop: 2 },
   sayLine: { letterSpacing: -0.4, lineHeight: 23 },
-  row: {
-    padding: 16,
-    gap: 10,
-    borderRadius: 24,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
-  },
-  rowDue: { borderWidth: 1.5, borderColor: tones.amber.bg },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  missing: {
+  missing: { padding: 12, gap: 9, borderRadius: 16, backgroundColor: '#FFF8E6' },
+  missingTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.white },
+  late: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     padding: 10,
     borderRadius: 14,
-    backgroundColor: tones.amber.bg,
+    backgroundColor: tones.red.bg,
   },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 24 },
 });

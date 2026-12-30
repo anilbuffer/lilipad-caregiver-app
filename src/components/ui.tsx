@@ -36,7 +36,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HeroArt, HeroGlow, HomeArt } from "@/components/OnboardingArt";
+import {
+  HeaderScene,
+  HeroArt,
+  HeroGlow,
+  HomeArt,
+} from "@/components/OnboardingArt";
 import { useAlerts } from "@/alerts";
 import { useStore } from "@/store";
 import {
@@ -326,7 +331,7 @@ export function Screen({
    * "home" draws the brand picture (lotus, map lines, the care route) clearly behind the header.
    * "bloom" is the same without the route, for a header with a long first line of text.
    */
-  art?: "home" | "bloom";
+  art?: "home" | "bloom" | "schedule" | "visits";
   /** Small capital line above the headline, for example the date. */
   eyebrow?: string;
   /** The headline on the picture. */
@@ -377,12 +382,22 @@ export function Screen({
           <View
             style={[
               styles.heroArt,
-              art ? styles.heroHomeArt : styles.heroRings,
+              art === "schedule" || art === "visits"
+                ? styles.heroScene
+                : art
+                  ? styles.heroHomeArt
+                  : styles.heroRings,
               { top: insets.top },
             ]}
             pointerEvents="none"
           >
-            {art ? <HomeArt route={art === "home"} /> : <HeroArt />}
+            {art === "schedule" || art === "visits" ? (
+              <HeaderScene name={art} />
+            ) : art ? (
+              <HomeArt route={art === "home"} />
+            ) : (
+              <HeroArt />
+            )}
           </View>
 
           {back ? (
@@ -993,6 +1008,8 @@ export const styles = StyleSheet.create({
   heroRings: { opacity: 0.07 },
   // Clear enough to see, light enough that the greeting over it stays easy to read.
   heroHomeArt: { opacity: 0.5 },
+  // A full scene, like the welcome slides: strong enough to be a picture, soft enough for text.
+  heroScene: { opacity: 0.8 },
   // Kept above whatever the header holds, so a picture that rises beside the arrow never covers it.
   heroTop: { flexDirection: "row", alignItems: "center", gap: 10, zIndex: 2, alignSelf: "flex-start" },
   heroRow: {
