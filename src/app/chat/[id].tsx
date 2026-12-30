@@ -1,0 +1,199 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Bot, ChevronLeft, Phone, SendHorizontal } from 'lucide-react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Tap, Text } from '@/components/ui';
+import { callNumber } from '@/components/visit';
+import { assistantQuestions, chatContacts, type ChatId } from '@/data/chat';
+import { useStore } from '@/store';
+import { colors, fonts, headerGradient, noOutline, type } from '@/theme';
+
+/**
+ * One chat, the way a phone's own messaging app shows it: who it is with at the top, the messages
+ * in bubbles, and the box to write in held above the keyboard.
+ */
+export default function Chat() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { chats, sendChat, openChat } = useStore();
+  const contact = chatContacts.find((c) => c.id === id) ?? chatContacts[0];
+  const chatId = contact.id as ChatId;
+  const list = chats[chatId];
+  const [text, setText] = useState('');
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  // Opening a chat marks it read, and so does an answer arriving while it is open.
+  useEffect(() => {
+    openChat(chatId);
+  }, [chatId, list.length, openChat]);
+
+  const send = (body: string) => {
+    const clean = body.trim();
+    if (!clean) return;
+    sendChat(chatId, clean);
+    setText('');
+  };
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
+      <LinearGradient {...headerGradient} style={[styles.head, { paddingTop: insets.top + 8 }]}>
+        <Tap onPress={back} accessibilityLabel="Back" style={styles.headButton}>
+          <ChevronLeft size={26} color={colors.white} strokeWidth={2.4} />
+        </Tap>
+        <View style={{ flex: 1 }}>
+          <Text weight="bold" size={type.cardTitle} color={colors.white} numberOfLines={1}>
+            {contact.name}
+          </Text>
+          <Text size={type.label} color="rgba(255,255,255,0.75)" numberOfLines={1}>
+            {contact.hours}
+          </Text>
+        </View>
+        {contact.phone ? (
+          <Tap
+            onPress={() => callNumber(contact.phone!)}
+            accessibilityLabel={`Call ${contact.name}`}
+            style={[styles.headButton, styles.headCall]}>
+            <Phone size={18} color={colors.white} strokeWidth={2.2} />
+          </Tap>
+        ) : (
+          <View style={[styles.headButton, styles.headCall]}>
+            <Bot size={19} color={colors.mint} />
+          </View>
+        )}
+      </LinearGradient>
+
+      <ScrollView
+        ref={scroll}
+        style={styles.body}
+        contentContainerStyle={styles.thread}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+        <Text size={type.label} color={colors.secondary} style={styles.center}>
+          {contact.bot
+            ? 'Demo: set answers, matched on plain words. Not a real assistant yet.'
+            : 'Demo: nobody is on the other end. A set reply comes back.'}
+        </Text>
+        {list.map((m) => (
+          <View key={m.id} style={[styles.row, m.mine && styles.rowMine]}>
+            <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
+              <Text size={type.body} color={m.mine ? colors.white : colors.text} style={{ lineHeight: 21 }}>
+                {m.text}
+              </Text>
+            </View>
+            <Text size={11} color={colors.secondary}>
+              {m.at}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
+
+      {/* The assistant offers its questions as buttons, so nothing has to be typed. */}
+      {contact.bot ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.asks}
+          contentContainerStyle={styles.asksRow}
+          keyboardShouldPersistTaps="handled">
+          {assistantQuestions.map((q) => (
+            <Tap key={q} onPress={() => send(q)} accessibilityLabel={`Ask: ${q}`} style={styles.ask}>
+              <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+                {q}
+              </Text>
+            </Tap>
+          ))}
+        </ScrollView>
+      ) : null}
+
+      <View style={[styles.write, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder={contact.bot ? 'Ask a question' : 'Write a message'}
+          placeholderTextColor={colors.empty}
+          accessibilityLabel="Message"
+          multiline
+          returnKeyType="send"
+          blurOnSubmit
+          onSubmitEditing={() => send(text)}
+          style={styles.box}
+        />
+        <Tap
+          onPress={() => send(text)}
+          disabled={!text.trim()}
+          accessibilityLabel="Send"
+          style={[styles.send, !text.trim() && { opacity: 0.4 }]}>
+          <SendHorizontal size={19} color={colors.white} strokeWidth={2.3} />
+        </Tap>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.page },
+  center: { textAlign: 'center', marginBottom: 6 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingBottom: 10 },
+  headButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  headCall: { backgroundColor: 'rgba(255,255,255,0.14)' },
+  body: { flex: 1 },
+  thread: { padding: 16, gap: 10 },
+  row: { alignItems: 'flex-start', gap: 3 },
+  rowMine: { alignItems: 'flex-end' },
+  bubble: { maxWidth: '82%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18 },
+  theirs: {
+    backgroundColor: colors.white,
+    borderBottomLeftRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.06)',
+  },
+  mine: { backgroundColor: colors.header, borderBottomRightRadius: 6 },
+  asks: { flexGrow: 0 },
+  asksRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
+  ask: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    backgroundColor: colors.tealSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.25)',
+  },
+  write: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    backgroundColor: colors.white,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(11,59,60,0.14)',
+  },
+  box: {
+    ...noOutline,
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 110,
+    fontFamily: fonts.regular,
+    fontSize: 16,
+    color: colors.text,
+    backgroundColor: colors.page,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingTop: 11,
+    paddingBottom: 11,
+  },
+  send: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.header,
+  },
+});

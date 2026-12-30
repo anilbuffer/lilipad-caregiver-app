@@ -23,7 +23,7 @@ import { formatDay, formatTime, type Visit } from '@/data/mock';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
 import { colors, space, type } from '@/theme';
-import { callWindow } from '@/visitRules';
+import { agencyRules, callWindow, tasksLeft, visitTasks } from '@/visitRules';
 
 const native = Platform.OS !== 'web';
 
@@ -85,8 +85,12 @@ function Flow({ visit: v }: { visit: Visit }) {
   const noted = !!v.note?.trim();
 
   if (!done) {
-    const ready = located === true && gate.ok;
-    const tasks = v.adls?.length ?? 0;
+    const total = visitTasks(v).length;
+    const left = tasksLeft(v);
+    const marked = total - left;
+    // The agency can ask for every care task to be marked before the visit is closed.
+    const tasksOk = !agencyRules.tasksBeforeClockOut || left === 0;
+    const ready = located === true && gate.ok && tasksOk;
 
     // The time worked, large, on the header: the one number this screen is about.
     const hero = (
@@ -95,7 +99,7 @@ function Flow({ visit: v }: { visit: Visit }) {
           <Text weight="bold" size={12} color={colors.mint} style={styles.caps}>
             Total time
           </Text>
-          <Text weight="bold" size={36} color={colors.white} style={styles.totalValue}>
+          <Text weight="bold" size={26} color={colors.white} style={styles.totalValue}>
             {worked}
           </Text>
           <Text weight="medium" size={type.helper} color={softWhite}>
@@ -125,9 +129,11 @@ function Flow({ visit: v }: { visit: Visit }) {
             <Text size={type.label} color={colors.secondary} style={styles.center}>
               {!gate.ok
                 ? gate.line
-                : ready
-                  ? 'You can do this once. The time cannot be changed afterwards.'
-                  : 'Clock out unlocks when location is on.'}
+                : !tasksOk
+                  ? `Mark ${left === 1 ? 'the last ADL or Service Task' : `the ${left} ADLs and Service Tasks left`} first. Your agency asks for this.`
+                  : ready
+                    ? 'You can do this once. The time cannot be changed afterwards.'
+                    : 'Clock out unlocks when location is on.'}
             </Text>
             <Button
               label="Clock out"
@@ -177,10 +183,10 @@ function Flow({ visit: v }: { visit: Visit }) {
             onPress={() => router.navigate({ pathname: '/visit-notes/[id]', params: { id: v.id } })}
           />
           <ListRow
-            left={<Badge icon={ClipboardCheck} tone={tasks ? 'green' : 'amber'} />}
-            title="Care tasks"
-            line={tasks ? `${tasks} recorded` : 'None recorded yet. Tap to add'}
-            right={tasks ? <DoneMark /> : null}
+            left={<Badge icon={ClipboardCheck} tone={left === 0 ? 'green' : 'amber'} />}
+            title="ADLs and Service Tasks"
+            line={left === 0 ? `All ${total} marked` : `${marked} of ${total} marked. Tap to finish`}
+            right={left === 0 ? <DoneMark /> : null}
             onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
           />
         </Group>
@@ -214,7 +220,7 @@ function Flow({ visit: v }: { visit: Visit }) {
           <View style={styles.rule} />
           <Row
             icon={ClipboardCheck}
-            label="Care tasks"
+            label="ADLs and Service Tasks"
             value={adls ? `${adls} recorded` : 'None recorded'}
             done={adls > 0}
           />
@@ -290,7 +296,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
   },
-  totalValue: { letterSpacing: -1, lineHeight: 42, fontVariant: ['tabular-nums'] },
+  totalValue: { letterSpacing: -1, lineHeight: 36, fontVariant: ['tabular-nums'] },
   totalWho: { alignItems: 'center', gap: 5, maxWidth: 84 },
   ring: { padding: 3, borderRadius: 32, backgroundColor: 'rgba(255,255,255,0.22)' },
   where: {

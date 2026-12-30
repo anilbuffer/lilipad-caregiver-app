@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   liveRing: { position: 'absolute', width: 8, height: 8, borderRadius: 4 },
   shift: {
     gap: 8,
-    padding: 14,
+    padding: 16,
     borderRadius: 18,
     backgroundColor: colors.fill,
     borderWidth: 1,

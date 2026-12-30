@@ -1,12 +1,16 @@
 import { useRouter } from 'expo-router';
 import {
+  Banknote,
+  MessagesSquare,
   Bell,
   BookOpen,
+  FileText,
   CircleHelp,
   Clock,
   CloudUpload,
   Globe,
   CalendarCheck,
+  CalendarClock,
   Check,
   GraduationCap,
   Hourglass,
@@ -16,19 +20,21 @@ import {
   Palette,
   Phone,
   UserCog,
+  UserRound,
+  Wrench,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Switch, View } from 'react-native';
 
-import { useAlerts } from '@/alerts';
 import { Badge, Chevron, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { CardArt } from '@/components/OnboardingArt';
 import { Button, GlassTile, GoChevrons, Screen, softWhite, Tap, Text } from '@/components/ui';
 import { Avatar, callNumber } from '@/components/visit';
-import { buildCredentials, inService, officePhone } from '@/data/mock';
+import { formatShortDay, inService, officePhone } from '@/data/mock';
 import { services } from '@/data/services';
+import { notifyTopics } from '@/data/work';
 import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/language';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
@@ -36,7 +42,7 @@ import { colors, headerGradient, shadow, tones, type } from '@/theme';
 
 const OFFICE_PHONE = officePhone;
 
-type Panel = 'appearance' | 'language' | 'privacy' | 'sync' | 'location' | 'help';
+type Panel = 'appearance' | 'language' | 'privacy' | 'sync' | 'location' | 'help' | 'notify' | 'logout';
 
 /**
  * Profile: who is signed in, the caregiver's own tools, and the app's settings as one plain list.
@@ -44,12 +50,30 @@ type Panel = 'appearance' | 'language' | 'privacy' | 'sync' | 'location' | 'help
  */
 export default function Profile() {
   const router = useRouter();
-  const { today, timesToFix, me, role, online, syncing, pendingSync, drafts, thisWeek } = useStore();
+  const {
+    timesToFix,
+    me,
+    role,
+    online,
+    syncing,
+    pendingSync,
+    drafts,
+    thisWeek,
+    credentials,
+    restricted,
+    timeOff,
+    trainingHours,
+    documents,
+    pay,
+    unreadChats,
+    mutedTopics,
+    toggleTopic,
+  } = useStore();
   // Hours are rounded to the half hour; a daily log counts as four.
   const weekHours = Math.round(thisWeek.reduce((sum, v) => sum + (v.daily ? 4 : (v.end - v.start) / 60), 0) * 2) / 2;
-  const { badge } = useAlerts();
-  const credentials = useMemo(() => buildCredentials(today, role), [today, role]);
   const toRenew = credentials.filter((c) => c.tone !== 'green').length;
+  const toSign = documents.filter((d) => d.status === 'to_sign').length;
+  const pendingOff = timeOff.filter((t) => t.status === 'pending').length;
 
   const [panel, setPanel] = useState<Panel | null>(null);
   const close = () => setPanel(null);
@@ -77,22 +101,22 @@ export default function Profile() {
     <>
       <View style={styles.stack}>
         <Tap
-          onPress={() => router.navigate('/role')}
-          accessibilityLabel={`${me.name}, ${me.title}. Role and access`}
+          onPress={() => router.navigate('/account')}
+          accessibilityLabel={`${me.name}, ${me.title}. My account`}
           style={styles.who}>
           <View style={styles.ring}>
             <Avatar name={me.name} size={56} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text weight="bold" size={19} color={colors.text} style={{ letterSpacing: -0.3 }} numberOfLines={1}>
+            <Text weight="bold" size={15} color={colors.text} style={{ letterSpacing: -0.3 }} numberOfLines={1}>
               {me.name}
             </Text>
             <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
               {me.email}
             </Text>
-            <View style={styles.role}>
+            <View style={[styles.role, restricted && { backgroundColor: tones.red.fg }]}>
               <Text weight="bold" size={type.label} color={colors.white}>
-                {services[role].short}
+                {restricted ? 'Restricted' : services[role].short}
               </Text>
               <Text weight="medium" size={type.label} color="rgba(255,255,255,0.82)" numberOfLines={1}>
                 {me.title}
@@ -115,7 +139,7 @@ export default function Profile() {
         <GlassTile label="Hours" value={String(Math.round(weekHours))} line="This week" icon={Hourglass} />
         <GlassTile
           label="Training h"
-          value={String(inService.done)}
+          value={String(trainingHours)}
           line={toRenew ? `${toRenew} to renew` : `Of ${inService.required} hours`}
           icon={GraduationCap}
           color={toRenew ? '#FFD08A' : colors.mint}
@@ -127,6 +151,16 @@ export default function Profile() {
 
   return (
     <Screen eyebrow="Profile" title="My account" art="bloom" hero={hero}>
+      <SectionLabel>My account</SectionLabel>
+      <Group>
+        <ListRow
+          left={<Badge icon={UserRound} tone="teal" />}
+          title="Profile and employment"
+          line="Contact details, employee ID, services, password"
+          onPress={() => router.navigate('/account')}
+        />
+      </Group>
+
       <SectionLabel>My work</SectionLabel>
       <Group>
         <ListRow
@@ -139,10 +173,28 @@ export default function Profile() {
           left={<Badge icon={GraduationCap} tone="purple" />}
           title="Training & credentials"
           right={value(
-            toRenew ? `${toRenew} to renew` : `${inService.done}/${inService.required}h`,
-            toRenew ? tones.amber.fg : colors.secondary,
+            restricted ? 'Expired' : toRenew ? `${toRenew} to renew` : `${trainingHours}/${inService.required}h`,
+            restricted ? tones.red.fg : toRenew ? tones.amber.fg : colors.secondary,
           )}
           onPress={() => router.navigate('/training')}
+        />
+        <ListRow
+          left={<Badge icon={CalendarClock} tone="blue" />}
+          title="Availability & time off"
+          right={value(pendingOff ? `${pendingOff} waiting` : '')}
+          onPress={() => router.navigate('/availability')}
+        />
+        <ListRow
+          left={<Badge icon={Banknote} tone="green" />}
+          title="Payroll"
+          right={value(`Pay day ${formatShortDay(pay[0].payDay)}`)}
+          onPress={() => router.navigate('/payroll')}
+        />
+        <ListRow
+          left={<Badge icon={FileText} tone="amber" />}
+          title="Documents"
+          right={toSign ? <Count n={toSign} /> : value('All signed')}
+          onPress={() => router.navigate('/documents')}
         />
         <ListRow
           left={<Badge icon={UserCog} tone="teal" />}
@@ -152,13 +204,26 @@ export default function Profile() {
         />
       </Group>
 
+      <SectionLabel>Stay in touch</SectionLabel>
+      <Group>
+        <ListRow
+          left={<Badge icon={MessagesSquare} tone="teal" />}
+          title="Communication"
+          line="Office, supervisor, assistant, requests"
+          right={unreadChats.length ? <Count n={unreadChats.length} /> : null}
+          onPress={() => router.navigate('/messages')}
+        />
+      </Group>
+
       <SectionLabel>Preferences</SectionLabel>
       <Group>
         <ListRow
           left={<Badge icon={Bell} tone="amber" />}
-          title="Notifications"
-          right={badge ? <Count n={badge} /> : null}
-          onPress={() => router.navigate('/alerts')}
+          title="Notification settings"
+          right={value(
+            mutedTopics.length ? `${notifyTopics.length - mutedTopics.length} of ${notifyTopics.length} on` : 'All on',
+          )}
+          onPress={() => setPanel('notify')}
         />
         <ListRow
           left={<Badge icon={Palette} tone="purple" />}
@@ -207,7 +272,7 @@ export default function Profile() {
         <Text weight="bold" size={12} color={colors.mint} style={styles.caps}>
           Help & support
         </Text>
-        <Text weight="bold" size={19} color={colors.white} style={{ letterSpacing: -0.3 }}>
+        <Text weight="bold" size={15} color={colors.white} style={{ letterSpacing: -0.3 }}>
           Need a hand?
         </Text>
         <Text size={type.helper} color={softWhite}>
@@ -238,12 +303,12 @@ export default function Profile() {
       </View>
 
       <Tap
-        onPress={() => router.replace('/login')}
+        onPress={() => setPanel('logout')}
         accessibilityLabel="Log out"
         style={styles.logout}
         pressedStyle={{ backgroundColor: tones.red.bg }}>
         <LogOut size={18} color={tones.red.fg} />
-        <Text weight="semibold" size={16} color={tones.red.fg} style={{ flex: 1 }}>
+        <Text weight="semibold" size={14} color={tones.red.fg} style={{ flex: 1 }}>
           Log out
         </Text>
         <GoChevrons color={tones.red.fg} size={14} still />
@@ -325,6 +390,56 @@ export default function Profile() {
         </Note>
       </Sheet>
 
+      <Sheet
+        open={panel === 'notify'}
+        onClose={close}
+        title="Notification settings"
+        line="Choose what you are told about">
+        <View style={styles.switches}>
+          {notifyTopics.map((t, i) => (
+            <View key={t.key} style={[styles.switchRow, i > 0 && styles.switchRule]}>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text weight="semibold" size={type.body} color={colors.text}>
+                  {t.title}
+                </Text>
+                <Text size={type.helper} color={colors.secondary}>
+                  {t.line}
+                </Text>
+              </View>
+              <Switch
+                value={!mutedTopics.includes(t.key)}
+                onValueChange={() => toggleTopic(t.key)}
+                accessibilityLabel={t.title}
+                trackColor={{ false: colors.empty, true: colors.teal }}
+                thumbColor={colors.white}
+              />
+            </View>
+          ))}
+        </View>
+        <Note>
+          Critical alerts, such as a cancelled visit, always reach you. Choose push or text message for those under
+          Communication. Demo: no notification is really sent yet.
+        </Note>
+      </Sheet>
+
+      <Sheet open={panel === 'logout'} onClose={close} title="Log out?" line={`Signed in as ${me.email}`}>
+        <Note>
+          {drafts.length || pendingSync.length
+            ? 'You have a visit in progress or changes not sent yet. They stay on this phone and are there when you sign in again.'
+            : 'You will need your email, password and a new code to sign in again.'}
+        </Note>
+        <Button
+          label="Log out"
+          kind="danger"
+          icon={LogOut}
+          onPress={() => {
+            close();
+            router.replace('/login');
+          }}
+        />
+        <Button label="Stay signed in" kind="soft" onPress={close} />
+      </Sheet>
+
       <Sheet open={panel === 'help'} onClose={close} title="Help & Support">
         <Group>
           <ListRow
@@ -332,6 +447,21 @@ export default function Profile() {
             title="Call the office"
             line={OFFICE_PHONE}
             onPress={() => callNumber(OFFICE_PHONE)}
+          />
+          <ListRow
+            left={<Badge icon={Wrench} tone="blue" />}
+            title="Technical support"
+            line="The app is not working: (406) 555-0123"
+            onPress={() => callNumber('(406) 555-0123')}
+          />
+          <ListRow
+            left={<Badge icon={MessagesSquare} tone="teal" />}
+            title="Report an issue"
+            line="Write to your agency instead of calling"
+            onPress={() => {
+              close();
+              router.navigate('/report-issue');
+            }}
           />
           <ListRow
             left={<Badge icon={BookOpen} tone="purple" />}
@@ -387,7 +517,7 @@ function Choices<T extends string>({
             accessibilityLabel={`${o.name}${o.line ? `, ${o.line}` : ''}`}
             style={[styles.choice, i > 0 && styles.choiceRule, on && styles.choiceOn, o.off && { opacity: 0.5 }]}>
             <View style={styles.choiceText}>
-              <Text weight="semibold" size={16} color={colors.text} style={styles.choiceName}>
+              <Text weight="semibold" size={14} color={colors.text} style={styles.choiceName}>
                 {o.name}
               </Text>
               {o.line && o.line !== o.name ? (
@@ -427,6 +557,15 @@ function Note({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
+  switches: {
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  switchRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   stack: { marginTop: 16, marginBottom: 6 },
   who: {
     flexDirection: 'row',
@@ -454,7 +593,7 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   help: {
     gap: 6,
-    padding: 18,
+    padding: 16,
     borderRadius: 26,
     overflow: 'hidden',
     backgroundColor: colors.header,
@@ -496,7 +635,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 60,
+    minHeight: 52,
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
@@ -526,7 +665,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logout: {
-    minHeight: 54,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

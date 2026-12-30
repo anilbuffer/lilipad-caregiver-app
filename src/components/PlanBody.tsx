@@ -51,7 +51,7 @@ export function PlanBody({
   const parts: { key: Part; label: string; icon: LucideIcon }[] = [
     ...(plan ? [{ key: 'careful' as const, label: 'Be careful', icon: ShieldAlert }] : []),
     ...(plan ? [{ key: 'goals' as const, label: 'Goals', icon: Target }] : []),
-    { key: 'tasks' as const, label: 'Care tasks', icon: ClipboardCheck },
+    { key: 'tasks' as const, label: 'ADLs and Service Tasks', icon: ClipboardCheck },
     ...(givesMeds ? [{ key: 'meds' as const, label: 'Medications', icon: Pill }] : []),
     ...(plan ? [{ key: 'likes' as const, label: 'Likes', icon: Heart }] : []),
     ...(plan ? [{ key: 'contacts' as const, label: 'Who to call', icon: UserRound }] : []),
@@ -73,7 +73,7 @@ export function PlanBody({
           </Text>
           {plan ? (
             <>
-              <Text weight="semibold" size={17} color={colors.white} style={styles.aboutText}>
+              <Text weight="semibold" size={14} color={colors.white} style={styles.aboutText}>
                 {plan.summary}
               </Text>
               <View style={styles.tags}>
@@ -162,7 +162,7 @@ export function PlanBody({
         on={shown === 'tasks'}
         icon={ClipboardCheck}
         tone="green"
-        title="Care tasks"
+        title="ADLs and Service Tasks"
         line={`${info.name} · ${info.role}`}>
         {lines.length > 1 ? (
           <View style={styles.tags} accessibilityRole="tablist">
@@ -291,7 +291,7 @@ function Block({
       <View style={styles.who}>
         <Badge icon={icon} tone={tone} />
         <View style={{ flex: 1 }}>
-          <Text weight="bold" size={17} color={colors.text} style={{ letterSpacing: -0.2 }}>
+          <Text weight="bold" size={14} color={colors.text} style={{ letterSpacing: -0.2 }}>
             {title}
           </Text>
           {line ? (
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   cardRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   about: {
     gap: 10,
-    padding: 18,
+    padding: 16,
     borderRadius: 26,
     overflow: 'hidden',
     backgroundColor: colors.header,
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   overline: { textTransform: 'uppercase', letterSpacing: 1.2 },
-  aboutText: { lineHeight: 24, letterSpacing: -0.2 },
+  aboutText: { lineHeight: 22, letterSpacing: -0.2 },
   glassTag: {
     paddingHorizontal: 10,
     paddingVertical: 5,

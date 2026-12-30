@@ -92,7 +92,7 @@ function Tile({
       <View style={[styles.tileIcon, { backgroundColor: c.bg }]}>
         <Icon size={16} color={c.fg} />
       </View>
-      <Text weight="bold" size={20} color={colors.text}>
+      <Text weight="bold" size={16} color={colors.text}>
         {value}
       </Text>
       <Text size={type.label} color={colors.secondary} numberOfLines={1}>
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
+    padding: 16,
     borderRadius: 20,
     backgroundColor: '#FDECEC',
     borderWidth: 1,

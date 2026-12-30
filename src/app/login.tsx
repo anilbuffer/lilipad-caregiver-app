@@ -1,26 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Lock, Mail } from 'lucide-react-native';
+import { KeyRound, Lock, Mail } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-
-import {
-  AuthShell,
-  AuthTitle,
-  EyeToggle,
-  Field,
-  Note,
-  PrimaryButton,
-  SecondaryButton,
-  TextLink,
-} from '@/components/Auth';
+import { AuthShell, AuthTitle, EyeToggle, Field, Note, PrimaryButton, TextLink } from '@/components/Auth';
 import { Text } from '@/components/ui';
 import { services } from '@/data/services';
 import { locationAllowed } from '@/location';
 import { useStore } from '@/store';
 import { colors, type } from '@/theme';
 
-/** One simple sign-in: email and password, or one tap with Google. */
+/** Sign-in in two steps: email and password, then a 6-digit code sent to the caregiver. */
 export default function Login() {
   const router = useRouter();
   const { activated } = useLocalSearchParams<{ activated?: string }>();
@@ -34,6 +23,11 @@ export default function Login() {
   const [forgot, setForgot] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The second step: a code proves it is really the caregiver signing in.
+  const [step, setStep] = useState<'password' | 'code'>('password');
+  const [code, setCode] = useState('');
+  const [codeTried, setCodeTried] = useState(false);
+  const [resent, setResent] = useState(false);
 
   async function enter() {
     if (busy) return;
@@ -46,7 +40,54 @@ export default function Login() {
 
   function signIn() {
     setTried(true);
-    if (email.trim() && password) enter();
+    if (email.trim() && password) setStep('code');
+  }
+
+  function verify() {
+    setCodeTried(true);
+    if (code.length === 6) enter();
+  }
+
+  if (step === 'code') {
+    return (
+      <AuthShell
+        onBack={() => {
+          setStep('password');
+          setCode('');
+          setCodeTried(false);
+        }}
+        backLabel="Back to sign in"
+        below={
+          <View style={styles.below}>
+            <TextLink
+              label={resent ? 'A new code is on its way' : 'Send a new code'}
+              onPress={() => {
+                setResent(true);
+                setCode('');
+              }}
+            />
+            <Text size={type.helper} color={colors.secondary} style={styles.demo}>
+              Demo: no code is really sent. Any 6 digits work.
+            </Text>
+          </View>
+        }>
+        <AuthTitle title="Enter your code." line={`We sent a 6-digit code to ${email.trim()}.`} />
+        <Field
+          label="Verification Code"
+          icon={KeyRound}
+          value={code}
+          onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
+          placeholder="000000"
+          keyboardType="number-pad"
+          maxLength={6}
+          autoFocus
+          returnKeyType="done"
+          onSubmitEditing={verify}
+          error={codeTried && code.length !== 6 ? 'Enter all 6 digits of the code.' : undefined}
+        />
+        <PrimaryButton label="Verify" onPress={verify} disabled={busy} />
+      </AuthShell>
+    );
   }
 
   return (
@@ -64,7 +105,7 @@ export default function Login() {
             }}
           />
           <Text size={type.helper} color={colors.secondary} style={styles.demo}>
-            Demo sign-in. No real account is used, and Google is not connected.
+            Demo sign-in. No real account is used.
           </Text>
         </View>
       }>
@@ -99,47 +140,11 @@ export default function Login() {
       />
 
       <PrimaryButton label="Sign In" onPress={signIn} disabled={busy} />
-
-      <View style={styles.or}>
-        <View style={styles.orLine} />
-        <Text weight="semibold" size={type.label} color={colors.secondary} style={styles.orText}>
-          or
-        </Text>
-        <View style={styles.orLine} />
-      </View>
-
-      <SecondaryButton label="Continue with Google" mark={<GoogleMark />} onPress={enter} disabled={busy} />
     </AuthShell>
   );
 }
 
-function GoogleMark() {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 48 48">
-      <Path
-        fill="#EA4335"
-        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-      />
-      <Path
-        fill="#4285F4"
-        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-      />
-      <Path
-        fill="#FBBC05"
-        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-      />
-      <Path
-        fill="#34A853"
-        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-      />
-    </Svg>
-  );
-}
-
 const styles = StyleSheet.create({
-  or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 18, paddingHorizontal: 8 },
-  orText: { textTransform: 'uppercase', letterSpacing: 1.6 },
-  orLine: { flex: 1, height: 1, backgroundColor: 'rgba(11,59,60,0.16)' },
   below: { alignItems: 'center', gap: 12 },
   demo: { textAlign: 'center' },
 });

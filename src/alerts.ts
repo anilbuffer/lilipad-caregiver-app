@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { asHours, useNowMinutes } from '@/components/visit';
 import { officeMessages } from '@/data/messages';
-import { buildCredentials, formatDay, formatRange, formatShortDay, formatTime, statusLabel } from '@/data/mock';
+import { formatDay, formatRange, formatShortDay, formatTime, statusLabel } from '@/data/mock';
 import { useStore } from '@/store';
 import type { Tone } from '@/theme';
 import { agencyRules } from '@/visitRules';
@@ -18,7 +18,7 @@ export type Alert = {
   /** A short word on the right of the row, for example "Now" or "2h ago". */
   when?: string;
   /** Where tapping the alert leads. A message opens in place instead. */
-  go?: { to: 'visit'; id: string } | { to: 'fix' } | { to: 'training' } | { to: 'schedule' };
+  go?: { to: 'visit'; id: string } | { to: 'fix' } | { to: 'training' } | { to: 'documents' } | { to: 'schedule' };
   /** The full text of a message from the office. */
   body?: string;
   /** A message that has not been opened yet. */
@@ -35,7 +35,7 @@ const OPEN_SHOWN = 3;
  * credentials and evaluations that need renewing, open visits, and messages from the office.
  */
 export function useAlerts(): { alerts: Alert[]; badge: number } {
-  const { today, role, todayVisits, timesToFix, openVisits, requested, readMessages } = useStore();
+  const { documents, credentials, todayVisits, timesToFix, openVisits, requested, readMessages } = useStore();
   const now = useNowMinutes();
 
   return useMemo(() => {
@@ -117,15 +117,29 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     }
 
     // Certifications and evaluations that are not simply valid.
-    for (const c of buildCredentials(today, role)) {
+    for (const c of credentials) {
       if (c.tone === 'green') continue;
       alerts.push({
         id: `cert-${c.id}`,
         kind: 'cert',
         tone: c.tone,
         title: `${c.name}: ${c.status.toLowerCase()}`,
-        line: c.detail,
+        line: c.expired ? `${c.detail}. You cannot take visits until it is renewed` : c.detail,
         go: { to: 'training' },
+        urgent: c.expired && !c.sent,
+      });
+    }
+
+    // Forms to sign and papers the agency asked for, with the day they are due.
+    for (const d of documents) {
+      if (d.status !== 'to_sign' && d.status !== 'requested') continue;
+      alerts.push({
+        id: `doc-${d.id}`,
+        kind: 'cert',
+        tone: 'amber',
+        title: d.status === 'to_sign' ? `Sign: ${d.name}` : `Upload: ${d.name}`,
+        line: `Due ${formatShortDay(d.date)}`,
+        go: { to: 'documents' },
       });
     }
 
@@ -166,5 +180,5 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     }
 
     return { alerts, badge: alerts.filter((a) => a.urgent || a.unread).length };
-  }, [today, role, todayVisits, timesToFix, openVisits, requested, readMessages, now]);
+  }, [documents, credentials, todayVisits, timesToFix, openVisits, requested, readMessages, now]);
 }

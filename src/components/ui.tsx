@@ -1,9 +1,12 @@
+import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   ArrowRight,
   ArrowUpRight,
+  Bell,
   ChevronLeft,
+  MessageCircle,
   ChevronRight,
   type LucideIcon,
 } from "lucide-react-native";
@@ -35,6 +38,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeroArt, HeroGlow, HomeArt } from "@/components/OnboardingArt";
+import { useAlerts } from "@/alerts";
 import { useStore } from "@/store";
 import {
   colors,
@@ -234,14 +238,25 @@ export function Text({
   // Inter reads crisper set slightly tighter, more so the larger it gets.
   const letterSpacing =
     size >= 24 ? -0.6 : size >= 17 ? -0.3 : size >= 14 ? -0.1 : 0;
+  // Small text is never set heavy: bold is kept for titles and numbers, and small print steps
+  // down one weight, the way the phone's own apps do it.
+  const face =
+    weight === "bold" && size < 17
+      ? "semibold"
+      : weight === "semibold" && size < 14
+        ? "medium"
+        : weight;
+  // Room between lines for anything that is read, so two-line text does not look packed.
+  const lineHeight = size <= 16 ? Math.round(size * 1.4) : undefined;
   return (
     <RNText
       {...rest}
       // Android pads every line of text top and bottom by default, which makes rows look loose.
       style={[
         {
-          fontFamily: fonts[weight],
+          fontFamily: fonts[face],
           fontSize: size,
+          lineHeight,
           color,
           letterSpacing,
           includeFontPadding: false,
@@ -296,7 +311,8 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { me } = useStore();
+  const { badge: alertCount } = useAlerts();
+  const { unreadChats } = useStore();
   // Goes up by one each time this screen comes into view, which plays the entrance again.
   const [seen, setSeen] = useState(0);
   useFocusEffect(useCallback(() => setSeen((n) => n + 1), []));
@@ -384,16 +400,50 @@ export function Screen({
                   </Text>
                 ) : null}
               </View>
-              {/* Who is signed in, on a tab screen. */}
+              {/* Alerts, one tap away from every tab screen, with how many need the caregiver. */}
               {back ? null : (
-                <View
-                  style={styles.avatar}
-                  accessibilityLabel={`Signed in as ${me.firstName}`}
+                <Tap
+                  onPress={() => router.navigate("/messages")}
+                  accessibilityLabel={
+                    unreadChats.length
+                      ? `Messages, ${unreadChats.length} new`
+                      : "Messages"
+                  }
+                  style={[styles.avatar, styles.headerChat]}
                 >
-                  <Text weight="bold" size={13} color={colors.header}>
-                    {me.initials}
-                  </Text>
-                </View>
+                  <MessageCircle
+                    size={18}
+                    color={colors.white}
+                    strokeWidth={2.3}
+                  />
+                  {unreadChats.length ? (
+                    <View style={styles.bellCount}>
+                      <Text weight="bold" size={11} color={colors.white}>
+                        {unreadChats.length}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Tap>
+              )}
+              {back ? null : (
+                <Tap
+                  onPress={() => router.navigate("/alerts")}
+                  accessibilityLabel={
+                    alertCount
+                      ? `Alerts, ${alertCount} need you`
+                      : "Alerts"
+                  }
+                  style={styles.avatar}
+                >
+                  <Bell size={18} color={colors.header} strokeWidth={2.3} />
+                  {alertCount ? (
+                    <View style={styles.bellCount}>
+                      <Text weight="bold" size={11} color={colors.white}>
+                        {alertCount > 9 ? "9+" : alertCount}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Tap>
               )}
             </FadeIn>
           ) : null}
@@ -413,7 +463,7 @@ export function Screen({
               {
                 paddingBottom: footer
                   ? Math.max(footHeight, 96) + 6
-                  : (back ? 28 : 98) + insets.bottom,
+                  : (back ? 24 : 74) + insets.bottom,
               },
             ]}
           >
@@ -586,7 +636,7 @@ export function GlassTile({
         <View style={styles.tileValue}>
           <Text
             weight="bold"
-            size={24}
+            size={19}
             color={colors.white}
             style={styles.tileNumber}
             numberOfLines={1}
@@ -594,7 +644,7 @@ export function GlassTile({
             {whole === null ? main : String(Math.round(counted))}
           </Text>
           {rest ? (
-            <Text weight="medium" size={13} color={softWhite} numberOfLines={1}>
+            <Text weight="medium" size={12} color={softWhite} numberOfLines={1}>
               {rest}
             </Text>
           ) : null}
@@ -605,7 +655,7 @@ export function GlassTile({
       </View>
       <Text
         weight="semibold"
-        size={13}
+        size={12}
         color={colors.white}
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -770,7 +820,15 @@ export function Button({
   const forward = go || IconAfter === ArrowRight;
   return (
     <Tap
-      onPress={onPress}
+      onPress={
+        onPress
+          ? () => {
+              // A light tick under the finger, as the phone's own buttons give.
+              if (native) Haptics.selectionAsync().catch(() => {});
+              onPress();
+            }
+          : undefined
+      }
       disabled={disabled}
       accessibilityState={{ disabled: !!disabled }}
       style={[
@@ -784,7 +842,7 @@ export function Button({
       pressedStyle={{ backgroundColor: c.pressed }}
     >
       {Icon ? <Icon size={17} color={c.fg} /> : null}
-      <Text weight="bold" size={16} color={c.fg} numberOfLines={1}>
+      <Text weight="bold" size={14} color={c.fg} numberOfLines={1}>
         {label}
       </Text>
       {forward ? (
@@ -896,7 +954,7 @@ export const styles = StyleSheet.create({
   },
   medalRing: {
     width: 60,
-    height: 60,
+    height: 52,
     borderRadius: 30,
     alignItems: "center",
     justifyContent: "center",
@@ -930,8 +988,8 @@ export const styles = StyleSheet.create({
   buttonOutline: { borderWidth: 1.5, borderColor: "#CBD5E1" },
   buttonSoft: { borderWidth: 1.5, borderColor: "rgba(14,163,131,0.35)" },
   heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },
-  heroTitle: { letterSpacing: -0.6, lineHeight: 29 },
-  heroLargeTitle: { letterSpacing: -0.7, lineHeight: 31 },
+  heroTitle: { letterSpacing: -0.6, lineHeight: 26 },
+  heroLargeTitle: { letterSpacing: -0.7, lineHeight: 28 },
   heroIntro: { lineHeight: 20, marginTop: 2 },
   glass: {
     backgroundColor: "rgba(255,255,255,0.15)",
@@ -976,7 +1034,7 @@ export const styles = StyleSheet.create({
   tileNumber: {
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.9,
-    lineHeight: 28,
+    lineHeight: 25,
   },
   tileDot: { width: 7, height: 7, borderRadius: 4 },
   tileCaps: { textTransform: "uppercase", letterSpacing: 0.6 },
@@ -1005,6 +1063,25 @@ export const styles = StyleSheet.create({
     width: 9,
     height: 9,
     borderRadius: 5,
+    backgroundColor: colors.coral,
+    borderWidth: 1.5,
+    borderColor: colors.header,
+  },
+  headerChat: {
+    backgroundColor: "rgba(255,255,255,0.16)",
+    borderColor: "rgba(255,255,255,0.3)",
+    borderWidth: 1,
+  },
+  bellCount: {
+    position: "absolute",
+    top: -5,
+    right: -6,
+    minWidth: 19,
+    height: 19,
+    paddingHorizontal: 4,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: colors.coral,
     borderWidth: 1.5,
     borderColor: colors.header,

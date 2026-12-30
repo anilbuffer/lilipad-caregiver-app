@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowRight,
+  BadgeCheck,
   CalendarDays,
   Check,
   ClipboardList,
@@ -10,6 +11,7 @@ import {
   Info,
   MapPin,
   MessageSquareText,
+  Navigation,
   PackageCheck,
   Phone,
   Pill,
@@ -22,12 +24,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, FadeIn, Message, Screen, Tap, Text } from '@/components/ui';
 import { callNumber, LiveBadge } from '@/components/visit';
-import { ClientCard, MapArt, Row, RowRule, Rows, Status } from '@/components/VisitFlow';
-import { formatDay, formatRange, type Visit } from '@/data/mock';
+import { LinkChip, SectionLabel } from '@/components/List';
+import { ClientCard, MapArt, Row, RowRule, Rows } from '@/components/VisitFlow';
+import { formatDay, formatRange, officePhone, type Visit } from '@/data/mock';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
-import { colors, space, type } from '@/theme';
-import { callWindow } from '@/visitRules';
+import { colors, space, tones, type } from '@/theme';
+import { agencyRules, callWindow, demoDistanceFeet, distanceGate } from '@/visitRules';
 
 /** What to look at before a visit starts. */
 const CHECKS: { name: string; icon: LucideIcon }[] = [
@@ -56,12 +59,35 @@ export default function ClockInFlow() {
       </Screen>
     );
   }
+  if (visit.callOff) {
+    return (
+      <Screen back eyebrow="Start visit" title="Visit called off">
+        <Message
+          icon={X}
+          tone="amber"
+          title="This visit was called off."
+          line="You cannot clock in. Open the visit to undo the call off."
+        />
+      </Screen>
+    );
+  }
   return <Flow visit={visit} />;
 }
 
 function Flow({ visit: v }: { visit: Visit }) {
   const router = useRouter();
-  const { today, clockIn, updateVisit } = useStore();
+  const { today, clockIn, updateVisit, restricted } = useStore();
+  // Demo only: how far the phone is from the home. "Check again" brings it to the door.
+  const [feet, setFeet] = useState(() => demoDistanceFeet(v));
+  const [checking, setChecking] = useState(false);
+  const checkAgain = () => {
+    if (checking) return;
+    setChecking(true);
+    setTimeout(() => {
+      setFeet(120);
+      setChecking(false);
+    }, 1100);
+  };
   // A visit that is already clocked in shows its confirmation.
   const [stage, setStage] = useState<Stage>(v.clockIn ? 'started' : 'check');
   const [ticked, setTicked] = useState<string[]>(v.preChecks ?? []);
@@ -149,7 +175,18 @@ function Flow({ visit: v }: { visit: Visit }) {
 
   if (stage === 'start') {
     const gate = callWindow('in', v, today, now);
-    const ready = gate.ok && located === true;
+    const near = distanceGate(feet);
+    const ready = gate.ok && located === true && near.ok && !restricted;
+    // The first thing in the way, said in one sentence under the button.
+    const reason = !gate.ok
+      ? gate.line
+      : located !== true
+        ? 'Turn on location to clock in.'
+        : !near.ok
+          ? 'You are too far from the client’s home.'
+          : restricted
+            ? `Your ${restricted.name} certificate is out of date.`
+            : '';
     return (
       <Screen
         back
@@ -170,25 +207,50 @@ function Flow({ visit: v }: { visit: Visit }) {
             <Row icon={MapPin} label="Address" value={v.address} stacked />
           </Rows>
 
-          {located === false ? (
-            <Status ok={false} title="Location is off" line="Turn on location so the app can check where you are." />
-          ) : (
-            <View style={styles.info}>
-              <Info size={17} color={colors.tealDark} />
-              <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-                Make sure you are at the client’s home before you clock in.
-              </Text>
-            </View>
-          )}
-
-          {located === false ? (
-            <Button
-              label="Turn on location"
+          {/* Everything that must be true to clock in, each with its own reason and one thing to do. */}
+          <SectionLabel>Before you can clock in</SectionLabel>
+          <View style={styles.gates}>
+            <GateRow icon={Clock} state={gate.ok ? 'ok' : 'no'} title="Time" line={gate.line} />
+            <RowRule />
+            <GateRow
               icon={MapPin}
-              kind="soft"
-              onPress={async () => setLocated((await askForLocation()).granted)}
+              state={located === null ? 'wait' : located ? 'ok' : 'no'}
+              title="Location"
+              line={
+                located === null
+                  ? 'Checking…'
+                  : located
+                    ? 'Location is on.'
+                    : 'Location is off. The app needs it to check where you are.'
+              }
+              action={located === false ? 'Turn on' : undefined}
+              onAction={async () => setLocated((await askForLocation()).granted)}
             />
-          ) : null}
+            <RowRule />
+            <GateRow
+              icon={Navigation}
+              state={located !== true || checking ? 'wait' : near.ok ? 'ok' : 'no'}
+              title="Distance"
+              line={
+                checking
+                  ? 'Checking where you are…'
+                  : located !== true
+                    ? `Checked when location is on. You must be within ${agencyRules.geofenceFeet} feet.`
+                    : near.line
+              }
+              action={located === true && !near.ok && !checking ? 'Check again' : undefined}
+              onAction={checkAgain}
+            />
+            <RowRule />
+            <GateRow
+              icon={BadgeCheck}
+              state={restricted ? 'no' : 'ok'}
+              title="Credentials"
+              line={restricted ? `Your ${restricted.name} certificate is out of date.` : 'All up to date.'}
+              action={restricted ? 'Renew' : undefined}
+              onAction={() => router.navigate('/training')}
+            />
+          </View>
 
           <Button
             label="Clock in"
@@ -200,11 +262,19 @@ function Flow({ visit: v }: { visit: Visit }) {
             }}
           />
           <Text size={type.helper} color={colors.secondary} style={styles.center}>
-            {!gate.ok
-              ? gate.line
-              : ready
-                ? 'You can do this once. The time cannot be changed afterwards.'
-                : 'Clock in unlocks when location is on.'}
+            {ready ? 'You can do this once. The time cannot be changed afterwards.' : reason}
+          </Text>
+          {ready ? null : (
+            <View style={styles.info}>
+              <Info size={17} color={colors.tealDark} />
+              <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+                Still stuck at the client’s home? Your agency can help.
+              </Text>
+              <LinkChip label="Call" onPress={() => callNumber(officePhone)} />
+            </View>
+          )}
+          <Text size={type.label} color={colors.empty} style={styles.center}>
+            Demo: the distance is made up. The phone’s real position is not read yet.
           </Text>
         </FadeIn>
       </Screen>
@@ -233,7 +303,7 @@ function Flow({ visit: v }: { visit: Visit }) {
           <RowRule />
           <Row icon={Clock} label="Clocked in" value={v.clockIn ?? '—'} done />
           <RowRule />
-          <Row icon={MapPin} label="Location" value="On. Demo: distance not checked." stacked />
+          <Row icon={MapPin} label="Location" value={`${distanceGate(feet).line} Demo: made up.`} stacked />
         </Rows>
 
         <Button label="View visit" iconAfter={ArrowRight} onPress={openVisit} />
@@ -242,7 +312,66 @@ function Flow({ visit: v }: { visit: Visit }) {
   );
 }
 
+/** One thing that must be true to clock in: met, not met, or not known yet. */
+function GateRow({
+  icon: Icon,
+  state,
+  title,
+  line,
+  action,
+  onAction,
+}: {
+  icon: LucideIcon;
+  state: 'ok' | 'no' | 'wait';
+  title: string;
+  line: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  const tone = state === 'ok' ? tones.green : state === 'no' ? tones.red : tones.grey;
+  return (
+    <View
+      style={styles.gate}
+      accessibilityLabel={`${title}: ${state === 'ok' ? 'ready' : state === 'no' ? 'not ready' : 'checking'}. ${line}`}>
+      <View style={[styles.gateIcon, { backgroundColor: tone.bg }]}>
+        <Icon size={17} color={tone.fg} strokeWidth={2.2} />
+      </View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text weight="bold" size={type.body} color={colors.text}>
+          {title}
+        </Text>
+        <Text size={type.helper} color={state === 'no' ? tones.red.fg : colors.secondary}>
+          {line}
+        </Text>
+        {action && onAction ? (
+          <View style={styles.gateAction}>
+            <LinkChip label={action} onPress={onAction} />
+          </View>
+        ) : null}
+      </View>
+      <View style={[styles.gateMark, { backgroundColor: state === 'ok' ? colors.teal : tone.bg }]}>
+        {state === 'ok' ? (
+          <Check size={13} color={colors.white} strokeWidth={3.4} />
+        ) : state === 'no' ? (
+          <X size={13} color={tones.red.fg} strokeWidth={3.2} />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  gates: {
+    paddingHorizontal: 14,
+    borderRadius: 24,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  gate: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  gateIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  gateAction: { alignSelf: 'flex-start', marginTop: 6 },
+  gateMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   stack: { gap: space.gap },
   center: { textAlign: 'center' },
   call: {
@@ -258,7 +387,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 56,
+    minHeight: 50,
     paddingHorizontal: 14,
     borderRadius: 18,
     backgroundColor: colors.white,
@@ -289,7 +418,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 14,
+    padding: 16,
     borderRadius: 18,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,

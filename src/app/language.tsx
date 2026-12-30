@@ -41,13 +41,13 @@ export default function Language() {
             style={styles.back}>
             <GoChevrons back color={colors.white} size={20} />
           </Pressable>
-          <Text size={27} color={colors.white} style={styles.title} accessibilityRole="header">
+          <Text size={22} color={colors.white} style={styles.title} accessibilityRole="header">
             Select{'\n'}
-            <Text weight="bold" size={27} color={colors.mint}>
+            <Text weight="bold" size={22} color={colors.mint}>
               Language
             </Text>
           </Text>
-          <Text size={15} color={softWhite} style={styles.body}>
+          <Text size={13} color={softWhite} style={styles.body}>
             Choose your preferred language to continue.
           </Text>
         </View>
@@ -71,7 +71,7 @@ export default function Language() {
                   accessibilityLabel={l.name}
                   style={[styles.row, active && styles.rowActive]}>
                   <Flag code={l.code} />
-                  <Text weight={active ? 'bold' : 'medium'} size={16} color={colors.text} style={styles.name}>
+                  <Text weight={active ? 'bold' : 'medium'} size={14} color={colors.text} style={styles.name}>
                     {l.name}
                   </Text>
                   <View style={[styles.radio, active && styles.radioActive]}>
@@ -104,8 +104,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 24,
   },
-  title: { lineHeight: 32, letterSpacing: -0.8 },
-  body: { lineHeight: 21, marginTop: 8 },
+  title: { lineHeight: 28, letterSpacing: -0.8 },
+  body: { lineHeight: 20, marginTop: 8 },
   sheet: {
     flex: 1,
     marginTop: -32,
@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 56,
+    minHeight: 50,
     paddingHorizontal: 16,
     borderRadius: 20,
     backgroundColor: colors.fill,

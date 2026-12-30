@@ -1,6 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import {
+  Ban,
+  HandHeart,
+  CalendarX2,
+  History,
+  TriangleAlert,
+  Camera,
+  Siren,
   Car,
   Check,
   CircleCheck,
@@ -50,7 +58,7 @@ import {
   Tap,
   Text,
 } from '@/components/ui';
-import { Badge, Chevron, DoneMark, FLOAT, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Chevron, DoneMark, FLOAT, LinkChip, SectionLabel, Sheet } from '@/components/List';
 import { PlanBody } from '@/components/PlanBody';
 import {
   asHours,
@@ -66,20 +74,31 @@ import {
 } from '@/components/visit';
 import {
   breakTypes,
+  callOffReasons,
+  formatClock,
   formatDay,
+  officePhone,
+  pastNotes,
+  type CallOff,
   formatRange,
   formatTime,
+  sameDay,
   statusLabel,
   statusTone,
   type BreakType,
+  type HelpLevel,
+  type Incident,
+  type IncidentSeverity,
+  type TaskMark,
+  type TaskStatus,
   type Visit,
 } from '@/data/mock';
 import { services, vitalFields, type ServiceInfo, type VitalKey } from '@/data/services';
 import { goalsFor, medsFor } from '@/data/carePlans';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
-import { colors, fonts, headerGradient, noOutline, space, type, type Tone } from '@/theme';
-import { agencyRules, callWindow } from '@/visitRules';
+import { colors, fonts, headerGradient, noOutline, space, tones, type, type Tone } from '@/theme';
+import { agencyRules, callWindow, evvExceptions, taskMarks } from '@/visitRules';
 
 const native = Platform.OS !== 'web';
 
@@ -202,7 +221,7 @@ function Segmented<T extends string>({
 
 /** One visit: clock in and out, then record ADLs, a note, breaks, mileage, expenses and travel time. */
 export default function VisitScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, open } = useLocalSearchParams<{ id: string; open?: string }>();
   const { visits } = useStore();
   const visit = visits.find((v) => v.id === id);
 
@@ -213,17 +232,17 @@ export default function VisitScreen() {
       </Screen>
     );
   }
-  return <VisitBody visit={visit} />;
+  return <VisitBody visit={visit} startOpen={open} />;
 }
 
-function VisitBody({ visit: v }: { visit: Visit }) {
-  const { today, updateVisit } = useStore();
+function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }) {
+  const { today, updateVisit, me } = useStore();
   const now = useNowMinutes();
   const router = useRouter();
   const save = (change: Partial<Visit>) => updateVisit(v.id, change);
   const info = services[v.line];
   // Which row of the list has its sheet open.
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(startOpen ?? null);
   const fold = (key: string): Fold => ({
     open: open === key,
     onToggle: () => setOpen((now) => (now === key ? null : key)),
@@ -240,7 +259,14 @@ function VisitBody({ visit: v }: { visit: Visit }) {
         ? v.daily
           ? `Daily log for ${first}.`
           : `Visit with ${first} at ${formatTime(v.start)}.`
-        : `Your visit with ${first}.`;
+        : v.callOff
+          ? v.callOff.by === 'client'
+            ? `${first} cancelled this visit.`
+            : 'You called off this visit.'
+          : `Your visit with ${first}.`;
+  const exceptions = evvExceptions(v);
+  // A called-off visit has nothing to record: it shows why, and how to undo it.
+  const record = tab === 'details' && !v.callOff;
 
   // Who the visit is with, in the middle of the header, then the two tabs.
   const hero = (
@@ -251,7 +277,7 @@ function VisitBody({ visit: v }: { visit: Visit }) {
         </View>
         <Text
           weight="bold"
-          size={22}
+          size={18}
           color={colors.white}
           style={styles.whoName}
           accessibilityRole="header"
@@ -289,7 +315,7 @@ function VisitBody({ visit: v }: { visit: Visit }) {
       {tab === 'details' ? (
         <View key="say" style={styles.say}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text weight="bold" size={21} color={colors.text} style={styles.sayLine}>
+            <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
               {headline}
             </Text>
             <Text size={type.helper} color={colors.secondary}>
@@ -297,6 +323,25 @@ function VisitBody({ visit: v }: { visit: Visit }) {
             </Text>
           </View>
           <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
+        </View>
+      ) : null}
+
+      {/* Anything about this visit that did not go by the schedule, which the office also sees. */}
+      {tab === 'details' && exceptions.length ? (
+        <View key="evv" style={styles.pastFlag}>
+          <TriangleAlert size={17} color={tones.amber.fg} strokeWidth={2.2} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="semibold" size={type.helper} color={colors.text}>
+              EVV exception: {exceptions.join(', ').toLowerCase()}
+            </Text>
+            <Text size={type.label} color={colors.secondary}>
+              {v.unscheduled
+                ? v.unscheduled.approval === 'pending'
+                  ? `${v.unscheduled.reason}. Waiting for your agency’s approval since ${v.unscheduled.sentAt}.`
+                  : `${v.unscheduled.reason}. Approved by your agency.`
+                : 'Your office can see this and will follow up.'}
+            </Text>
+          </View>
         </View>
       ) : null}
 
@@ -331,7 +376,9 @@ function VisitBody({ visit: v }: { visit: Visit }) {
         </View>
       ) : null}
 
-      {tab !== 'details' ? null : v.daily ? (
+      {tab !== 'details' ? null : v.callOff ? (
+        <CalledOff visit={v} onUndo={() => save({ status: 'scheduled', callOff: undefined })} />
+      ) : v.daily ? (
         <DailyCard visit={v} />
       ) : (
         <View>
@@ -339,17 +386,25 @@ function VisitBody({ visit: v }: { visit: Visit }) {
         </View>
       )}
 
-      {/* Everything else is one short list. Each row shows what is saved and opens a sheet to fill it in. */}
-      {tab === 'details' ? <SectionLabel>Visit record</SectionLabel> : null}
+      {/* What earlier visits found, to read before starting. */}
+      {tab === 'details' ? <SectionLabel>From earlier visits</SectionLabel> : null}
       {tab === 'details' ? (
+        <View key="past" style={styles.group}>
+          <PastNotesCard fold={fold('past')} visit={v} me={me.name} />
+        </View>
+      ) : null}
+
+      {/* Everything else is one short list. Each row shows what is saved and opens a sheet to fill it in. */}
+      {record ? <SectionLabel>Visit record</SectionLabel> : null}
+      {record ? (
         <View key="record" style={styles.group}>
-          <AdlCard
-            key={`adl-${v.id}`}
-            info={info}
-            fold={fold('adls')}
-            done={v.adls ?? []}
-            onSave={(adls) => save({ adls })}
-          />
+          {/* Daily living activities and the other tasks of the service are two separate lists. */}
+          {info.groups.some((g) => g.adl) ? (
+            <AdlCard key={`adl-${v.id}`} kind="adl" info={info} fold={fold('adls')} visit={v} onSave={save} />
+          ) : null}
+          {info.groups.some((g) => !g.adl) ? (
+            <AdlCard key={`svc-${v.id}`} kind="service" info={info} fold={fold('tasks')} visit={v} onSave={save} />
+          ) : null}
           {info.vitals ? (
             <>
               <VitalsCard key={`vitals-${v.id}`} fold={fold('vitals')} visit={v} onSave={save} />
@@ -378,11 +433,6 @@ function VisitBody({ visit: v }: { visit: Visit }) {
                 done={v.goals ?? []}
                 onChange={(goals) => save({ goals })}
               />
-            </>
-          ) : null}
-          {info.report ? (
-            <>
-              <ReportCard key={`report-${v.id}`} fold={fold('report')} visit={v} report={info.report} onSave={save} />
             </>
           ) : null}
           {info.signOff ? (
@@ -428,6 +478,23 @@ function VisitBody({ visit: v }: { visit: Visit }) {
               />
             </>
           )}
+        </View>
+      ) : null}
+
+      {/* Anything that went wrong has its own row, on every visit. */}
+      {record ? <SectionLabel>Something happened?</SectionLabel> : null}
+      {record ? (
+        <View key="incident" style={styles.group}>
+          {v.status === 'scheduled' && !v.daily && !v.clockIn ? (
+            <CallOffCard key={`off-${v.id}`} fold={fold('off')} visit={v} now={now} today={today} onSave={save} />
+          ) : null}
+          <IncidentCard
+            key={`incident-${v.id}`}
+            fold={fold('incident')}
+            visit={v}
+            hint={info.report?.hint}
+            onSave={save}
+          />
         </View>
       ) : null}
     </Screen>
@@ -521,6 +588,249 @@ function FactRow({
 /** Whether a row's sheet is open, and how to open or close it. */
 type Fold = { open: boolean; onToggle: () => void };
 
+const CALL_OFF_SIDES: { key: CallOff['by']; title: string; line: string }[] = [
+  { key: 'caregiver', title: 'I cannot make it', line: 'Sick, an emergency, car trouble' },
+  { key: 'client', title: 'The client cancelled', line: 'Not home, in hospital, said no' },
+];
+
+/**
+ * Calling off a visit that has not started. It can come from either side: the caregiver cannot
+ * make it, or the client does not want or cannot have the visit. Either way the agency is told.
+ */
+function CallOffCard({
+  visit: v,
+  now,
+  today,
+  onSave,
+  fold,
+}: {
+  visit: Visit;
+  now: number;
+  today: Date;
+  onSave: (change: Partial<Visit>) => void;
+  fold: Fold;
+}) {
+  const [by, setBy] = useState<CallOff['by'] | null>(null);
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const first = v.client.split(' ')[0];
+  // Short notice: the office needs a call too, so it can find cover in time.
+  const soon = sameDay(v.day, today) && v.start - now < 120;
+  const needsNote = reason === 'Other' && !note.trim();
+  const ready = !!by && !!reason && !needsNote;
+
+  return (
+    <Section
+      icon={CalendarX2}
+      tone="amber"
+      title="Call off this visit"
+      fold={fold}
+      empty="You or the client cannot do it">
+      <Text size={type.helper} color={colors.secondary}>
+        Use this only when the visit cannot happen. Your agency is told straight away.
+      </Text>
+
+      <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+        Who is calling off?
+      </Text>
+      <View style={styles.offSides} accessibilityRole="radiogroup">
+        {CALL_OFF_SIDES.map((s) => {
+          const on = by === s.key;
+          return (
+            <Tap
+              key={s.key}
+              onPress={() => {
+                setBy(s.key);
+                setReason('');
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={s.title}
+              style={[styles.offSide, on && styles.offSideOn]}>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text weight="bold" size={type.body} color={on ? colors.white : colors.text}>
+                  {s.title}
+                </Text>
+                <Text size={type.helper} color={on ? 'rgba(255,255,255,0.8)' : colors.secondary}>
+                  {s.line}
+                </Text>
+              </View>
+              <View style={[styles.offDot, on && styles.offDotOn]}>
+                {on ? <Check size={13} color={colors.header} strokeWidth={3.4} /> : null}
+              </View>
+            </Tap>
+          );
+        })}
+      </View>
+
+      {by ? (
+        <>
+          <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+            Why?
+          </Text>
+          <View style={styles.adls} accessibilityRole="radiogroup">
+            {callOffReasons[by].map((r) => {
+              const on = r === reason;
+              return (
+                <Tap
+                  key={r}
+                  onPress={() => setReason(r)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`Reason: ${r}`}
+                  style={[styles.incType, on && styles.incTypeOn]}>
+                  <Text weight={on ? 'bold' : 'medium'} size={type.helper} color={on ? colors.white : colors.body}>
+                    {r}
+                  </Text>
+                </Tap>
+              );
+            })}
+          </View>
+          <Box
+            value={note}
+            onChangeText={setNote}
+            placeholder={reason === 'Other' ? 'Say what happened' : 'Add a note (optional)'}
+            accessibilityLabel="Note about the call off"
+          />
+        </>
+      ) : null}
+
+      {soon || (by === 'client' && reason === 'In hospital') ? (
+        <View style={styles.pastFlag}>
+          <TriangleAlert size={17} color={tones.amber.fg} strokeWidth={2.2} />
+          <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+            {soon
+              ? 'This visit starts in under 2 hours. Call the office as well, so they can find cover.'
+              : `Call the office as well, so they know ${first} is in hospital.`}
+          </Text>
+          <LinkChip label="Call" onPress={() => callNumber(officePhone)} />
+        </View>
+      ) : null}
+
+      <Button
+        label="Call off visit"
+        kind="danger"
+        icon={CalendarX2}
+        disabled={!ready}
+        onPress={() => {
+          if (!by) return;
+          fold.onToggle();
+          onSave({
+            status: by === 'client' ? 'client_cancelled' : 'called_off',
+            callOff: { by, reason, note: note.trim() || undefined, sentAt: formatClock(new Date()) },
+          });
+        }}
+      />
+      <Text size={type.helper} color={colors.secondary} style={{ textAlign: 'center' }}>
+        {ready
+          ? 'You can undo this from the visit if things change.'
+          : needsNote
+            ? 'Say what happened to send.'
+            : 'Choose who is calling off and why.'}
+      </Text>
+    </Section>
+  );
+}
+
+/** A visit that was called off: who by, why and when, with a way to undo it. */
+function CalledOff({ visit: v, onUndo }: { visit: Visit; onUndo: () => void }) {
+  const off = v.callOff!;
+  const first = v.client.split(' ')[0];
+  return (
+    <View style={styles.incSent}>
+      <View style={styles.pastTop}>
+        <Badge icon={CalendarX2} tone={off.by === 'client' ? 'grey' : 'amber'} />
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight="bold" size={type.cardTitle} color={colors.text}>
+            {off.by === 'client' ? 'Cancelled by the client' : 'Called off by you'}
+          </Text>
+          <Text size={type.helper} color={colors.secondary}>
+            Sent to your agency at {off.sentAt}
+          </Text>
+        </View>
+      </View>
+      <Fact label="Reason" value={off.reason} />
+      {off.note ? <Fact label="Note" value={off.note} /> : null}
+      <Text size={type.helper} color={colors.body}>
+        {off.by === 'client'
+          ? 'You do not need to go. Your agency will tell you if anything changes.'
+          : 'Your agency will look for someone to cover. Call the office if it is urgent.'}
+      </Text>
+      <View style={styles.offFoot}>
+        <LinkChip label="Call the office" onPress={() => callNumber(officePhone)} />
+        <LinkChip label={off.by === 'client' ? `${first} wants the visit` : 'I can make it'} onPress={onUndo} />
+      </View>
+      <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
+        Demo: no agency is connected, so nobody has been told.
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * The last care notes for this person, newest first. Anything the last caregivers flagged is shown
+ * on the visit itself, so it is seen without opening the list.
+ */
+function PastNotesCard({ visit: v, me, fold }: { visit: Visit; me: string; fold: Fold }) {
+  const notes = pastNotes(v, me);
+  const flagged = notes.find((n) => n.flag);
+  return (
+    <>
+      {flagged ? (
+        <View style={styles.pastFlag}>
+          <TriangleAlert size={17} color={tones.amber.fg} strokeWidth={2.2} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="semibold" size={type.helper} color={colors.text}>
+              {flagged.flag}
+            </Text>
+            <Text size={type.label} color={colors.secondary}>
+              {flagged.by === me ? 'You' : flagged.by} · {formatDay(flagged.day)}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+      <Section
+        icon={History}
+        tone="purple"
+        title="Past care notes"
+        fold={fold}
+        empty={`${notes.length} notes · last on ${formatDay(notes[0].day)}`}>
+        <Text size={type.helper} color={colors.secondary}>
+          Read these before you start, so you know how {v.client.split(' ')[0]} has been.
+        </Text>
+        {notes.map((n) => (
+          <View key={n.id} style={styles.past}>
+            <View style={styles.pastTop}>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text weight="bold" size={type.body} color={colors.text}>
+                  {formatDay(n.day)}
+                </Text>
+                <Text size={type.label} color={colors.secondary}>
+                  {n.hours} · {n.by === me ? 'You' : n.by}
+                </Text>
+              </View>
+            </View>
+            {n.flag ? (
+              <View style={styles.pastHeads}>
+                <TriangleAlert size={14} color={tones.amber.fg} />
+                <Text weight="semibold" size={type.helper} color={tones.amber.fg} style={{ flex: 1 }}>
+                  {n.flag}
+                </Text>
+              </View>
+            ) : null}
+            <Text size={type.body} color={colors.body} style={{ lineHeight: 21 }}>
+              {n.text}
+            </Text>
+          </View>
+        ))}
+        <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
+          Demo: these notes are made up. Past notes cannot be changed here.
+        </Text>
+      </Section>
+    </>
+  );
+}
+
 /**
  * One row of the visit list: an icon, a title and what is saved so far. Tapping the row slides a
  * sheet up from the bottom with the row's content, so the list itself never grows.
@@ -533,8 +843,11 @@ function Section({
   done,
   fold,
   link,
+  empty,
   children,
 }: {
+  /** What the row says while nothing is saved. */
+  empty?: string;
   icon: LucideIcon;
   /** The pastel of the row's badge. */
   tone?: Tone;
@@ -558,7 +871,7 @@ function Section({
         pressedStyle={{ backgroundColor: colors.tealRow }}>
         <Badge icon={Icon} tone={tone ?? 'teal'} />
         <View style={{ flex: 1, gap: 3 }}>
-          <Text weight="semibold" size={16} color={colors.text} numberOfLines={1}>
+          <Text weight="semibold" size={14} color={colors.text} numberOfLines={1}>
             {title}
           </Text>
           <Pop on={summary}>
@@ -567,7 +880,7 @@ function Section({
               size={type.helper}
               color={summary ? colors.tealDark : colors.secondary}
               numberOfLines={1}>
-              {summary ?? (link ? 'Tap to open' : 'Nothing added yet')}
+              {summary ?? empty ?? (link ? 'Tap to open' : 'Nothing added yet')}
             </Text>
           </Pop>
         </View>
@@ -580,7 +893,7 @@ function Section({
           title={title}
           icon={Icon}
           tone={tone ?? 'teal'}
-          line={summary ? `Saved so far: ${summary}` : 'Nothing added yet'}>
+          line={summary ? `Saved so far: ${summary}` : (empty ?? 'Nothing added yet')}>
           {children}
         </Sheet>
       )}
@@ -608,7 +921,7 @@ function visitFooter(
       />
     );
   }
-  if (v.clockIn && v.clockOut) return null;
+  if (v.callOff || (v.clockIn && v.clockOut)) return null;
   if (v.status === 'missing_clock_out' || v.status === 'no_clock_in') {
     return (
       <Dock
@@ -717,7 +1030,7 @@ function Dock({
             {label}
           </Text>
         </View>
-        <Text weight="bold" size={16} color={colors.white} numberOfLines={1}>
+        <Text weight="bold" size={14} color={colors.white} numberOfLines={1}>
           {value}
         </Text>
       </View>
@@ -870,7 +1183,7 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
 
       <View style={styles.clockBig}>
         <Pop on={phase} style={{ alignSelf: 'flex-start' }}>
-          <Text weight="bold" size={36} color={colors.white} style={styles.bigText}>
+          <Text weight="bold" size={26} color={colors.white} style={styles.bigText}>
             {big}
           </Text>
         </Pop>
@@ -890,7 +1203,7 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
             </Text>
             {/* The time lands with a bounce the moment it is recorded. */}
             <Pop on={v.clockIn} style={styles.timeValue}>
-              <Text weight="semibold" size={17} color={v.clockIn ? colors.white : 'rgba(255,255,255,0.38)'}>
+              <Text weight="semibold" size={14} color={v.clockIn ? colors.white : 'rgba(255,255,255,0.38)'}>
                 {v.clockIn ?? '— —'}
               </Text>
             </Pop>
@@ -901,7 +1214,7 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
               Clock out
             </Text>
             <Pop on={v.clockOut} style={styles.timeValue}>
-              <Text weight="semibold" size={17} color={v.clockOut ? colors.white : 'rgba(255,255,255,0.38)'}>
+              <Text weight="semibold" size={14} color={v.clockOut ? colors.white : 'rgba(255,255,255,0.38)'}>
                 {v.clockOut ?? '— —'}
               </Text>
             </Pop>
@@ -945,63 +1258,201 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
 
 /** What was done during the visit, ticked off in the groups its service line uses. */
 function AdlCard({
+  kind,
   info,
-  done,
+  visit: v,
   onSave,
   fold,
 }: {
+  /** Which half of the visit's tasks this list holds. */
+  kind: 'adl' | 'service';
   info: ServiceInfo;
-  done: string[];
-  onSave: (adls: string[]) => void;
+  visit: Visit;
+  onSave: (change: Partial<Visit>) => void;
   fold: Fold;
 }) {
-  const total = info.groups.reduce((sum, g) => sum + g.tasks.length, 0);
-  const [picked, setPicked] = useState(done);
-  const toggle = (name: string) =>
-    setPicked((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
+  const groups = info.groups.filter((g) => !!g.adl === (kind === 'adl'));
+  const names = groups.flatMap((g) => g.tasks);
+  const total = names.length;
+  const adl = kind === 'adl';
+  const [marks, setMarks] = useState<Record<string, TaskMark>>(() => taskMarks(v));
+  const savedMarks = taskMarks(v);
+  const saved = names.filter((n) => savedMarks[n]).length;
+  const marked = names.filter((n) => marks[n]).length;
+  // A refusal has to say why, so the office knows what happened.
+  const needsReason = names.some((n) => marks[n]?.status === 'refused' && !marks[n]?.reason?.trim());
+
+  const change = (name: string, next: TaskMark | null) =>
+    setMarks((all) => {
+      const copy = { ...all };
+      if (next) copy[name] = next;
+      else delete copy[name];
+      return copy;
+    });
 
   return (
     <Section
-      icon={ClipboardCheck}
-      tone="green"
-      title="Care tasks"
+      icon={adl ? HandHeart : ClipboardCheck}
+      tone={adl ? 'green' : 'teal'}
+      title={adl ? 'ADLs' : 'Service Tasks'}
+      empty={adl ? 'Daily living: bathing, dressing, eating' : 'Meals, laundry, housekeeping and the like'}
       fold={fold}
-      done={done.length > 0}
-      summary={picked.length ? `${picked.length}/${total}` : undefined}>
-      {info.groups.map((group) => (
+      done={saved === total}
+      summary={saved ? `${saved} of ${total} marked` : undefined}>
+      <Text size={type.helper} color={colors.secondary}>
+        {adl
+          ? 'Activities of daily living. Mark each one: done, refused, or not needed today.'
+          : 'Service Tasks, such as meals and laundry. Mark each one: done, refused, or not needed today.'}
+        {agencyRules.tasksBeforeClockOut ? ' Your agency asks for this before you clock out.' : ''}
+      </Text>
+
+      {/* How far along the list is. */}
+      <View style={styles.tkRoom}>
+        <View style={styles.tkTrack}>
+          <View style={[styles.tkFill, { width: `${total ? (marked / total) * 100 : 0}%` }]} />
+        </View>
+        <Text weight="semibold" size={type.label} color={marked === total ? colors.tealDark : colors.secondary}>
+          {marked}/{total}
+        </Text>
+      </View>
+      {marked < total ? (
+        <LinkChip
+          label={marked ? `Mark the other ${total - marked} done` : 'Mark all done'}
+          onPress={() =>
+            setMarks((all) => {
+              const copy = { ...all };
+              for (const n of names) if (!copy[n]) copy[n] = { status: 'done' };
+              return copy;
+            })
+          }
+        />
+      ) : null}
+
+      {groups.map((group) => (
         <View key={group.title} style={styles.group2}>
-          {info.groups.length > 1 ? (
+          {groups.length > 1 ? (
             <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
               {group.title}
             </Text>
           ) : null}
-          <View style={styles.adls}>
-            {group.tasks.map((name) => {
-              const on = picked.includes(name);
+          {group.tasks.map((name) => (
+            <TaskRow key={name} name={name} mark={marks[name]} onChange={(next) => change(name, next)} />
+          ))}
+        </View>
+      ))}
+
+      {needsReason ? (
+        <Text weight="semibold" size={type.helper} color={tones.amber.fg}>
+          Say why for each refused task before you save.
+        </Text>
+      ) : null}
+      <SaveButton
+        label={adl ? 'Save ADLs' : 'Save Service Tasks'}
+        disabled={needsReason}
+        onSave={() => {
+          // Keep what the other list saved, and replace only this list's marks.
+          const all: Record<string, TaskMark> = Object.fromEntries(
+            Object.entries(savedMarks).filter(([n]) => !names.includes(n)),
+          );
+          for (const n of names) if (marks[n]) all[n] = marks[n];
+          onSave({ tasks: all, adls: Object.keys(all).filter((n) => all[n].status === 'done') });
+        }}
+      />
+    </Section>
+  );
+}
+
+const TASK_STATUSES: { key: TaskStatus; label: string; tone: Tone; icon: LucideIcon }[] = [
+  { key: 'done', label: 'Done', tone: 'teal', icon: Check },
+  { key: 'refused', label: 'Refused', tone: 'amber', icon: X },
+  { key: 'not_needed', label: 'Not needed', tone: 'grey', icon: Ban },
+];
+const HELP_LEVELS: { key: HelpLevel; label: string }[] = [
+  { key: 'independent', label: 'On their own' },
+  { key: 'some', label: 'Some help' },
+  { key: 'full', label: 'Full help' },
+];
+
+/**
+ * One care task: its name, then how it went. Done asks how much help was needed; refused asks why.
+ * Tapping the chosen answer again clears it.
+ */
+function TaskRow({
+  name,
+  mark,
+  onChange,
+}: {
+  name: string;
+  mark?: TaskMark;
+  onChange: (next: TaskMark | null) => void;
+}) {
+  return (
+    <View
+      style={[styles.tk, mark && { borderColor: tones[TASK_STATUSES.find((s) => s.key === mark.status)!.tone].edge }]}>
+      <Text weight="semibold" size={14} color={colors.text}>
+        {name}
+      </Text>
+      <View style={styles.tkChips} accessibilityRole="radiogroup">
+        {TASK_STATUSES.map((s) => {
+          const on = mark?.status === s.key;
+          return (
+            <Tap
+              key={s.key}
+              onPress={() => onChange(on ? null : { status: s.key })}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${name}: ${s.label}`}
+              style={[styles.tkChip, on && { backgroundColor: tones[s.tone].bg, borderColor: tones[s.tone].edge }]}>
+              {on && s.key !== 'not_needed' ? <s.icon size={14} color={tones[s.tone].fg} strokeWidth={3} /> : null}
+              <Text
+                weight={on ? 'bold' : 'medium'}
+                size={type.helper}
+                color={on ? tones[s.tone].fg : colors.body}
+                numberOfLines={1}>
+                {s.label}
+              </Text>
+            </Tap>
+          );
+        })}
+      </View>
+
+      {mark?.status === 'done' ? (
+        <FadeIn soft style={styles.tkMore}>
+          <Text size={type.label} color={colors.secondary}>
+            How much help was needed? (optional)
+          </Text>
+          <View style={styles.tkChips} accessibilityRole="radiogroup">
+            {HELP_LEVELS.map((h) => {
+              const on = mark.help === h.key;
               return (
                 <Tap
-                  key={name}
-                  onPress={() => toggle(name)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  style={[styles.adl, on && styles.adlOn]}>
-                  <Pop on={on} style={[styles.tick, on && styles.tickOn]}>
-                    {on ? <Check size={11} color={colors.white} strokeWidth={3.5} /> : null}
-                  </Pop>
-                  <Text
-                    weight={on ? 'semibold' : 'regular'}
-                    size={type.helper}
-                    color={on ? colors.tealDark : colors.body}>
-                    {name}
+                  key={h.key}
+                  onPress={() => onChange({ ...mark, help: on ? undefined : h.key })}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${name}: ${h.label}`}
+                  style={[styles.tkChip, styles.tkHelp, on && styles.tkHelpOn]}>
+                  <Text weight={on ? 'bold' : 'medium'} size={type.label} color={on ? colors.white : colors.body}>
+                    {h.label}
                   </Text>
                 </Tap>
               );
             })}
           </View>
-        </View>
-      ))}
-      <SaveButton label="Save care tasks" onSave={() => onSave(picked)} />
-    </Section>
+        </FadeIn>
+      ) : null}
+
+      {mark?.status === 'refused' ? (
+        <FadeIn soft style={styles.tkMore}>
+          <Box
+            value={mark.reason ?? ''}
+            onChangeText={(reason) => onChange({ ...mark, reason })}
+            placeholder="Why? For example: not hungry"
+            accessibilityLabel={`Why ${name} was refused`}
+          />
+        </FadeIn>
+      ) : null}
+    </View>
   );
 }
 
@@ -1159,51 +1610,289 @@ function GoalsCard({
 }
 
 /** A change-in-condition or incident report: written here and sent once. */
-function ReportCard({
+const INCIDENT_TYPES = [
+  'Fall',
+  'Injury',
+  'Medication error',
+  'Change in condition',
+  'Suspected abuse or neglect',
+  'Unsafe home',
+  'Caregiver injury',
+  'Other',
+];
+const SEVERITIES: { key: IncidentSeverity; label: string; tone: Tone; line: string }[] = [
+  { key: 'low', label: 'Low', tone: 'grey', line: 'Nobody was hurt. The office reviews it within the day.' },
+  {
+    key: 'serious',
+    label: 'Serious',
+    tone: 'amber',
+    line: 'An injury, a medication error or suspected abuse. Your supervisor is alerted now.',
+  },
+  {
+    key: 'emergency',
+    label: 'Emergency',
+    tone: 'red',
+    line: 'Someone is in danger. Call 911 first, then send this. The on-call supervisor is alerted at once.',
+  },
+];
+
+/**
+ * Report an incident: anything unexpected that harmed, or could have harmed, someone. Safety comes
+ * first, so calling 911 is at the top. Once sent the report is locked, like the rest of the record.
+ */
+function IncidentCard({
   visit: v,
-  report,
+  hint,
   onSave,
   fold,
 }: {
   visit: Visit;
-  report: { title: string; hint: string };
+  /** What this service line most often reports, as an example. */
+  hint?: string;
   onSave: (change: Partial<Visit>) => void;
   fold: Fold;
 }) {
-  const [text, setText] = useState(v.report ?? '');
+  const [kind, setKind] = useState('');
+  const [severity, setSeverity] = useState<IncidentSeverity | null>(null);
+  const [what, setWhat] = useState('');
+  const [did, setDid] = useState('');
+  const [told, setTold] = useState('');
+  const [photo, setPhoto] = useState<Incident['photo']>();
+  const sent = v.incident;
+  const ready = !!kind && !!severity && !!what.trim() && !!did.trim();
+  const level = SEVERITIES.find((s) => s.key === (sent?.severity ?? severity));
+
+  const addPhoto = async () => {
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
+      if (!picked.canceled && picked.assets[0])
+        setPhoto({ kind: 'photo', name: picked.assets[0].fileName ?? 'Photo', uri: picked.assets[0].uri });
+    } catch {
+      // The photo is optional; the report can still be sent without it.
+    }
+  };
+
+  const send = () => {
+    if (!severity) return;
+    const now = new Date();
+    onSave({
+      incident: {
+        type: kind,
+        severity,
+        what: what.trim(),
+        did: did.trim(),
+        told: told.trim(),
+        photo,
+        sentAt: formatTime(now.getHours() * 60 + now.getMinutes()),
+      },
+    });
+  };
+
   return (
     <Section
       icon={FileWarning}
       tone="red"
-      title={report.title}
+      title="Report an incident"
       fold={fold}
-      done={!!v.reportSent}
-      summary={v.reportSent ? 'Sent' : undefined}>
-      <Text size={type.label} color={colors.secondary}>
-        {report.hint} Only fill this in if something happened.
-      </Text>
-      <Box
-        value={text}
-        onChangeText={setText}
-        multiline
-        editable={!v.reportSent}
-        placeholder="What happened…"
-        accessibilityLabel={report.title}
-        style={styles.note}
-      />
-      {v.reportSent ? (
-        <Text weight="semibold" size={type.helper} color={colors.tealDark}>
-          Sent. Demo: no server is connected, so nobody has received it.
+      done={!!sent}
+      empty="A fall, an injury, a medication mistake…"
+      summary={sent ? `${sent.type} · sent ${sent.sentAt}` : undefined}>
+      {/* Safety first, before any writing. */}
+      <View style={styles.incDanger}>
+        <Siren size={20} color={tones.red.fg} />
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight="bold" size={type.body} color={colors.text}>
+            Is someone in danger right now?
+          </Text>
+          <Text size={type.helper} color={colors.body}>
+            Make everyone safe and call 911 first. Report after.
+          </Text>
+        </View>
+        <Tap
+          onPress={() => callNumber('911')}
+          accessibilityLabel="Call 911"
+          style={styles.incCall}
+          pressedStyle={{ backgroundColor: colors.dangerPressed }}>
+          <Phone size={15} color={colors.white} strokeWidth={2.6} />
+          <Text weight="bold" size={type.helper} color={colors.white}>
+            911
+          </Text>
+        </Tap>
+      </View>
+
+      {/* Who, when and where are filled in from the visit. */}
+      <View style={styles.incAuto}>
+        <Text size={type.label} color={colors.secondary}>
+          Filled in from this visit
         </Text>
+        <Text weight="semibold" size={type.helper} color={colors.text}>
+          {v.client} · {formatDay(v.day)}
+          {sent ? ` · ${sent.sentAt}` : ''}
+        </Text>
+        <Text size={type.helper} color={colors.body}>
+          {v.address}
+        </Text>
+      </View>
+
+      {sent ? (
+        <>
+          <View style={styles.incSent}>
+            <Fact label="Type" value={sent.type} />
+            <Fact label="How serious" value={level?.label ?? ''} />
+            <Fact label="What happened" value={sent.what} />
+            <Fact label="What you did" value={sent.did} />
+            {sent.told ? <Fact label="Who you told" value={sent.told} /> : null}
+            {sent.photo ? <Fact label="Photo" value="1 added" /> : null}
+          </View>
+          <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+            Sent at {sent.sentAt}. It is locked and cannot be changed.
+          </Text>
+          <Text size={type.label} color={colors.secondary}>
+            Demo: no server is connected, so nobody has received it. Tell your supervisor by phone.
+          </Text>
+        </>
       ) : (
-        <Button
-          label="Send report"
-          kind="danger"
-          disabled={!text.trim()}
-          onPress={() => onSave({ report: text, reportSent: true })}
-        />
+        <>
+          <View style={styles.group2}>
+            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+              What kind?
+            </Text>
+            <View style={styles.adls} accessibilityRole="radiogroup">
+              {INCIDENT_TYPES.map((name) => {
+                const on = kind === name;
+                return (
+                  <Tap
+                    key={name}
+                    onPress={() => setKind(on ? '' : name)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    style={[styles.incType, on && styles.incTypeOn]}>
+                    <Text weight={on ? 'bold' : 'medium'} size={type.helper} color={on ? colors.white : colors.body}>
+                      {name}
+                    </Text>
+                  </Tap>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.group2}>
+            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+              How serious?
+            </Text>
+            <View style={styles.tkChips} accessibilityRole="radiogroup">
+              {SEVERITIES.map((s) => {
+                const on = severity === s.key;
+                return (
+                  <Tap
+                    key={s.key}
+                    onPress={() => setSeverity(s.key)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`${s.label}. ${s.line}`}
+                    style={[
+                      styles.tkChip,
+                      on && { backgroundColor: tones[s.tone].bg, borderColor: tones[s.tone].edge },
+                    ]}>
+                    <Text
+                      weight={on ? 'bold' : 'medium'}
+                      size={type.helper}
+                      color={on ? tones[s.tone].fg : colors.body}>
+                      {s.label}
+                    </Text>
+                  </Tap>
+                );
+              })}
+            </View>
+            {level ? (
+              <Text size={type.helper} color={tones[level.tone].fg}>
+                {level.line}
+              </Text>
+            ) : null}
+          </View>
+
+          <View style={styles.group2}>
+            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+              What happened?
+            </Text>
+            <Box
+              value={what}
+              onChangeText={setWhat}
+              multiline
+              placeholder="Write what you saw, not guesses…"
+              accessibilityLabel="What happened"
+              style={styles.note}
+            />
+            {hint ? (
+              <Text size={type.label} color={colors.secondary}>
+                {hint}
+              </Text>
+            ) : null}
+          </View>
+
+          <View style={styles.group2}>
+            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+              What did you do?
+            </Text>
+            <Box
+              value={did}
+              onChangeText={setDid}
+              multiline
+              placeholder="For example: helped him up, applied ice…"
+              accessibilityLabel="What you did"
+              style={styles.note}
+            />
+          </View>
+
+          <View style={styles.group2}>
+            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+              Who did you tell? (optional)
+            </Text>
+            <Box
+              value={told}
+              onChangeText={setTold}
+              placeholder="For example: supervisor at 10:50 AM"
+              accessibilityLabel="Who you told"
+            />
+          </View>
+
+          <Tap
+            onPress={photo ? () => setPhoto(undefined) : addPhoto}
+            accessibilityLabel={photo ? 'Remove the photo' : 'Add a photo'}
+            style={styles.incPhoto}
+            pressedStyle={{ backgroundColor: colors.tealSoft }}>
+            <Camera size={17} color={colors.tealDark} />
+            <Text weight="semibold" size={type.helper} color={colors.tealDark} style={{ flex: 1 }}>
+              {photo ? 'Photo added. Tap to remove' : 'Add a photo (optional)'}
+            </Text>
+            <Text size={type.label} color={colors.secondary}>
+              If your agency allows
+            </Text>
+          </Tap>
+
+          <Button label="Send report" kind="danger" disabled={!ready} onPress={send} />
+          <Text size={type.label} color={colors.secondary} style={{ textAlign: 'center' }}>
+            {ready
+              ? 'Once sent, the report cannot be changed.'
+              : 'Choose the kind and how serious, then say what happened and what you did.'}
+          </Text>
+        </>
       )}
     </Section>
+  );
+}
+
+/** One line of a sent report: a small label and what was written. */
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ gap: 1 }}>
+      <Text size={type.label} color={colors.secondary}>
+        {label}
+      </Text>
+      <Text weight="medium" size={type.body} color={colors.text}>
+        {value}
+      </Text>
+    </View>
   );
 }
 
@@ -1253,7 +1942,7 @@ function DailyCard({ visit: v }: { visit: Visit }) {
         <StatusTag label={sent ? 'Log submitted' : 'Not submitted'} tone={sent ? 'green' : 'grey'} />
       </View>
       <View style={styles.clockBig}>
-        <Text weight="semibold" size={30} color={colors.white} style={styles.bigText}>
+        <Text weight="semibold" size={22} color={colors.white} style={styles.bigText}>
           {formatDay(v.day)}
         </Text>
         <Text size={type.body} color={softWhite}>
@@ -1323,7 +2012,7 @@ function BreakCard({ visit: v, onSave, fold }: { visit: Visit; onSave: (change: 
 
       {running ? (
         <FadeIn style={styles.timer}>
-          <Text weight="bold" size={24} color={colors.text} style={styles.timerText}>
+          <Text weight="bold" size={19} color={colors.text} style={styles.timerText}>
             {asTimer(v.breakStartedAt!, at)}
           </Text>
           <View style={styles.timerLine}>
@@ -1382,7 +2071,7 @@ function BreakCard({ visit: v, onSave, fold }: { visit: Visit; onSave: (change: 
                 style={[styles.addButton, whole(manual) === 0 && styles.addButtonOff]}
                 pressedStyle={{ backgroundColor: colors.headerActive }}>
                 <Plus size={18} color={whole(manual) === 0 ? colors.secondary : colors.white} strokeWidth={2.5} />
-                <Text weight="semibold" size={15} color={whole(manual) === 0 ? colors.secondary : colors.white}>
+                <Text weight="semibold" size={13} color={whole(manual) === 0 ? colors.secondary : colors.white}>
                   Add
                 </Text>
               </Tap>
@@ -1517,7 +2206,7 @@ function TravelCard({
       {running ? (
         <>
           <FadeIn style={styles.timer}>
-            <Text weight="bold" size={24} color={colors.text} style={styles.timerText}>
+            <Text weight="bold" size={19} color={colors.text} style={styles.timerText}>
               {asTimer(v.travelStartedAt!, at)}
             </Text>
             <View style={styles.timerLine}>
@@ -1578,7 +2267,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 68,
+    minHeight: 60,
     padding: 8,
     borderRadius: 34,
     overflow: 'hidden',
@@ -1607,7 +2296,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-    height: 52,
+    height: 48,
     paddingLeft: 20,
     paddingRight: 14,
     borderRadius: 26,
@@ -1650,8 +2339,8 @@ const styles = StyleSheet.create({
     boxShadow: FLOAT,
   },
   say: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 27 },
-  fact: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 },
+  sayLine: { letterSpacing: -0.4, lineHeight: 23 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10 },
   factIcon: {
     width: 38,
     height: 38,
@@ -1684,6 +2373,87 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.26)',
   },
   group2: { gap: 8 },
+  // One care task: a white card whose edge takes the colour of its answer.
+  tk: {
+    padding: 12,
+    gap: 10,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderColor: 'rgba(11,59,60,0.08)',
+  },
+  tkChips: { flexDirection: 'row', gap: 6 },
+  tkChip: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 4,
+    borderRadius: 14,
+    backgroundColor: colors.fill,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  tkHelp: { minHeight: 40, backgroundColor: colors.white },
+  tkHelpOn: { backgroundColor: colors.header, borderColor: colors.header },
+  tkMore: { gap: 6 },
+  tkRoom: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tkTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.border },
+  tkFill: { height: 6, borderRadius: 3, backgroundColor: colors.teal },
+
+  incDanger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: tones.red.bg,
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.35)',
+  },
+  incCall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    backgroundColor: colors.danger,
+  },
+  incAuto: { gap: 1, padding: 16, borderRadius: 18, backgroundColor: colors.tealSoft },
+  incSent: {
+    gap: 12,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  incType: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  incTypeOn: { backgroundColor: colors.header, borderColor: colors.header },
+  incPhoto: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(14,163,131,0.4)',
+  },
   vitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   vital: { width: '47%', flexGrow: 1, gap: 4 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -1712,6 +2482,67 @@ const styles = StyleSheet.create({
   },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
   group: { gap: 10 },
+  offSides: { gap: 8 },
+  offSide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  offSideOn: { backgroundColor: colors.header, borderColor: colors.header },
+  offDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.empty,
+  },
+  offDotOn: { backgroundColor: colors.mint, borderColor: colors.mint },
+  offFoot: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  pastFlag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: tones.amber.bg,
+    borderWidth: 1,
+    borderColor: 'rgba(245,158,11,0.35)',
+  },
+  past: {
+    gap: 10,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  pastTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pastHeads: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: tones.amber.bg,
+  },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   rowHead: {
     flexDirection: 'row',
@@ -1746,7 +2577,7 @@ const styles = StyleSheet.create({
   },
 
   clock: {
-    padding: 18,
+    padding: 16,
     gap: 14,
     borderRadius: 26,
     overflow: 'hidden',
@@ -1754,7 +2585,7 @@ const styles = StyleSheet.create({
     boxShadow: '0 10px 22px rgba(11,59,60,0.22)',
   },
   clockBig: { gap: 2 },
-  bigText: { fontVariant: ['tabular-nums'], letterSpacing: -1.3, lineHeight: 42 },
+  bigText: { fontVariant: ['tabular-nums'], letterSpacing: -1.3, lineHeight: 36 },
   overline: { textTransform: 'uppercase', letterSpacing: 0.9 },
   // A round patch of mint light in the top right corner of the dark card.
   clockGlow: {
@@ -1779,7 +2610,7 @@ const styles = StyleSheet.create({
   rule: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   ruleIcon: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   clockButton: {
-    minHeight: 52,
+    minHeight: 48,
     borderRadius: 26,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1838,7 +2669,7 @@ const styles = StyleSheet.create({
 
   box: {
     ...noOutline,
-    minHeight: 52,
+    minHeight: 48,
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.text,
@@ -1915,7 +2746,7 @@ const styles = StyleSheet.create({
   timerText: { fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   addButton: {
-    height: 52,
+    height: 48,
     paddingLeft: 16,
     paddingRight: 20,
     borderRadius: 26,

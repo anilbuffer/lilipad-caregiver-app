@@ -9,7 +9,15 @@ export type ServiceLine = 'CNA' | 'PDN' | 'CFC' | 'IHSS' | 'HCBS' | 'IRSS';
 export type Waiver = 'CES' | 'CHRP' | 'SLS' | 'DD' | 'EBD' | 'CHCBS' | 'CIH' | 'CFC';
 export const waivers: Waiver[] = ['CES', 'CHRP', 'SLS', 'DD', 'EBD', 'CHCBS', 'CIH', 'CFC'];
 
-export type TaskGroup = { title: string; tasks: string[] };
+export type TaskGroup = {
+  title: string;
+  tasks: string[];
+  /**
+   * Activities of daily living (bathing, dressing, eating and the like) are recorded apart from
+   * the other tasks of the service. A group without this is a service task group.
+   */
+  adl?: boolean;
+};
 
 export type ServiceInfo = {
   /** Short name for tags, for example "CNA". */
@@ -37,6 +45,7 @@ export type ServiceInfo = {
 };
 
 const PERSONAL_CARE: TaskGroup = {
+  adl: true,
   title: 'Personal care',
   tasks: ['Bathing', 'Dressing', 'Grooming', 'Toileting', 'Moving and transfers', 'Eating'],
 };
@@ -56,6 +65,7 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     role: 'Certified nurse aide',
     groups: [
       {
+        adl: true,
         title: 'Personal care',
         tasks: [
           'Bathing',

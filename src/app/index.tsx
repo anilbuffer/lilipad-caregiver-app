@@ -115,9 +115,9 @@ export default function Splash() {
               transform: [{ translateY: words.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
             },
           ]}>
-          <Text weight="bold" size={30} color={colors.white} style={styles.name} accessibilityRole="header">
+          <Text weight="bold" size={22} color={colors.white} style={styles.name} accessibilityRole="header">
             LiliPad{' '}
-            <Text weight="bold" size={30} color={colors.mint}>
+            <Text weight="bold" size={22} color={colors.mint}>
               OS
             </Text>
           </Text>

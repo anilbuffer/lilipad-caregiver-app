@@ -39,6 +39,7 @@ export default function Alerts() {
     if (a.go.to === 'visit') router.navigate({ pathname: '/visit/[id]', params: { id: a.go.id } });
     else if (a.go.to === 'fix') router.navigate('/time-corrections');
     else if (a.go.to === 'training') router.navigate('/training');
+    else if (a.go.to === 'documents') router.navigate('/documents');
     else router.navigate('/schedule');
   }
 
@@ -94,6 +95,7 @@ export default function Alerts() {
 
   return (
     <Screen
+      back
       eyebrow="Alerts"
       title={badge ? `${badge} need${badge === 1 ? 's' : ''} you` : 'All caught up'}
       art="bloom"
@@ -105,7 +107,7 @@ export default function Alerts() {
       {needs.length ? (
         <FadeIn key="needs" soft style={{ gap: 10 }}>
           <View style={styles.say}>
-            <Text weight="bold" size={21} color={colors.text} style={styles.sayLine}>
+            <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
               {needs.length === 1 ? 'One thing needs you now.' : `${needs.length} things need you now.`}
             </Text>
             <Text size={type.helper} color={colors.secondary}>
@@ -172,6 +174,7 @@ function actionFor(a: Alert) {
   if (a.go?.to === 'fix') return 'Fix time';
   if (a.go?.to === 'visit') return 'Open visit';
   if (a.go?.to === 'training') return 'Renew';
+  if (a.go?.to === 'documents') return 'Open';
   return 'Open';
 }
 
@@ -185,7 +188,7 @@ function NeedCard({ alert: a, icon, onOpen }: { alert: Alert; icon: LucideIcon; 
       <View style={styles.needTop}>
         <Badge icon={icon} tone={a.tone} dot={a.unread} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="bold" size={16} color={colors.text} numberOfLines={2}>
+          <Text weight="bold" size={14} color={colors.text} numberOfLines={2}>
             {a.title}
           </Text>
           <Text size={type.helper} color={colors.secondary} numberOfLines={2}>
@@ -221,7 +224,7 @@ function MessageSheet({ message, onClose }: { message: Alert | null; onClose: ()
           {message?.when}
         </Text>
       </View>
-      <Text size={type.body} color={colors.text} style={{ lineHeight: 23 }}>
+      <Text size={type.body} color={colors.text} style={{ lineHeight: 21 }}>
         {message?.body}
       </Text>
       <Text size={type.label} color={colors.empty}>
@@ -254,9 +257,9 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: 10, marginTop: 16 },
   chips: { gap: 8, paddingRight: 4, paddingTop: 14 },
   say: { gap: 2, marginTop: 2, marginBottom: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 27 },
+  sayLine: { letterSpacing: -0.4, lineHeight: 23 },
   need: {
-    padding: 14,
+    padding: 16,
     gap: 12,
     borderRadius: 24,
     backgroundColor: colors.white,

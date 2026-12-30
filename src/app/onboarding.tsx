@@ -146,7 +146,7 @@ export default function Onboarding() {
               <Animated.View style={[styles.copy, { opacity: fade, transform: [{ translateX: move(36) }] }]}>
                 {/* One line; on a narrow phone the type shrinks to fit instead of wrapping. */}
                 <Text
-                  size={22}
+                  size={18}
                   color={colors.white}
                   style={styles.title}
                   accessibilityRole="header"
@@ -154,11 +154,11 @@ export default function Onboarding() {
                   adjustsFontSizeToFit
                   minimumFontScale={0.75}>
                   {s.lead}{' '}
-                  <Text weight="bold" size={22} color={colors.mint}>
+                  <Text weight="bold" size={18} color={colors.mint}>
                     {s.accent}
                   </Text>
                 </Text>
-                <Text weight="regular" size={15} color={soft} style={styles.body}>
+                <Text weight="regular" size={13} color={soft} style={styles.body}>
                   {s.body}
                 </Text>
               </Animated.View>
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   heroFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '22%' },
   // The words sit at the bottom of the page, right above the dots.
   copy: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 44, marginTop: -22 },
-  title: { lineHeight: 27, letterSpacing: -0.5, textAlign: 'center' },
+  title: { lineHeight: 23, letterSpacing: -0.5, textAlign: 'center' },
   body: { lineHeight: 20, marginTop: 6, textAlign: 'center' },
   top: {
     position: 'absolute',

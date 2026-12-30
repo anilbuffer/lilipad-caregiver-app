@@ -44,7 +44,7 @@ export function TimelineStep({ visit: v, last, onOpen }: { visit: Visit; last: b
         accessibilityLabel={`${v.client}, ${formatRange(v)}, ${statusLabel[v.status]}`}
         style={[styles.card, live && styles.cardLive, !last && { marginBottom: 12 }]}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="semibold" size={16} color={colors.text} numberOfLines={1}>
+          <Text weight="semibold" size={14} color={colors.text} numberOfLines={1}>
             {v.client}
           </Text>
           <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
   railLine: { flex: 1, width: 2, borderRadius: 1, backgroundColor: '#DCE5E3', marginTop: 4, marginBottom: -12 },
   card: {
     flex: 1,
-    minHeight: 68,
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

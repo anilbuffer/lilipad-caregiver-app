@@ -3,14 +3,17 @@ import { Check, Home, Lock, LogIn, LogOut, MapPin, type LucideIcon } from 'lucid
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { AuthShell, HeroPicture, Note, PrimaryButton, SecondaryButton, TextLink } from '@/components/Auth';
+import { AuthShell, HeroPicture, Note, PrimaryButton, SecondaryButton } from '@/components/Auth';
 import { Text } from '@/components/ui';
 import { askForLocation } from '@/location';
 import { colors, type } from '@/theme';
 
 const native = Platform.OS !== 'web';
 
-/** Shown once after signing in: ask the phone for location, which clocking in and out depend on. */
+/**
+ * Shown after signing in until location is allowed. Clocking in and out depend on it, so there is
+ * no way past this screen without it.
+ */
 export default function LocationAccess() {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
@@ -32,7 +35,7 @@ export default function LocationAccess() {
       <Text weight="bold" size={type.label} color={colors.tealDark} style={styles.eyebrow}>
         One last step
       </Text>
-      <Text weight="bold" size={24} color={colors.text} style={styles.title} accessibilityRole="header">
+      <Text weight="bold" size={19} color={colors.text} style={styles.title} accessibilityRole="header">
         Allow location.
       </Text>
       <Text size={type.body} color={colors.secondary} style={styles.line}>
@@ -54,7 +57,7 @@ export default function LocationAccess() {
 
       {refused ? (
         <Note tone="amber">
-          Location is off, so clocking in and out will not work yet.{' '}
+          Location is needed to use the app. Without it you cannot clock in or out.{' '}
           {refused.canAskAgain
             ? 'Tap “Allow location” to try again.'
             : 'Turn it on for LiliPad OS in your phone’s settings.'}
@@ -70,9 +73,9 @@ export default function LocationAccess() {
       {refused && !refused.canAskAgain && native ? (
         <SecondaryButton label="Open phone settings" onPress={() => Linking.openSettings()} style={styles.settings} />
       ) : null}
-      <View style={styles.later}>
-        <TextLink label="Not now" onPress={enter} />
-      </View>
+      <Text size={type.helper} color={colors.secondary} style={styles.must}>
+        Your agency requires location for every caregiver.
+      </Text>
     </AuthShell>
   );
 }
@@ -84,7 +87,7 @@ function Reason({ icon: Icon, title, line }: { icon: LucideIcon; title: string; 
         <Icon size={20} color={colors.tealDark} />
       </View>
       <View style={styles.reasonText}>
-        <Text weight="bold" size={15} color={colors.text}>
+        <Text weight="bold" size={13} color={colors.text}>
           {title}
         </Text>
         <Text size={type.helper} color={colors.secondary} style={{ marginTop: 2 }}>
@@ -101,7 +104,7 @@ function Reason({ icon: Icon, title, line }: { icon: LucideIcon; title: string; 
 const styles = StyleSheet.create({
   eyebrow: { textTransform: 'uppercase', letterSpacing: 1.6, textAlign: 'center', marginTop: 4 },
   title: { letterSpacing: -0.9, textAlign: 'center', marginTop: 10 },
-  line: { textAlign: 'center', lineHeight: 21, marginTop: 8, paddingHorizontal: 6 },
+  line: { textAlign: 'center', lineHeight: 20, marginTop: 8, paddingHorizontal: 6 },
   panel: {
     marginTop: 26,
     borderRadius: 22,
@@ -133,5 +136,5 @@ const styles = StyleSheet.create({
   private: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 16 },
   allow: { marginTop: 26 },
   settings: { marginTop: 12 },
-  later: { alignItems: 'center', marginTop: 20, marginBottom: 4 },
+  must: { textAlign: 'center', marginTop: 16, marginBottom: 4 },
 });

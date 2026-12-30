@@ -43,7 +43,7 @@ export default function CarePlanTab() {
 
   if (!client) {
     return (
-      <Screen eyebrow="Care Plan" title="No care plans yet">
+      <Screen eyebrow="Clients" title="No clients yet">
         <Message
           icon={Heart}
           tone="grey"
@@ -86,7 +86,7 @@ export default function CarePlanTab() {
   return (
     <Screen
       eyebrow={`${clients.length} ${clients.length === 1 ? 'person' : 'people'} you support`}
-      title="Care Plan"
+      title="My clients"
       art="bloom"
       hero={hero}>
       <FadeIn key={client.name} soft style={styles.stack}>
@@ -96,7 +96,7 @@ export default function CarePlanTab() {
             <Avatar name={client.name} size={56} />
           </View>
           <View style={{ flex: 1, gap: 3 }}>
-            <Text weight="bold" size={21} color={colors.text} style={styles.headline} numberOfLines={1}>
+            <Text weight="bold" size={16} color={colors.text} style={styles.headline} numberOfLines={1}>
               {client.name.split(' ')[0]}’s care plan
             </Text>
             <View style={styles.where}>
@@ -174,7 +174,7 @@ export default function CarePlanTab() {
 function Sum({ value, label }: { value: number; label: string }) {
   return (
     <View style={styles.sumCell}>
-      <Text weight="bold" size={20} color={colors.text} style={styles.sumValue}>
+      <Text weight="bold" size={16} color={colors.text} style={styles.sumValue}>
         {value}
       </Text>
       <Text weight="medium" size={type.label} color={colors.secondary}>
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
 
   top: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 2 },
   ring: { padding: 3, borderRadius: 32, backgroundColor: colors.white, boxShadow: shadow.card },
-  headline: { letterSpacing: -0.4, lineHeight: 27 },
+  headline: { letterSpacing: -0.4, lineHeight: 23 },
   where: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   sum: {
     flexDirection: 'row',

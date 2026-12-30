@@ -92,7 +92,7 @@ export function accessFor(line: ServiceLine): Access[] {
   const s = services[line];
   return [
     { label: s.daily ? 'Submit one daily log for each day' : 'Clock in and out with a location check', allowed: true },
-    { label: `Tick off care tasks (${s.groups.map((g) => g.title.toLowerCase()).join(', ')})`, allowed: true },
+    { label: `Mark ADLs and Service Tasks (${s.groups.map((g) => g.title.toLowerCase()).join(', ')})`, allowed: true },
     { label: 'Write visit notes and add photos or files', allowed: true },
     { label: 'See the care plan of the people supported', allowed: true },
     { label: 'Record mileage and expenses', allowed: true },
@@ -100,12 +100,7 @@ export function accessFor(line: ServiceLine): Access[] {
     { label: 'Record medications given', allowed: !!s.meds },
     { label: 'Track service plan goals', allowed: !!s.goals },
     { label: 'Collect the client’s sign-off', allowed: !!s.signOff },
-    {
-      label: s.report
-        ? `Send ${/^[aeiou]/i.test(s.report.title) ? 'an' : 'a'} ${s.report.title.toLowerCase()}`
-        : 'Send a clinical or incident report',
-      allowed: !!s.report,
-    },
+    { label: 'Report an incident', allowed: true },
     { label: 'Breaks and travel time', allowed: !s.daily },
     { label: 'Pick up open visits', allowed: !s.daily },
   ];

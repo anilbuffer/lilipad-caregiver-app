@@ -331,7 +331,7 @@ export function AuthTitle({ eyebrow, title, line }: { eyebrow?: string; title: s
           {eyebrow}
         </Text>
       ) : null}
-      <Text weight="bold" size={24} color={colors.text} style={styles.title} accessibilityRole="header">
+      <Text weight="bold" size={19} color={colors.text} style={styles.title} accessibilityRole="header">
         {title}
       </Text>
       {line ? (
@@ -452,7 +452,7 @@ export function InfoPanel({ icon: Icon, title, line }: { icon: LucideIcon; title
         <Icon size={20} color={colors.tealDark} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text weight="bold" size={14} color={colors.text}>
+        <Text weight="bold" size={12} color={colors.text}>
           {title}
         </Text>
         <Text size={type.helper} color={colors.secondary} style={{ marginTop: 2, lineHeight: 19 }}>
@@ -718,7 +718,7 @@ function PillButton({ label, onPress, icon: Icon, mark, disabled, style, dark }:
       <View style={styles.pillLabel}>
         {mark}
         {Icon ? <Icon size={18} color={dark ? colors.mint : colors.tealDark} /> : null}
-        <Text weight="bold" size={16} color={ink} numberOfLines={1}>
+        <Text weight="bold" size={14} color={ink} numberOfLines={1}>
           {label}
         </Text>
         {/* The main button ends in the same three moving arrows as every other primary button. */}
@@ -875,7 +875,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 52,
+    minHeight: 48,
     paddingLeft: 16,
     paddingRight: 16,
     backgroundColor: colors.fill,
@@ -911,7 +911,7 @@ const styles = StyleSheet.create({
   primarySpace: { marginTop: 24 },
   pillOff: { opacity: 0.45, boxShadow: 'none' },
   pillFill: {
-    minHeight: 52,
+    minHeight: 48,
     borderRadius: 999,
     overflow: 'hidden',
     flexDirection: 'row',
@@ -932,7 +932,7 @@ const styles = StyleSheet.create({
   titleBlock: { alignItems: 'center', marginTop: 2 },
   eyebrow: { textTransform: 'uppercase', letterSpacing: 1.6, marginBottom: 10 },
   title: { letterSpacing: -0.9, textAlign: 'center' },
-  titleLine: { marginTop: 8, lineHeight: 21, textAlign: 'center', paddingHorizontal: 6 },
+  titleLine: { marginTop: 8, lineHeight: 20, textAlign: 'center', paddingHorizontal: 6 },
   picture: { width: 300, alignItems: 'center', justifyContent: 'center' },
   pictureRing: {
     position: 'absolute',
@@ -966,7 +966,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     marginTop: 18,
-    padding: 14,
+    padding: 16,
     borderRadius: 20,
     backgroundColor: colors.fill,
     borderWidth: 1,
@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
   codeRow: { flexDirection: 'row', gap: 8 },
   codeBox: {
     flex: 1,
-    height: 52,
+    height: 48,
     borderRadius: 16,
     backgroundColor: colors.fill,
     borderWidth: 1.5,

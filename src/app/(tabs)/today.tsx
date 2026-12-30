@@ -4,9 +4,14 @@ import {
   ArrowRight,
   ArrowUpRight,
   Car,
+  CalendarX2,
   Check,
+  ChevronRight,
+  LogIn,
+  LogOut,
   Clock,
   Hourglass,
+  ShieldAlert,
   Navigation,
   NotebookPen,
   Phone,
@@ -46,6 +51,7 @@ import {
   type Visit,
 } from '@/data/mock';
 import { useStore } from '@/store';
+import { docsMissing, hoursWorked } from '@/visitRules';
 import { colors, headerGradient, shadow, type } from '@/theme';
 
 /**
@@ -55,8 +61,20 @@ import { colors, headerGradient, shadow, type } from '@/theme';
  */
 export default function Today() {
   const router = useRouter();
-  const { today, me, todayVisits, thisWeek, nextVisit, notesToWrite, timesToFix, upcoming, openVisits, updateVisit } =
-    useStore();
+  const {
+    today,
+    me,
+    todayVisits,
+    thisWeek,
+    nextVisit,
+    notesToWrite,
+    timesToFix,
+    upcoming,
+    openVisits,
+    updateVisit,
+    restricted,
+    visits,
+  } = useStore();
   const now = useNowMinutes();
 
   const openVisit = (id: string) => router.navigate({ pathname: '/visit/[id]', params: { id } });
@@ -68,6 +86,13 @@ export default function Today() {
   const next = upcoming.filter((v) => v.id !== focus?.id).slice(0, 2);
   const logsOnly = count > 0 && todayVisits.every((v) => v.daily);
   const owed = notesToWrite.length + timesToFix.length;
+  // Visits whose records are not finished: a note, care tasks or a clock time is missing.
+  const toFinish = visits.filter((v) => docsMissing(v).length).length;
+  const hoursToday = hoursWorked(todayVisits, now, today);
+  const hoursWeek = hoursWorked(thisWeek, now, today);
+  // The next visit that has not started, today or later, for the quick actions.
+  const comingUp =
+    todayVisits.find((v) => v.status === 'scheduled' && !v.daily) ?? (nextVisit?.daily ? undefined : nextVisit);
 
   // One kind sentence under the greeting, about the person rather than the task.
   const first = (name: string) => name.split(' ')[0];
@@ -94,21 +119,14 @@ export default function Today() {
         line={logsOnly ? 'Daily log' : count === 1 ? 'Visit today' : 'Visits today'}
       />
       <GlassTile
-        label="Notes"
+        label="To finish"
         icon={NotebookPen}
-        value={String(notesToWrite.length)}
-        line="To write"
-        color={notesToWrite.length ? '#FFD9A0' : colors.mint}
-        onPress={() => router.navigate('/notes')}
+        value={String(toFinish)}
+        line="Records"
+        color={toFinish ? '#FFD9A0' : colors.mint}
+        onPress={() => router.navigate('/visits')}
       />
-      <GlassTile
-        label="Clock"
-        icon={Clock}
-        value={String(timesToFix.length)}
-        line="To fix"
-        color={timesToFix.length ? '#FFB199' : colors.mint}
-        onPress={() => router.navigate('/time-corrections')}
-      />
+      <GlassTile label="Hours" icon={Hourglass} value={String(hoursToday)} line={`${hoursWeek}h week`} />
     </View>
   );
 
@@ -122,6 +140,27 @@ export default function Today() {
       {/* Says nothing while online and synced. */}
       <SyncPanel />
 
+      {/* An out-of-date credential stops all work, so it comes before everything else. */}
+      {restricted ? (
+        <Tap
+          onPress={() => router.navigate('/training')}
+          accessibilityLabel={`Restricted. Your ${restricted.name} certificate is out of date. Renew it`}
+          style={styles.restricted}>
+          <ShieldAlert size={20} color="#B91C1C" strokeWidth={2.2} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="bold" size={type.body} color="#B91C1C">
+              {restricted.sent ? 'Certificate in review' : 'You are restricted'}
+            </Text>
+            <Text size={type.helper} color={colors.body}>
+              {restricted.sent
+                ? `Your agency is checking your new ${restricted.name} certificate.`
+                : `Your ${restricted.name} certificate is out of date. Tap to renew it.`}
+            </Text>
+          </View>
+          <ChevronRight size={18} color="#B91C1C" />
+        </Tap>
+      ) : null}
+
       {focus ? (
         <NowCard
           visit={focus}
@@ -133,7 +172,7 @@ export default function Today() {
       ) : (
         <View style={[styles.now, styles.rest]}>
           <CareArt size={120} />
-          <Text weight="bold" size={18} color={colors.text}>
+          <Text weight="bold" size={15} color={colors.text}>
             Nothing scheduled
           </Text>
           <Text size={type.body} color={colors.secondary} style={{ textAlign: 'center' }}>
@@ -142,7 +181,40 @@ export default function Today() {
         </View>
       )}
 
-      <WeekCard visits={thisWeek} today={today} onOpen={() => router.navigate('/schedule')} />
+      {/* The three things a caregiver does most, one tap each. */}
+      {live || comingUp ? (
+        <>
+          <SectionLabel>Quick actions</SectionLabel>
+          <View style={styles.quick}>
+            <Quick
+              icon={LogIn}
+              label="Clock in"
+              line={comingUp ? first(comingUp.client) : 'No visit'}
+              off={!comingUp}
+              onPress={() => comingUp && router.navigate({ pathname: '/clock-in/[id]', params: { id: comingUp.id } })}
+            />
+            <Quick
+              icon={LogOut}
+              label="Clock out"
+              line={live && !live.daily ? first(live.client) : 'Not on a visit'}
+              off={!live || live.daily}
+              onPress={() => live && router.navigate({ pathname: '/clock-out/[id]', params: { id: live.id } })}
+            />
+            <Quick
+              icon={CalendarX2}
+              label="Call off"
+              line={comingUp ? first(comingUp.client) : 'No visit'}
+              warn
+              off={!comingUp}
+              onPress={() =>
+                comingUp && router.navigate({ pathname: '/visit/[id]', params: { id: comingUp.id, open: 'off' } })
+              }
+            />
+          </View>
+        </>
+      ) : null}
+
+      <WeekCard visits={thisWeek} today={today} now={now} onOpen={() => router.navigate('/schedule')} />
 
       {owed ? (
         <>
@@ -280,7 +352,7 @@ function NowCard({
               </View>
               <Text
                 weight="bold"
-                size={17}
+                size={14}
                 color={colors.text}
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -390,7 +462,7 @@ const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
  * teal once the day's visits are finished, amber when a clock time needs fixing, and pale for
  * days still to come.
  */
-function WeekCard({ visits, today, onOpen }: { visits: Visit[]; today: Date; onOpen: () => void }) {
+function WeekCard({ visits, today, now, onOpen }: { visits: Visit[]; today: Date; now: number; onOpen: () => void }) {
   const monday = startOfWeek(today);
   const days = LETTERS.map((letter, i) => {
     const day = addDays(monday, i);
@@ -416,7 +488,7 @@ function WeekCard({ visits, today, onOpen }: { visits: Visit[]; today: Date; onO
   // Hours, rounded to the half hour: what is finished, and what the whole week holds.
   const hoursOf = (list: Visit[]) =>
     Math.round(list.reduce((sum, v) => sum + (v.daily ? 4 : (v.end - v.start) / 60), 0) * 2) / 2;
-  const doneHours = hoursOf(visits.filter(isDone));
+  const doneHours = hoursWorked(visits, now, today);
   const allHours = hoursOf(visits);
   const sunday = addDays(monday, 6);
   const range = `${formatShortDay(monday)} – ${
@@ -451,10 +523,10 @@ function WeekCard({ visits, today, onOpen }: { visits: Visit[]; today: Date; onO
         {/* The headline number, then the two facts behind it. */}
         <View style={{ flex: 1 }}>
           <View style={styles.weekFigure}>
-            <Text weight="bold" size={34} color={colors.white} style={styles.weekNumber}>
+            <Text weight="bold" size={26} color={colors.white} style={styles.weekNumber}>
               {percent}
             </Text>
-            <Text weight="semibold" size={17} color={colors.mint}>
+            <Text weight="semibold" size={14} color={colors.mint}>
               %
             </Text>
           </View>
@@ -492,9 +564,78 @@ function WeekCard({ visits, today, onOpen }: { visits: Visit[]; today: Date; onO
   );
 }
 
+/** One quick action: an icon, what it does, and who it is for. Greyed when there is nothing to act on. */
+function Quick({
+  icon: Icon,
+  label,
+  line,
+  warn,
+  off,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  line: string;
+  warn?: boolean;
+  off?: boolean;
+  onPress: () => void;
+}) {
+  const tint = off ? colors.empty : warn ? '#B45309' : colors.tealDark;
+  return (
+    <Tap
+      onPress={onPress}
+      disabled={off}
+      accessibilityLabel={`${label}: ${line}`}
+      accessibilityState={{ disabled: !!off }}
+      style={[styles.quickItem, off && { opacity: 0.6 }]}
+      pressedStyle={{ backgroundColor: colors.tealSoft }}>
+      <View style={[styles.quickIcon, { backgroundColor: off ? colors.fill : warn ? '#FFFBEB' : colors.tealSoft }]}>
+        <Icon size={19} color={tint} strokeWidth={2.2} />
+      </View>
+      <Text weight="bold" size={type.helper} color={off ? colors.secondary : colors.text} numberOfLines={1}>
+        {label}
+      </Text>
+      <Text size={12} color={colors.secondary} numberOfLines={1}>
+        {line}
+      </Text>
+    </Tap>
+  );
+}
+
 const styles = StyleSheet.create({
+  quick: { flexDirection: 'row', gap: 10 },
+  quickItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    borderRadius: 22,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: '0 8px 22px rgba(11,59,60,0.07)',
+  },
+  quickIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 3,
+  },
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
   tiles: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  restricted: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.45)',
+  },
 
   now: {
     backgroundColor: colors.white,
@@ -575,7 +716,7 @@ const styles = StyleSheet.create({
   },
   weekBody: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   weekFigure: { flexDirection: 'row', alignItems: 'baseline', gap: 2, marginBottom: 2 },
-  weekNumber: { letterSpacing: -1.4, lineHeight: 38, fontVariant: ['tabular-nums'] },
+  weekNumber: { letterSpacing: -1.4, lineHeight: 34, fontVariant: ['tabular-nums'] },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   barCol: { alignItems: 'center', gap: 5, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 5, borderRadius: 11 },
   barColToday: { backgroundColor: 'rgba(255,255,255,0.12)' },

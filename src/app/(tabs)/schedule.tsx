@@ -7,6 +7,8 @@ import {
   ChevronRight,
   Clock,
   EyeOff,
+  Ban,
+  Plus,
   Hourglass,
   Send,
   X,
@@ -36,6 +38,7 @@ import { Avatar } from '@/components/visit';
 import {
   addDays,
   formatDay,
+  formatMoney,
   formatRange,
   formatShortDay,
   sameDay,
@@ -47,7 +50,8 @@ import {
 } from '@/data/mock';
 import { Chevron, FLOAT, SectionLabel, TextBadge } from '@/components/List';
 import { useStore } from '@/store';
-import { colors, shadow, space, type } from '@/theme';
+import { colors, shadow, space, tones, type } from '@/theme';
+import { conflictFor, conflictLine, limitProblem, weekHours, weeklyLimitOn } from '@/visitRules';
 
 const native = Platform.OS !== 'web';
 
@@ -96,7 +100,21 @@ export default function Schedule() {
     declineOpenVisit,
     hideOpenVisit,
     showHiddenOpenVisits,
+    visits: allVisits,
+    restricted,
+    me,
   } = useStore();
+  // Why an open visit cannot be accepted: an out-of-date credential, or a visit at the same time.
+  const blockFor = (o: OpenVisit) => {
+    if (restricted) return `Your ${restricted.name} certificate is out of date. Renew it to accept visits.`;
+    const clash = conflictFor(o, allVisits);
+    if (clash) return `It overlaps ${conflictLine(clash)}.`;
+    // Visits already accepted but not confirmed yet count toward the limits too.
+    const waitingOnAgency = openVisits.filter(
+      (x) => x.id !== o.id && requested.includes(x.id) && !assigned.includes(x.id),
+    );
+    return limitProblem(o, allVisits, today, waitingOnAgency);
+  };
   const [view, setView] = useState<View_>('calendar');
   const [week, setWeek] = useState<Week>('this');
   const [more, setMore] = useState(false);
@@ -197,7 +215,7 @@ export default function Schedule() {
         <FadeIn key="open" soft style={styles.stack}>
           {/* What an open visit is and what happens after you offer, said once at the top. */}
           <View style={styles.how}>
-            <Text weight="bold" size={16} color={colors.text}>
+            <Text weight="bold" size={14} color={colors.text}>
               Your agency needs a caregiver for these visits
             </Text>
             <Text size={type.helper} color={colors.secondary}>
@@ -228,6 +246,8 @@ export default function Schedule() {
             <FadeIn key={o.id}>
               <OpenRow
                 visit={o}
+                block={blockFor(o)}
+                renew={restricted ? () => router.navigate('/training') : undefined}
                 state={assigned.includes(o.id) ? 'assigned' : requested.includes(o.id) ? 'requested' : 'open'}
                 onRequest={() => requestOpenVisit(o.id)}
                 onDecline={() => declineOpenVisit(o.id)}
@@ -259,13 +279,18 @@ export default function Schedule() {
         <FadeIn key={`calendar-${week}-${picked}`} soft style={styles.stack}>
           {/* The day in one sentence, like a person would say it. */}
           <View style={styles.dayTop}>
-            <Text weight="bold" size={21} color={colors.text} style={styles.dayLine} accessibilityRole="header">
+            <Text weight="bold" size={16} color={colors.text} style={styles.dayLine} accessibilityRole="header">
               {headline}
             </Text>
             <Text size={type.helper} color={colors.secondary}>
               {isToday ? formatDay(pickedDay) : `${formatDay(pickedDay)}, ${pickedDay.getFullYear()}`}
             </Text>
           </View>
+
+          {/* Hours on the schedule against the weekly limit, so nobody has to add them up. */}
+          {me.line === 'IRSS' ? null : (
+            <HoursMeter hours={weekHours(pickedDay, allVisits)} limit={weeklyLimitOn(pickedDay, today)} today={today} />
+          )}
 
           {dayVisits.map((v) => (
             <VisitCard
@@ -274,6 +299,19 @@ export default function Schedule() {
               onOpen={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
             />
           ))}
+
+          {isToday && me.line !== 'IRSS' ? (
+            <Tap
+              onPress={() => router.navigate('/unscheduled')}
+              accessibilityLabel="Start a visit that is not on the schedule"
+              style={styles.extra}
+              pressedStyle={{ backgroundColor: colors.tealSoft }}>
+              <Plus size={17} color={colors.tealDark} strokeWidth={2.4} />
+              <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+                Start a visit that is not on the schedule
+              </Text>
+            </Tap>
+          ) : null}
 
           {count === 0 ? (
             <View style={styles.free}>
@@ -306,6 +344,8 @@ export default function Schedule() {
 /** One open visit: when and where it is, why it suits this caregiver, and the three answers. */
 function OpenRow({
   visit: o,
+  block,
+  renew,
   state,
   onRequest,
   onDecline,
@@ -313,6 +353,10 @@ function OpenRow({
   onView,
 }: {
   visit: OpenVisit;
+  /** Why this visit cannot be accepted, when it cannot. */
+  block?: string;
+  /** Opens the screen where an out-of-date credential is renewed, when that is what blocks it. */
+  renew?: () => void;
   state: 'open' | 'requested' | 'assigned';
   onRequest: () => void;
   onDecline: () => void;
@@ -326,18 +370,20 @@ function OpenRow({
     setBusy(which);
     setTimeout(which === 'accept' ? onRequest : onDecline, 900);
   };
+  const hours = (o.end - o.start) / 60;
+  const blocked = state === 'open' && !!block;
   return (
     <Card style={styles.open}>
       {state === 'open' && !busy ? (
-        <Text weight="bold" size={12} color="#B45309" style={styles.caps}>
-          Needs a caregiver
+        <Text weight="bold" size={12} color={blocked ? tones.red.fg : '#B45309'} style={styles.caps}>
+          {blocked ? 'You cannot take this one' : 'Needs a caregiver'}
         </Text>
       ) : null}
       {/* When and who, with a quiet way to hide the visit from the list. */}
       <View style={styles.openTop}>
         <TextBadge top={String(o.day.getDate())} bottom={WEEKDAYS[(o.day.getDay() + 6) % 7]} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="bold" size={17} color={colors.text} numberOfLines={1}>
+          <Text weight="bold" size={14} color={colors.text} numberOfLines={1}>
             {o.client}
           </Text>
           <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
@@ -371,12 +417,22 @@ function OpenRow({
           </Text>
         </View>
       </View>
-      <View style={styles.why}>
-        <Sparkles size={12} color={colors.tealDark} />
-        <Text weight="semibold" size={type.label} color={colors.tealDark}>
-          {o.why}
-        </Text>
+      {/* What it pays and how far it is, so the caregiver can decide at a glance. */}
+      <View style={styles.pay}>
+        <PayCell top={`${formatMoney(o.rate)}`} bottom="an hour" />
+        <View style={styles.payRule} />
+        <PayCell top={`${hours} ${hours === 1 ? 'hour' : 'hours'}`} bottom={`${formatMoney(o.rate * hours)} in all`} />
+        <View style={styles.payRule} />
+        <PayCell top={`${o.miles} mi`} bottom="from home" />
       </View>
+      {blocked ? null : (
+        <View style={styles.why}>
+          <Sparkles size={12} color={colors.tealDark} />
+          <Text weight="semibold" size={type.label} color={colors.tealDark}>
+            {o.why}
+          </Text>
+        </View>
+      )}
 
       {busy === 'decline' ? (
         <FadeIn style={[styles.result, styles.resultOff]}>
@@ -395,6 +451,25 @@ function OpenRow({
             Sending to your agency…
           </Text>
         </FadeIn>
+      ) : blocked ? (
+        <View style={styles.ask}>
+          <View style={[styles.result, styles.resultBlock]}>
+            <Ban size={16} color={tones.red.fg} />
+            <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+              {block}
+            </Text>
+          </View>
+          {renew ? (
+            <Button label="Renew my certificate" kind="soft" style={{ minHeight: 46 }} onPress={renew} />
+          ) : (
+            <Button
+              label="Take it off my list"
+              kind="soft"
+              style={{ minHeight: 46 }}
+              onPress={() => answer('decline')}
+            />
+          )}
+        </View>
       ) : state === 'open' ? (
         <View style={styles.ask}>
           <View style={styles.answers}>
@@ -446,6 +521,54 @@ function OpenRow({
   );
 }
 
+/** The week's scheduled hours against the limit in force that week, as one bar. */
+function HoursMeter({ hours, limit, today }: { hours: number; limit: { from: Date; hours: number }; today: Date }) {
+  const over = hours > limit.hours;
+  const near = !over && hours >= limit.hours - 4;
+  const tone = over ? tones.red : near ? tones.amber : tones.green;
+  return (
+    <View style={styles.meter} accessibilityLabel={`${hours} of ${limit.hours} hours scheduled this week`}>
+      <View style={styles.meterTop}>
+        <Text weight="semibold" size={type.helper} color={colors.text} style={{ flex: 1 }}>
+          Hours this week
+        </Text>
+        <Text weight="bold" size={type.helper} color={tone.fg}>
+          {hours} of {limit.hours}
+        </Text>
+      </View>
+      <View style={styles.meterTrack}>
+        <View
+          style={[
+            styles.meterFill,
+            { width: `${Math.min(100, (hours / limit.hours) * 100)}%`, backgroundColor: tone.edge },
+          ]}
+        />
+      </View>
+      <Text size={12} color={over ? tones.red.fg : colors.secondary}>
+        {over
+          ? 'Over your weekly limit. Your agency has been told and will change the schedule.'
+          : limit.from > today
+            ? `Your limit is ${limit.hours} hours a week from ${formatShortDay(limit.from)}.`
+            : `Your agency’s limit is ${limit.hours} hours a week and 16 hours a day.`}
+      </Text>
+    </View>
+  );
+}
+
+/** One number about an open visit, with a few words under it. */
+function PayCell({ top, bottom }: { top: string; bottom: string }) {
+  return (
+    <View style={styles.payCell}>
+      <Text weight="bold" size={13} color={colors.text} numberOfLines={1}>
+        {top}
+      </Text>
+      <Text size={12} color={colors.secondary} numberOfLines={1}>
+        {bottom}
+      </Text>
+    </View>
+  );
+}
+
 /** One point on an accepted visit's way to the calendar: done, happening now, or still to come. */
 function Mark({ state, label }: { state: 'done' | 'now' | 'todo'; label: string }) {
   return (
@@ -494,7 +617,7 @@ function VisitCard({ visit: v, onOpen }: { visit: Visit; onOpen: () => void }) {
       <View style={styles.visitTop}>
         <Avatar name={v.client} size={46} />
         <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="bold" size={16} color={colors.text} numberOfLines={1}>
+          <Text weight="bold" size={14} color={colors.text} numberOfLines={1}>
             {v.client}
           </Text>
           <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
@@ -585,7 +708,7 @@ function DayStrip({
               style={styles.caps}>
               {name}
             </Text>
-            <Text weight="bold" size={16} color={on ? colors.header : colors.white}>
+            <Text weight="bold" size={14} color={on ? colors.header : colors.white}>
               {day.getDate()}
             </Text>
             <View style={[styles.stripDot, busy && { backgroundColor: on ? colors.teal : colors.mint }]} />
@@ -793,10 +916,10 @@ const styles = StyleSheet.create({
   weekName: { flex: 1, alignItems: 'center' },
 
   dayTop: { gap: 2, marginTop: 2, marginBottom: 2 },
-  dayLine: { letterSpacing: -0.4, lineHeight: 27 },
+  dayLine: { letterSpacing: -0.4, lineHeight: 23 },
   center: { textAlign: 'center' },
   visit: {
-    padding: 14,
+    padding: 16,
     gap: 12,
     borderRadius: 24,
     backgroundColor: colors.white,
@@ -887,6 +1010,39 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tealSoft,
   },
   resultWait: { backgroundColor: '#FEF6E7' },
+  resultBlock: { backgroundColor: tones.red.bg },
+  meter: {
+    gap: 8,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+  },
+  meterTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  meterTrack: { height: 7, borderRadius: 4, backgroundColor: colors.fill, overflow: 'hidden' },
+  meterFill: { height: 7, borderRadius: 4 },
+  extra: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(14,163,131,0.45)',
+  },
+  pay: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: colors.page,
+  },
+  payCell: { flex: 1, alignItems: 'center', gap: 1, paddingHorizontal: 4 },
+  payRule: { width: StyleSheet.hairlineWidth, height: 26, backgroundColor: colors.border },
   resultOff: { backgroundColor: colors.fill },
   track: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 2 },
   trackLine: {

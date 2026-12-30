@@ -74,7 +74,7 @@ function Form({ visit: v }: { visit: Visit }) {
         <Avatar name={v.client} size={46} />
       </View>
       <View style={{ flex: 1, gap: 1 }}>
-        <Text weight="bold" size={17} color={colors.white} numberOfLines={1}>
+        <Text weight="bold" size={14} color={colors.white} numberOfLines={1}>
           {v.client}
         </Text>
         <Text size={type.helper} color={softWhite} numberOfLines={1}>
@@ -108,7 +108,7 @@ function Form({ visit: v }: { visit: Visit }) {
         <View style={styles.head}>
           <Badge icon={NotebookPen} tone="purple" />
           <View style={{ flex: 1, gap: 1 }}>
-            <Text weight="bold" size={17} color={colors.text} style={styles.title}>
+            <Text weight="bold" size={14} color={colors.text} style={styles.title}>
               What happened today?
             </Text>
             <Text size={type.helper} color={colors.secondary}>
@@ -253,7 +253,7 @@ function Attachments({ files, onChange }: { files: Attachment[]; onChange: (next
       <View style={styles.head}>
         <Badge icon={Paperclip} tone="blue" />
         <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="bold" size={17} color={colors.text} style={styles.title}>
+          <Text weight="bold" size={14} color={colors.text} style={styles.title}>
             Photos and files
           </Text>
           <Text size={type.helper} color={colors.secondary}>
@@ -400,13 +400,13 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     fontFamily: fonts.regular,
     fontSize: 16,
-    lineHeight: 23,
+    lineHeight: 21,
     color: colors.text,
     backgroundColor: colors.fill,
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 16,
-    padding: 14,
+    padding: 16,
   },
   noteFocus: { borderColor: colors.teal, backgroundColor: colors.white, boxShadow: '0 0 0 4px rgba(14,163,131,0.14)' },
   pickers: { flexDirection: 'row', gap: 8 },

@@ -1,5 +1,5 @@
 import { Check, ChevronRight, X, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
@@ -34,14 +34,16 @@ const PASTEL: Record<Tone, string> = {
 const native = Platform.OS !== 'web';
 
 /** The shadow under a floating card: barely there at the edge, wide and soft underneath. */
-export const FLOAT =
-  '0 1px 1px rgba(11,59,60,0.04), 0 6px 14px rgba(11,59,60,0.05), 0 20px 36px -12px rgba(11,59,60,0.12)';
+export const FLOAT = '0 1px 2px rgba(11,59,60,0.04), 0 10px 24px -10px rgba(11,59,60,0.10)';
+
+/** True for rows inside a Group, which draw flat because the group is the card. */
+const InGroup = createContext(false);
 
 /** A small grey label above a group. */
 export function SectionLabel({ children, right }: { children: string; right?: ReactNode }) {
   return (
     <View style={styles.label}>
-      <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+      <Text weight="semibold" size={type.label} color={colors.secondary} style={styles.caps}>
         {children}
       </Text>
       {right}
@@ -53,7 +55,7 @@ export function SectionLabel({ children, right }: { children: string; right?: Re
 export function Chevron() {
   return (
     <View style={styles.chevron}>
-      <ChevronRight size={16} color={colors.tealDark} strokeWidth={2.6} />
+      <ChevronRight size={18} color={colors.tealDark} strokeWidth={2.2} />
     </View>
   );
 }
@@ -78,7 +80,7 @@ export function LinkChip({ label, onPress }: { label: string; onPress: () => voi
 export function Badge({ icon: Icon, tone = 'teal', dot }: { icon: LucideIcon; tone?: Tone; dot?: boolean }) {
   return (
     <View style={[styles.badge, { backgroundColor: PASTEL[tone] }]}>
-      <Icon size={21} color={tones[tone].fg} strokeWidth={2.1} />
+      <Icon size={18} color={tones[tone].fg} strokeWidth={2} />
       {dot ? <View style={styles.badgeDot} /> : null}
     </View>
   );
@@ -88,7 +90,7 @@ export function Badge({ icon: Icon, tone = 'teal', dot }: { icon: LucideIcon; to
 export function TextBadge({ top, bottom, tone = 'teal' }: { top: string; bottom?: string; tone?: Tone }) {
   return (
     <View style={[styles.badge, { backgroundColor: PASTEL[tone] }]}>
-      <Text weight="bold" size={15} color={colors.header} style={{ lineHeight: 17 }}>
+      <Text weight="bold" size={13} color={colors.header} style={{ lineHeight: 15 }}>
         {top}
       </Text>
       {bottom ? (
@@ -128,9 +130,21 @@ export function MiniBars({ values, tone = 'teal' }: { values: number[]; tone?: T
   );
 }
 
-/** A stack of floating cards with a small, even space between them. */
+/** One white card that holds a list of rows, with a hairline between them, as phone settings do. */
 export function Group({ children }: { children: ReactNode }) {
-  return <View style={styles.group}>{children}</View>;
+  const rows = Children.toArray(children);
+  return (
+    <InGroup.Provider value>
+      <View style={styles.group}>
+        {rows.map((row, i) => (
+          <View key={i}>
+            {i > 0 ? <View style={styles.rule} /> : null}
+            {row}
+          </View>
+        ))}
+      </View>
+    </InGroup.Provider>
+  );
 }
 
 /** One floating card: a badge on the left, a title with an optional line, and something small on the right. */
@@ -151,11 +165,12 @@ export function ListRow({
   /** What a screen reader says for the row, when the title alone is not enough. */
   label?: string;
 }) {
+  const flat = useContext(InGroup);
   const body = (
     <>
       {left}
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text weight="semibold" size={16} color={colors.text} numberOfLines={2}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text weight="medium" size={15} color={colors.text} numberOfLines={2}>
           {title}
         </Text>
         {line ? (
@@ -172,12 +187,12 @@ export function ListRow({
     <Tap
       onPress={onPress}
       accessibilityLabel={label ?? title}
-      style={styles.row}
+      style={flat ? styles.rowFlat : styles.row}
       pressedStyle={{ backgroundColor: colors.tealRow }}>
       {body}
     </Tap>
   ) : (
-    <View style={styles.row}>{body}</View>
+    <View style={flat ? styles.rowFlat : styles.row}>{body}</View>
   );
 }
 
@@ -239,7 +254,7 @@ export function Sheet({
             <View style={styles.sheetHead}>
               {icon ? <Badge icon={icon} tone={tone} /> : null}
               <View style={{ flex: 1, gap: 2 }}>
-                <Text weight="bold" size={20} color={colors.text} numberOfLines={1} accessibilityRole="header">
+                <Text weight="bold" size={16} color={colors.text} numberOfLines={1} accessibilityRole="header">
                   {title}
                 </Text>
                 {line ? (
@@ -281,14 +296,7 @@ const styles = StyleSheet.create({
     marginBottom: -6,
   },
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
-  chevron: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.tealSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  chevron: { width: 18, height: 28, alignItems: 'center', justifyContent: 'center', opacity: 0.75 },
   linkChip: {
     height: 38,
     flexDirection: 'row',
@@ -301,8 +309,25 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'rgba(14,163,131,0.45)',
   },
-  group: { gap: 10 },
-  badge: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  group: {
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
+  },
+  rule: { height: StyleSheet.hairlineWidth, marginLeft: 66, backgroundColor: colors.border },
+  rowFlat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 60,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    backgroundColor: colors.white,
+  },
+  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   badgeCaps: { textTransform: 'uppercase', letterSpacing: 0.6, lineHeight: 12 },
   badgeDot: {
     position: 'absolute',
@@ -329,12 +354,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    minHeight: 74,
-    paddingLeft: 14,
-    paddingRight: 16,
-    paddingVertical: 14,
-    borderRadius: 24,
+    gap: 12,
+    minHeight: 62,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 18,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',

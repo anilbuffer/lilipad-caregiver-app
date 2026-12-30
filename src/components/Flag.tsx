@@ -29,9 +29,7 @@ const art: Record<LanguageCode, ReactNode> = {
         <Rect key={i} y={(i * 2 * 36) / 13} width={36} height={36 / 13} fill="#B22234" />
       ))}
       <Rect width={18} height={(7 * 36) / 13} fill="#3C3B6E" />
-      {[5, 10, 15].map((y) =>
-        [4, 9, 14].map((x) => <Circle key={`${x}-${y}`} cx={x} cy={y} r={1.1} fill="#FFFFFF" />),
-      )}
+      {[5, 10, 15].map((y) => [4, 9, 14].map((x) => <Circle key={`${x}-${y}`} cx={x} cy={y} r={1.1} fill="#FFFFFF" />))}
     </>
   ),
   es: (
@@ -58,7 +56,14 @@ const art: Record<LanguageCode, ReactNode> = {
     <>
       <Rect width={36} height={36} fill="#006C35" />
       <Path d="M9 15 h18 M11 11.5 h6 M20 11.5 h5" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" />
-      <Path d="M9 23 h17 l2 -1.5" stroke="#FFFFFF" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Path
+        d="M9 23 h17 l2 -1.5"
+        stroke="#FFFFFF"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
     </>
   ),
   pt: (

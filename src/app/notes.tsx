@@ -166,12 +166,12 @@ export default function Notes() {
                     <Text weight="bold" size={12} color={active ? colors.white : colors.tealDark} style={styles.caps}>
                       {WEEKDAYS[v.day.getDay()]}
                     </Text>
-                    <Text weight="bold" size={21} color={active ? colors.white : colors.header}>
+                    <Text weight="bold" size={16} color={active ? colors.white : colors.header}>
                       {v.day.getDate()}
                     </Text>
                   </View>
                   <View style={styles.visitText}>
-                    <Text weight="bold" size={16} color={colors.text}>
+                    <Text weight="bold" size={14} color={colors.text}>
                       {v.client}
                     </Text>
                     <View style={styles.line}>
@@ -343,7 +343,7 @@ function CardTop({ n, title, line }: { n: number; title: string; line: string })
   return (
     <View style={styles.cardTop}>
       <View style={styles.cardNo}>
-        <Text weight="bold" size={14} color={colors.white}>
+        <Text weight="bold" size={12} color={colors.white}>
           {n}
         </Text>
       </View>
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
   },
 
   sectionTop: { gap: 2, paddingHorizontal: 4, marginBottom: 2 },
-  visit: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
+  visit: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   visitActive: { borderColor: colors.teal, borderWidth: 1.5, padding: 13.5, backgroundColor: colors.tealRow },
   date: {
     width: 62,
@@ -457,13 +457,13 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     fontFamily: fonts.regular,
     fontSize: 16,
-    lineHeight: 23,
+    lineHeight: 21,
     color: colors.text,
     backgroundColor: colors.fill,
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: radius.control,
-    padding: 14,
+    padding: 16,
     marginTop: 12,
     marginBottom: 8,
   },
@@ -474,15 +474,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     margin: space.card,
-    padding: 14,
+    padding: 16,
     borderRadius: 14,
     backgroundColor: tones.green.bg,
   },
   flag: { padding: space.card, gap: 10 },
-  phrase: { gap: 4, padding: 14, borderRadius: 14, backgroundColor: tones.amber.bg },
+  phrase: { gap: 4, padding: 16, borderRadius: 14, backgroundColor: tones.amber.bg },
   better: {
     gap: 4,
-    padding: 14,
+    padding: 16,
     borderRadius: 14,
     backgroundColor: colors.tealRow,
     borderWidth: 1,

@@ -59,23 +59,24 @@ export const headerGradient = {
   end: { x: 1, y: 1 },
 };
 
-// Phone sizes, close to what the phone's own apps use: 14 px to read, 12-13 px for small print.
+// The phone's own scale (Material body 14 / caption 12, close to iOS subhead and footnote): 14 to
+// read, 12 for a second line, 11 for small print, 20 for a screen title. Nothing below 11.
 export const type = {
-  pageTitle: 23,
-  cardTitle: 17,
-  body: 16,
-  helper: 14,
-  label: 13,
-  bigNumber: 23,
+  pageTitle: 20,
+  cardTitle: 15,
+  body: 14,
+  helper: 12,
+  label: 11,
+  bigNumber: 20,
 } as const;
 
 export const radius = { card: 20, control: 14, tag: 999 } as const;
-export const space = { gap: 16, card: 18, page: 20 } as const;
-export const touch = 52;
+export const space = { gap: 16, card: 16, page: 20 } as const;
+export const touch = 48;
 
 // Soft, teal-tinted shadows: a tight one for the edge and a wide one for depth.
 export const shadow = {
-  card: '0 1px 1px rgba(11,59,60,0.04), 0 6px 14px rgba(11,59,60,0.05), 0 20px 36px -12px rgba(11,59,60,0.12)',
+  card: '0 1px 2px rgba(11,59,60,0.04), 0 10px 24px -10px rgba(11,59,60,0.10)',
   lift: '0 2px 6px rgba(11,59,60,0.06), 0 22px 48px rgba(11,59,60,0.14)',
   teal: '0 8px 20px rgba(14,163,131,0.32)',
   dark: '0 8px 20px rgba(11,59,60,0.28)',

@@ -11,7 +11,9 @@ export type VisitStatus =
   | 'correction_pending'
   | 'corrected'
   | 'exception'
-  | 'logged';
+  | 'logged'
+  | 'called_off'
+  | 'client_cancelled';
 
 export const statusLabel: Record<VisitStatus, string> = {
   scheduled: 'Scheduled',
@@ -23,6 +25,8 @@ export const statusLabel: Record<VisitStatus, string> = {
   corrected: 'Corrected',
   exception: 'Exception',
   logged: 'Log submitted',
+  called_off: 'Called off',
+  client_cancelled: 'Client cancelled',
 };
 
 export const statusTone: Record<VisitStatus, Tone> = {
@@ -35,6 +39,58 @@ export const statusTone: Record<VisitStatus, Tone> = {
   corrected: 'teal',
   exception: 'red',
   logged: 'green',
+  called_off: 'amber',
+  client_cancelled: 'grey',
+};
+
+/**
+ * A visit that will not happen: the caregiver cannot make it, or the client cancelled. The agency
+ * is told, so it can find cover or take the visit off the schedule.
+ */
+export type CallOff = {
+  by: 'caregiver' | 'client';
+  reason: string;
+  note?: string;
+  /** The time it was sent, for example "3:21 PM". */
+  sentAt: string;
+};
+export const unscheduledReasons = [
+  'Client asked for extra help',
+  'Covering for another caregiver',
+  'Urgent need',
+  'Schedule was not updated',
+  'Other',
+];
+export const callOffReasons: Record<CallOff['by'], string[]> = {
+  caregiver: ['Sick', 'Family emergency', 'Car trouble', 'Bad weather', 'Other'],
+  client: ['Client cancelled', 'Not at home', 'In hospital', 'Refused the visit', 'Other'],
+};
+
+/** How a care task went on a visit. */
+export type TaskStatus = 'done' | 'refused' | 'not_needed';
+/** How much help the client needed with a task that was done. */
+export type HelpLevel = 'independent' | 'some' | 'full';
+export type TaskMark = {
+  status: TaskStatus;
+  help?: HelpLevel;
+  /** Why the client refused, or anything worth noting about the task. */
+  reason?: string;
+};
+
+export type IncidentSeverity = 'low' | 'serious' | 'emergency';
+/** Something unexpected that harmed, or could have harmed, someone. Once sent it cannot be changed. */
+export type Incident = {
+  type: string;
+  severity: IncidentSeverity;
+  /** The facts: what the caregiver saw. */
+  what: string;
+  /** What the caregiver did about it. */
+  did: string;
+  /** Who was told, and when. */
+  told: string;
+  photo?: Attachment;
+  /** The time it was sent, for example "3:21 PM". */
+  sentAt: string;
 };
 
 export type Visit = {
@@ -62,7 +118,19 @@ export type Visit = {
   phone?: string;
 
   // What the caregiver enters for the visit.
+  /** The names of the care tasks marked done. Kept in step with `tasks`. */
   adls?: string[];
+  /** Every care task that has been marked, by name: done, refused or not needed. */
+  tasks?: Record<string, TaskMark>;
+  /**
+   * Set on a visit that was not on the schedule: the caregiver started it themselves. The agency
+   * is told and decides whether to approve it.
+   */
+  unscheduled?: { reason: string; note?: string; approval: 'pending' | 'approved'; sentAt: string };
+  /** Set when the visit was called off, by the caregiver or the client. */
+  callOff?: CallOff;
+  /** An incident reported during the visit. */
+  incident?: Incident;
   note?: string;
   breaks?: VisitBreak[];
   /** Set while a break timer is running: when it started, in milliseconds. */
@@ -119,7 +187,17 @@ export type OpenVisit = Pick<Visit, 'id' | 'client' | 'service' | 'line' | 'day'
   why: string;
   /** The agency gives this visit to whoever asks first. Others wait for the agency to confirm. */
   auto?: boolean;
+  /** Pay for one hour, in dollars. */
+  rate: number;
+  /** How far the client's home is from the caregiver's home, in miles. */
+  miles: number;
 };
+
+/** What one hour pays on each service line. Made up for the demo. */
+const PAY_RATE: Record<ServiceLine, number> = { CFC: 19.5, IHSS: 18.75, CNA: 22, HCBS: 20.5, PDN: 42, IRSS: 0 };
+
+/** "$58.50" or "$1,212.41" */
+export const formatMoney = (dollars: number) => `$${dollars.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 
 // Made-up people, addresses and phone numbers (555-01xx numbers are never real).
 type Place = { client: string; home: string; phone?: string };
@@ -226,6 +304,8 @@ export function buildVisits(today: Date, now = new Date(), line: ServiceLine = '
   const first = addDays(t, -3) < monday ? addDays(t, -3) : monday;
   const last = addDays(monday, 13);
   const visits: Visit[] = [];
+  // Earlier visits were fully recorded at the time: every care task is marked done.
+  const everyTask = services[line].groups.flatMap((g) => g.tasks);
 
   for (let day = first; day <= last; day = addDays(day, 1)) {
     const diff = Math.round((day.getTime() - t.getTime()) / 86400000);
@@ -244,6 +324,7 @@ export function buildVisits(today: Date, now = new Date(), line: ServiceLine = '
         start: 0,
         end: 24 * 60 - 1,
         status: diff < 0 ? 'logged' : 'scheduled',
+        adls: diff < 0 ? everyTask : undefined,
         needsNote: diff === -1,
         address: who.home,
         phone: who.phone,
@@ -263,6 +344,7 @@ export function buildVisits(today: Date, now = new Date(), line: ServiceLine = '
       status: diff < 0 ? 'evv_verified' : diff === 0 ? 'in_progress' : 'scheduled',
       clockIn: diff < 0 ? '8:00 AM' : diff === 0 ? formatTime(startedAt + 2) : undefined,
       clockOut: diff < 0 ? '12:00 PM' : undefined,
+      adls: diff < 0 ? everyTask : undefined,
       needsNote: diff === -3 || diff === 0,
       address: who.home,
       phone: who.phone,
@@ -315,7 +397,7 @@ export function buildOpenVisits(today: Date, line: ServiceLine = 'CFC'): OpenVis
   if (services[line].daily) return [];
   const t = startOfDay(today);
   const scene = SCENES[line];
-  const open: (Omit<OpenVisit, 'service' | 'line' | 'day'> & { in: number })[] = [
+  const open: (Omit<OpenVisit, 'service' | 'line' | 'day' | 'rate'> & { in: number })[] = [
     {
       id: 'open-1',
       client: 'Rosa Delgado',
@@ -325,6 +407,7 @@ export function buildOpenVisits(today: Date, line: ServiceLine = 'CFC'): OpenVis
       address: '305 Orchard Avenue, Missoula, MT 59801',
       why: 'Close to your morning visit',
       auto: true,
+      miles: 1.2,
     },
     {
       id: 'open-2',
@@ -334,6 +417,7 @@ export function buildOpenVisits(today: Date, line: ServiceLine = 'CFC'): OpenVis
       end: 17 * 60,
       address: '17 Birchwood Court, Missoula, MT 59803',
       why: 'Fits a free afternoon',
+      miles: 4.6,
     },
     {
       id: 'open-3',
@@ -343,16 +427,18 @@ export function buildOpenVisits(today: Date, line: ServiceLine = 'CFC'): OpenVis
       end: 12 * 60,
       address: '88 Larkspur Lane, Missoula, MT 59802',
       why: 'A client you have cared for before',
+      miles: 2.8,
     },
     {
       id: 'open-4',
       client: 'Samuel Ortiz',
       in: 4,
-      start: 10 * 60,
-      end: 12 * 60,
+      start: 13 * 60,
+      end: 15 * 60,
       address: '412 Cedar Street, Missoula, MT 59801',
       why: 'Short visit near your home',
       auto: true,
+      miles: 0.7,
     },
     {
       id: 'open-5',
@@ -362,21 +448,24 @@ export function buildOpenVisits(today: Date, line: ServiceLine = 'CFC'): OpenVis
       end: 18 * 60,
       address: '9 Juniper Way, Missoula, MT 59803',
       why: 'Fits a free afternoon',
+      miles: 5.3,
     },
     {
       id: 'open-6',
       client: 'Theo Barnes',
       in: 6,
-      start: 8 * 60,
-      end: 11 * 60,
+      start: 14 * 60,
+      end: 17 * 60,
       address: '230 Aspen Drive, Missoula, MT 59804',
-      why: 'Weekend hours',
+      why: 'Extra hours this week',
+      miles: 3.1,
     },
   ];
   return open.map(({ in: days, ...o }, i) => ({
     ...o,
     service: i % 2 === 0 ? scene.service : scene.other,
     line,
+    rate: PAY_RATE[line],
     day: addDays(t, days),
   }));
 }
@@ -422,6 +511,10 @@ export type Credential = {
   detail: string;
   status: string;
   tone: Tone;
+  /** Out of date: the caregiver is restricted until the agency approves a new certificate. */
+  expired?: boolean;
+  /** The name of a new certificate the caregiver sent, while the agency checks it. */
+  sent?: string;
 };
 
 /** What each role must hold to do its work. Made up for the demo. */
@@ -469,6 +562,94 @@ export function buildCredentials(today: Date, line: ServiceLine = 'CFC'): Creden
 }
 
 export const inService = { done: 8, required: 12 };
+
+/** A care note from an earlier visit with the same person, to read before starting. */
+export type PastNote = {
+  id: string;
+  day: Date;
+  /** Who wrote it. */
+  by: string;
+  hours: string;
+  text: string;
+  /** Something the next caregiver should know, when there is one. */
+  flag?: string;
+};
+
+/** The last few care notes for the person of this visit, newest first. Made up for the demo. */
+export function pastNotes(visit: Pick<Visit, 'client' | 'day' | 'daily'>, me: string): PastNote[] {
+  const first = visit.client.split(' ')[0];
+  const hours = (range: string) => (visit.daily ? 'All day' : range);
+  return [
+    {
+      id: 'past-1',
+      day: addDays(visit.day, -1),
+      by: me,
+      hours: hours('8:00 AM – 12:00 PM'),
+      text: `${first} was alert and in a good mood. Ate about three quarters of breakfast. Took the morning medication after a verbal reminder. No new complaints.`,
+    },
+    {
+      id: 'past-2',
+      day: addDays(visit.day, -2),
+      by: 'Priya Shah',
+      hours: hours('8:00 AM – 12:00 PM'),
+      text: `${first} said the left knee was sore and walked more slowly than usual. Used the walker for every transfer. Did not want a shower, so gave a sponge bath instead.`,
+      flag: 'Sore left knee: go slowly on transfers',
+    },
+    {
+      id: 'past-3',
+      day: addDays(visit.day, -4),
+      by: me,
+      hours: hours('8:00 AM – 12:00 PM'),
+      text: `A quiet morning. ${first} did the usual routine with some help and enjoyed sitting on the porch. Drank four glasses of water.`,
+    },
+  ];
+}
+
+/** The parts of a day a caregiver can say they are free for. */
+export type Slot = 'morning' | 'afternoon' | 'evening';
+export const slots: { key: Slot; label: string; hours: string }[] = [
+  { key: 'morning', label: 'Morning', hours: '6 AM – 12 PM' },
+  { key: 'afternoon', label: 'Afternoon', hours: '12 – 6 PM' },
+  { key: 'evening', label: 'Evening', hours: '6 – 10 PM' },
+];
+export const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+/** The free parts of each day, Monday first. */
+export type Availability = Slot[][];
+export const defaultAvailability = (): Availability => [
+  ['morning', 'afternoon'],
+  ['morning', 'afternoon'],
+  ['morning', 'afternoon'],
+  ['morning', 'afternoon'],
+  ['morning', 'afternoon'],
+  ['morning'],
+  [],
+];
+
+export const timeOffReasons = ['Vacation', 'Sick', 'Family', 'Appointment', 'Not available', 'Other'];
+/** How many hours a week the caregiver would like to work. */
+export const hourWishes = ['Up to 20', '20 to 30', '30 to 40', 'As many as allowed'];
+export type TimeOff = {
+  id: string;
+  from: Date;
+  to: Date;
+  reason: string;
+  note?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  /** What the agency said, when it did not approve. */
+  answer?: string;
+};
+/** One request the agency already approved, so the list is not empty. Made up for the demo. */
+export const buildTimeOff = (today: Date): TimeOff[] => [
+  { id: 'off-1', from: addDays(today, 23), to: addDays(today, 25), reason: 'Vacation', status: 'approved' },
+  {
+    id: 'off-2',
+    from: addDays(today, 2),
+    to: addDays(today, 2),
+    reason: 'Appointment',
+    status: 'rejected',
+    answer: 'No one could cover the visit that day. Call the office if it cannot wait.',
+  },
+];
 
 /** A made-up office number for the demo (555-01xx numbers are never real). */
 export const officePhone = '(406) 555-0100';
