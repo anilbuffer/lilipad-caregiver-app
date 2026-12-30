@@ -38,6 +38,9 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: colors.header },
+        // Changing tab shifts the new screen in sideways a little while it fades, on a spring.
+        animation: 'shift',
+        transitionSpec: { animation: 'spring', config: { stiffness: 320, damping: 32, mass: 0.9 } },
       }}>
       <Tabs.Screen name="today" options={{ title: 'Home' }} />
       <Tabs.Screen name="schedule" options={{ title: 'Schedule' }} />

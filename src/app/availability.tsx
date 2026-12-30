@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Badge, FLOAT, LinkChip, ListRow, SectionLabel } from '@/components/List';
-import { Button, FadeIn, GlassTile, Screen, StatusTag, Tap, Text } from '@/components/ui';
+import { Button, FadeIn, GlassTile, Screen, Stats, StatusTag, Tap, Text } from '@/components/ui';
 import {
   addDays,
   formatShortDay,
@@ -77,7 +77,7 @@ export default function AvailabilityScreen() {
 
   const hero = (
     <>
-      <View style={styles.tiles}>
+      <Stats style={styles.tiles}>
         <GlassTile label="Free" value={String(freeDays)} line="Days a week" icon={CalendarClock} />
         <GlassTile
           label="Waiting"
@@ -87,7 +87,7 @@ export default function AvailabilityScreen() {
           color={waiting ? '#FFD9A0' : colors.mint}
         />
         <GlassTile label="Approved" value={String(approved)} line="Time off" icon={Plane} />
-      </View>
+      </Stats>
       <View style={styles.tabs} accessibilityRole="tablist">
         {TABS.map((t) => {
           const on = t.key === tab;
@@ -469,7 +469,7 @@ const styles = StyleSheet.create({
   stack: { gap: 14 },
   center: { textAlign: 'center' },
   caps: { textTransform: 'uppercase', letterSpacing: 1.1 },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 20 },
+  tiles: { marginTop: 20 },
   tabs: {
     flexDirection: 'row',
     padding: 4,

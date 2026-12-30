@@ -26,7 +26,7 @@ import { CareArt } from '@/components/Art';
 import { CardArt } from '@/components/OnboardingArt';
 import { SyncPanel } from '@/components/Sync';
 import { isVisitDone as isDone, isVisitProblem as isProblem, TimelineStep as Step } from '@/components/Timeline';
-import { Button, GlassTile, Screen, softWhite, Tap, Text } from '@/components/ui';
+import { Button, GlassTile, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
 import {
   asHours,
   asTimer,
@@ -111,7 +111,7 @@ export default function Today() {
 
   // How today stands, as three small tiles on the dark header.
   const hero = (
-    <View style={styles.tiles}>
+    <Stats style={styles.tiles}>
       <GlassTile
         label="Done"
         icon={Check}
@@ -127,7 +127,7 @@ export default function Today() {
         onPress={() => router.navigate('/visits')}
       />
       <GlassTile label="Hours" icon={Hourglass} value={String(hoursToday)} line={`${hoursWeek}h week`} />
-    </View>
+    </Stats>
   );
 
   return (
@@ -625,7 +625,7 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  tiles: { marginTop: 18 },
   restricted: {
     flexDirection: 'row',
     alignItems: 'center',

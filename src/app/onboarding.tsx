@@ -26,31 +26,38 @@ import { colors, fonts, headerGradient, shadow, type } from '@/theme';
 /** The headline is one line: `lead` in light white type, then `accent` in bold mint. */
 type Slide = { key: SceneName; lead: string; accent: string; body: string };
 
-// The three slides follow one visit: before, during and after.
+// The four slides follow a caregiver's real day in the app: Home, clocking in at the door, the
+// care record, and the office, pay and papers. Each picture is drawn for that step.
 const slides: Slide[] = [
   {
-    key: 'morning',
-    lead: 'Welcome to',
-    accent: 'LiliPad OS',
-    body: 'Your whole day, in one place.',
+    key: 'day',
+    lead: 'Your day,',
+    accent: 'all lined up',
+    body: 'Visits, hours and what is next. One glance and you are set.',
   },
   {
-    key: 'voice',
-    lead: 'Say it,',
-    accent: 'don’t type it',
-    body: 'Speak your care note. You approve it.',
+    key: 'clock',
+    lead: 'Clock in',
+    accent: 'at the door',
+    body: 'We check the time and the place, so your visit counts.',
   },
   {
-    key: 'time',
-    lead: 'Forgot to',
-    accent: 'clock out?',
-    body: 'Fix it in a few taps.',
+    key: 'care',
+    lead: 'Care,',
+    accent: 'tick by tick',
+    body: 'Mark ADLs and Service Tasks as you go. Add a note. Done.',
+  },
+  {
+    key: 'team',
+    lead: 'Never',
+    accent: 'on your own',
+    body: 'Message the office, swap a shift, see your pay and papers.',
   },
 ];
 
 const native = Platform.OS !== 'web';
 // The page bars at the bottom: how wide each is, the gap between them, and so how far apart they sit.
-const DOT_WIDTH = 18;
+const DOT_WIDTH = 16;
 const DOT_GAP = 6;
 const DOT_STEP = DOT_WIDTH + DOT_GAP;
 // The whole screen is one deep teal; the picture melts into it at the bottom.
@@ -146,7 +153,7 @@ export default function Onboarding() {
               <Animated.View style={[styles.copy, { opacity: fade, transform: [{ translateX: move(36) }] }]}>
                 {/* One line; on a narrow phone the type shrinks to fit instead of wrapping. */}
                 <Text
-                  size={18}
+                  size={24}
                   color={colors.white}
                   style={styles.title}
                   accessibilityRole="header"
@@ -154,11 +161,11 @@ export default function Onboarding() {
                   adjustsFontSizeToFit
                   minimumFontScale={0.75}>
                   {s.lead}{' '}
-                  <Text weight="bold" size={18} color={colors.mint}>
+                  <Text weight="bold" size={24} color={colors.mint}>
                     {s.accent}
                   </Text>
                 </Text>
-                <Text weight="regular" size={13} color={soft} style={styles.body}>
+                <Text weight="regular" size={14} color={soft} style={styles.body}>
                   {s.body}
                 </Text>
               </Animated.View>
@@ -238,8 +245,8 @@ const styles = StyleSheet.create({
   heroFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '22%' },
   // The words sit at the bottom of the page, right above the dots.
   copy: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 44, marginTop: -22 },
-  title: { lineHeight: 23, letterSpacing: -0.5, textAlign: 'center' },
-  body: { lineHeight: 20, marginTop: 6, textAlign: 'center' },
+  title: { lineHeight: 30, letterSpacing: -0.7, textAlign: 'center' },
+  body: { lineHeight: 21, marginTop: 8, textAlign: 'center', paddingHorizontal: 12 },
   top: {
     position: 'absolute',
     left: 20,

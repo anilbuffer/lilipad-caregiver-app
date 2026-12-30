@@ -51,6 +51,7 @@ export default function Login() {
   if (step === 'code') {
     return (
       <AuthShell
+        light
         onBack={() => {
           setStep('password');
           setCode('');
@@ -92,6 +93,7 @@ export default function Login() {
 
   return (
     <AuthShell
+      light
       onBack={() => router.replace('/language')}
       backLabel="Back to language"
       below={

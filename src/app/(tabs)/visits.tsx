@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { CareArt } from '@/components/Art';
 import { Chevron, FLOAT } from '@/components/List';
 import { isVisitDone } from '@/components/Timeline';
-import { FadeIn, GlassTile, Screen, StatusTag, Tap, Text } from '@/components/ui';
+import { FadeIn, GlassTile, Screen, Stats, StatusTag, Tap, Text } from '@/components/ui';
 import { Avatar, useNowMinutes } from '@/components/visit';
 import { formatDay, formatRange, statusLabel, statusTone, type Visit } from '@/data/mock';
 import { useStore } from '@/store';
@@ -42,7 +42,7 @@ export default function Visits() {
 
   const hero = (
     <>
-      <View style={styles.tiles}>
+      <Stats style={styles.tiles}>
         <GlassTile label="Completed" value={String(weekDone)} line="This week" icon={CircleCheck} />
         <GlassTile
           label="To finish"
@@ -52,7 +52,7 @@ export default function Visits() {
           color={toFinish.length ? '#FFD9A0' : colors.mint}
         />
         <GlassTile label="Hours" value={String(weekHours)} line="This week" icon={Hourglass} />
-      </View>
+      </Stats>
       <View style={styles.tabs} accessibilityRole="tablist">
         {tabs.map((t) => {
           const on = t.key === tab;
@@ -185,7 +185,7 @@ function VisitRow({ visit: v, today, onOpen }: { visit: Visit; today: Date; onOp
 
 const styles = StyleSheet.create({
   stack: { gap: 14 },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  tiles: { marginTop: 18 },
   tabs: {
     flexDirection: 'row',
     padding: 4,

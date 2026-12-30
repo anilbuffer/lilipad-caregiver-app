@@ -17,7 +17,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Badge, FLOAT, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { Button, Glass, GlassTile, Screen, softWhite, StatusTag, Tap, Text, useCountUp } from '@/components/ui';
+import { Button, Glass, GlassTile, Screen, softWhite, Stats, StatusTag, Tap, Text, useCountUp } from '@/components/ui';
 import { callNumber } from '@/components/visit';
 import { formatShortDay, inService, officePhone, type Credential } from '@/data/mock';
 import { trainingMaterials, type Course, type Material } from '@/data/work';
@@ -104,7 +104,7 @@ export default function Training() {
         </View>
       </Glass>
 
-      <View style={styles.tiles}>
+      <Stats style={styles.tiles}>
         <GlassTile label="On file" value={String(credentials.length)} line="Credentials" icon={FileBadge} />
         <GlassTile label="Valid" value={String(valid)} line="Up to date" icon={BadgeCheck} />
         <GlassTile
@@ -114,7 +114,7 @@ export default function Training() {
           icon={TriangleAlert}
           color={toRenew ? gold : colors.mint}
         />
-      </View>
+      </Stats>
     </>
   );
 
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  tiles: { marginTop: 10 },
 
   say: { gap: 2, marginTop: 2 },
   sayLine: { letterSpacing: -0.4, lineHeight: 23 },

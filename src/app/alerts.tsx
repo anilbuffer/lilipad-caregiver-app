@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAlerts, type Alert, type AlertKind } from '@/alerts';
 import { Badge, FLOAT, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { FadeIn, GlassTile, Message, Screen, softWhite, Tap, Text } from '@/components/ui';
+import { FadeIn, GlassTile, Message, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
 import { useStore } from '@/store';
 import { colors, noOutline, tones, type } from '@/theme';
 
@@ -48,7 +48,7 @@ export default function Alerts() {
   const toRenew = alerts.filter((a) => a.kind === 'cert').length;
   const hero = (
     <>
-      <View style={styles.tiles}>
+      <Stats style={styles.tiles}>
         <GlassTile
           label="Need you"
           value={String(badge)}
@@ -71,7 +71,7 @@ export default function Alerts() {
           icon={Award}
           onPress={() => setFilter('cert')}
         />
-      </View>
+      </Stats>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Chip label="All" count={alerts.length} on={filter === 'all'} onPress={() => setFilter('all')} />
         {kinds.map((k) => (
@@ -254,7 +254,7 @@ function Chip({ label, count, on, onPress }: { label: string; count: number; on:
 }
 
 const styles = StyleSheet.create({
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  tiles: { marginTop: 16 },
   chips: { gap: 8, paddingRight: 4, paddingTop: 14 },
   say: { gap: 2, marginTop: 2, marginBottom: 2 },
   sayLine: { letterSpacing: -0.4, lineHeight: 23 },

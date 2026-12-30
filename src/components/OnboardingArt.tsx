@@ -21,7 +21,7 @@ import { colors } from '@/theme';
  * Both layers are drawn in a 320 x 320 area, scaled to fit whole; the frame is a little taller
  * than that, which keeps the main shapes clear of the fade at the bottom.
  */
-export type SceneName = 'morning' | 'voice' | 'time';
+export type SceneName = 'day' | 'morning' | 'voice' | 'time' | 'clock' | 'care' | 'team';
 export type SceneLayer = 'back' | 'front';
 
 const ink = colors.header;
@@ -485,10 +485,924 @@ function TimeFront() {
   );
 }
 
+// The four welcome pictures that follow a caregiver's day. Each is one wide scene, lit like a film
+// still: a sky and a light source in the back layer, and the ground and the subject in the front
+// layer, so the two slide at different speeds and the picture has depth. The shapes run far past
+// the left and right edges, so the scene fills any phone.
+
+const night = '#072628';
+const far = '#0F514D';
+const near = '#0A3A3A';
+
+/** A round pool of light. */
+function Glow({
+  id,
+  x,
+  y,
+  r,
+  color,
+  strength = 0.5,
+}: {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  strength?: number;
+}) {
+  return (
+    <>
+      <Defs>
+        <RadialGradient id={id} cx={x} cy={y} r={r} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={color} stopOpacity={strength} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={x} cy={y} r={r} fill={`url(#${id})`} />
+    </>
+  );
+}
+
+/** A few faint stars high in the sky. */
+function Stars({ points }: { points: [number, number, number][] }) {
+  return (
+    <>
+      {points.map(([x, y, r]) => (
+        <Circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={white} opacity={0.5} />
+      ))}
+    </>
+  );
+}
+
+/** Thin beams of light fanning out from one point, from angle `from` to `to` in degrees. They fade to nothing at their far end. */
+function Beams({
+  id,
+  x,
+  y,
+  from,
+  to,
+  count,
+  length,
+  color = white,
+  opacity = 0.06,
+}: {
+  id: string;
+  x: number;
+  y: number;
+  from: number;
+  to: number;
+  count: number;
+  length: number;
+  color?: string;
+  opacity?: number;
+}) {
+  const step = (to - from) / (count - 1);
+  return (
+    <>
+      <Defs>
+        <RadialGradient id={id} cx={x} cy={y} r={length} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={color} stopOpacity={opacity * 2.4} />
+          <Stop offset="0.55" stopColor={color} stopOpacity={opacity} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      {Array.from({ length: count }, (_, i) => {
+        const a = ((from + i * step) * Math.PI) / 180;
+        const w = (step * 0.28 * Math.PI) / 180;
+        const p = (t: number) => `${x + length * Math.cos(t)} ${y + length * Math.sin(t)}`;
+        return <Path key={i} d={`M${x} ${y} L${p(a - w)} L${p(a + w)} Z`} fill={`url(#${id})`} />;
+      })}
+    </>
+  );
+}
+
+/** A glossy map pin whose tip stands on x, y. `s` scales it, so far pins are small. */
+function Pin({
+  id,
+  x,
+  y,
+  s,
+  from,
+  to,
+  tick,
+}: {
+  id: string;
+  x: number;
+  y: number;
+  s: number;
+  from: string;
+  to: string;
+  tick?: boolean;
+}) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`}>
+      <Defs>
+        <LinearGradient id={id} x1="0.2" y1="0" x2="0.8" y2="1">
+          <Stop offset="0" stopColor={from} />
+          <Stop offset="1" stopColor={to} />
+        </LinearGradient>
+      </Defs>
+      <Ellipse cx={0} cy={0} rx={22} ry={5} fill={from} opacity={0.45} />
+      <Path d="M0 0 C0 0 -21 -24 -21 -45 A21 21 0 1 1 21 -45 C21 -24 0 0 0 0 Z" fill={`url(#${id})`} />
+      <Path
+        d="M0 0 C0 0 -21 -24 -21 -45 A21 21 0 1 1 21 -45 C21 -24 0 0 0 0 Z"
+        stroke={white}
+        strokeOpacity={0.55}
+        strokeWidth={1.2}
+        fill="none"
+      />
+      <Circle cx={0} cy={-45} r={10} fill={white} />
+      {tick ? (
+        <Path
+          d="M-5 -45 l3.6 3.6 l6.6 -7.6"
+          stroke={colors.teal}
+          strokeWidth={2.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      ) : null}
+    </G>
+  );
+}
+
+/** A pine tree in silhouette, standing on x, y. */
+function Pine({ x, y, h, fill = '#093433' }: { x: number; y: number; h: number; fill?: string }) {
+  return (
+    <>
+      <Path d={`M${x} ${y - h} L${x + h * 0.3} ${y - h * 0.3} L${x - h * 0.3} ${y - h * 0.3} Z`} fill={fill} />
+      <Path d={`M${x} ${y - h * 0.72} L${x + h * 0.38} ${y} L${x - h * 0.38} ${y} Z`} fill={fill} />
+    </>
+  );
+}
+
+/** A tiny home far away, with one lit window. */
+function Hut({ x, y, s }: { x: number; y: number; s: number }) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`}>
+      <Path d="M-12 -10 L0 -21 L12 -10 Z" fill="#0C4544" />
+      <Rect x={-9} y={-10} width={18} height={10} fill="#093433" />
+      <Rect x={-2} y={-7} width={4.5} height={4.5} rx={0.8} fill="#FFD58A" />
+    </G>
+  );
+}
+
+/** A soft cloud catching the light. */
+function Cloud({
+  x,
+  y,
+  s,
+  color = '#FFE2B0',
+  opacity = 0.16,
+}: {
+  x: number;
+  y: number;
+  s: number;
+  color?: string;
+  opacity?: number;
+}) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`} opacity={opacity}>
+      <Ellipse cx={0} cy={0} rx={34} ry={9} fill={color} />
+      <Ellipse cx={-12} cy={-7} rx={15} ry={9} fill={color} />
+      <Ellipse cx={10} cy={-10} rx={18} ry={11} fill={color} />
+    </G>
+  );
+}
+
+/** A small point of warm light with a halo, like a firefly or a far lamp. */
+function Spark({ x, y, r = 1.8, color = '#FFD58A' }: { x: number; y: number; r?: number; color?: string }) {
+  return (
+    <>
+      <Circle cx={x} cy={y} r={r * 4} fill={color} opacity={0.16} />
+      <Circle cx={x} cy={y} r={r} fill={color} />
+    </>
+  );
+}
+
+// 1. Your day, all lined up: sunrise over the hills, and the road ahead with today's visits on it.
+
+function DayBack() {
+  return (
+    <>
+      <Stars
+        points={[
+          [30, 20, 1.2],
+          [96, -8, 1],
+          [224, 6, 1.3],
+          [292, 40, 1],
+          [330, -14, 1.1],
+          [-10, 60, 1],
+        ]}
+      />
+      <Glow id="d-sky" x={160} y={196} r={230} color="#FFC56B" strength={0.42} />
+      <Beams id="d-rays" x={160} y={200} from={-165} to={-15} count={9} length={236} color="#FFE2B0" opacity={0.07} />
+      <Defs>
+        <RadialGradient id="d-sun" cx="40%" cy="30%" r="80%">
+          <Stop offset="0" stopColor="#FFFBEF" />
+          <Stop offset="1" stopColor="#FFC56B" />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={160} cy={198} r={62} fill="#FFE2B0" opacity={0.22} />
+      <Circle cx={160} cy={198} r={46} fill="url(#d-sun)" />
+      <Cloud x={52} y={152} s={1} />
+      <Cloud x={280} y={126} s={0.8} />
+      <Cloud x={318} y={176} s={0.5} opacity={0.12} />
+      <Cloud x={-10} y={196} s={0.6} opacity={0.1} />
+      {/* Birds on their way */}
+      <Path
+        d="M92 98 q5 -6 10 0 q5 -6 10 0"
+        stroke={white}
+        strokeOpacity={0.6}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Path
+        d="M118 82 q3.5 -4 7 0 q3.5 -4 7 0"
+        stroke={white}
+        strokeOpacity={0.45}
+        strokeWidth={1.3}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Path
+        d="M70 116 q3 -3.5 6 0 q3 -3.5 6 0"
+        stroke={white}
+        strokeOpacity={0.35}
+        strokeWidth={1.2}
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* The far hills, with the sun coming up behind them */}
+      <Path
+        d="M-600 216 Q-180 190 -46 212 Q40 170 124 206 Q200 232 280 196 Q340 176 366 204 Q600 190 920 216 V320 H-600 Z"
+        fill={far}
+      />
+      {/* Morning mist lying in the valley, and far trees on the ridge */}
+      <Path
+        d="M-600 216 Q-180 190 -46 212 Q40 170 124 206 Q200 232 280 196 Q340 176 366 204 Q600 190 920 216"
+        stroke="#FFE2B0"
+        strokeOpacity={0.5}
+        strokeWidth={1.2}
+        fill="none"
+      />
+      <Pine x={-18} y={208} h={12} fill="#0C4947" />
+      <Pine x={-4} y={206} h={9} fill="#0C4947" />
+      <Pine x={300} y={190} h={11} fill="#0C4947" />
+      <Pine x={314} y={186} h={8} fill="#0C4947" />
+      <Ellipse cx={160} cy={236} rx={330} ry={10} fill="#FFE2B0" opacity={0.1} />
+    </>
+  );
+}
+
+function DayFront() {
+  return (
+    <>
+      <Defs>
+        <LinearGradient id="d-land" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#0D4744" />
+          <Stop offset="1" stopColor={night} />
+        </LinearGradient>
+        <LinearGradient id="d-road" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFE2B0" stopOpacity={0.95} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0.15} />
+        </LinearGradient>
+      </Defs>
+      <Path
+        d="M-600 250 Q-160 228 -46 246 Q60 214 160 240 Q260 262 366 230 Q560 214 920 250 V520 H-600 Z"
+        fill="url(#d-land)"
+      />
+      <Path
+        d="M-600 250 Q-160 228 -46 246 Q60 214 160 240 Q260 262 366 230 Q560 214 920 250"
+        stroke="#FFE2B0"
+        strokeOpacity={0.35}
+        strokeWidth={1.4}
+        fill="none"
+      />
+      {/* Trees and far homes along the way */}
+      <Pine x={22} y={232} h={24} />
+      <Pine x={40} y={229} h={16} />
+      <Pine x={96} y={226} h={13} />
+      <Pine x={296} y={246} h={26} />
+      <Pine x={316} y={241} h={18} />
+      <Pine x={340} y={236} h={13} />
+      <Hut x={200} y={250} s={0.55} />
+      <Hut x={270} y={318} s={0.95} />
+      <Hut x={106} y={398} s={1.5} />
+      {/* The road: wide at your feet, thin where it meets the sunrise */}
+      <Path
+        d="M96 470 C120 392 262 356 214 306 C190 280 146 270 164 240 L169 240 C158 268 204 276 232 304 C296 366 196 398 214 470 Z"
+        fill="url(#d-road)"
+      />
+      <Path
+        d="M154 470 C160 400 280 362 224 305 C198 278 152 272 166.5 241"
+        stroke={white}
+        strokeOpacity={0.7}
+        strokeWidth={1.6}
+        strokeDasharray="2 9"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* The edges of the road catching the light */}
+      <Path
+        d="M96 470 C120 392 262 356 214 306 C190 280 146 270 164 240"
+        stroke="#FFE2B0"
+        strokeOpacity={0.5}
+        strokeWidth={1.2}
+        fill="none"
+      />
+      <Path
+        d="M214 470 C196 398 296 366 232 304 C204 276 158 268 169 240"
+        stroke="#FFE2B0"
+        strokeOpacity={0.5}
+        strokeWidth={1.2}
+        fill="none"
+      />
+      <Sparkle x={250} y={270} s={4} color="#FFE2B0" opacity={0.8} />
+      <Sparkle x={112} y={330} s={5} color="#FFE2B0" opacity={0.7} />
+      <Sparkle x={196} y={372} s={3.5} opacity={0.6} />
+      {/* Today's visits, one after another */}
+      <Pin id="d-p3" x={170} y={246} s={0.42} from="#B4F7E0" to="#0B8F73" />
+      <Pin id="d-p2" x={236} y={316} s={0.72} from="#B4F7E0" to="#0B8F73" />
+      <Pin id="d-p1" x={150} y={398} s={1.12} from="#FFD3C2" to={colors.coral} tick />
+      {/* Dark grass at your feet frames the view */}
+      <Path d="M-600 470 V404 Q-30 374 62 452 L70 470 Z" fill="#041B1C" opacity={0.6} />
+      <Path d="M920 470 V398 Q340 380 262 454 L254 470 Z" fill="#041B1C" opacity={0.6} />
+      {[-30, -14, 4, 20, 300, 318, 336, 352].map((x, i) => (
+        <Path
+          key={x}
+          d={`M${x} 420 q${i % 2 ? 4 : -4} -14 ${i % 2 ? 9 : -9} -20`}
+          stroke="#0D4744"
+          strokeWidth={2}
+          strokeLinecap="round"
+          fill="none"
+        />
+      ))}
+    </>
+  );
+}
+
+// 2. Clock in at the door: night, the client's home with the door open and warm light spilling out,
+// the caregiver arriving in it, and the ring on the ground that marks "you are here".
+
+function ClockBack() {
+  return (
+    <>
+      <Stars
+        points={[
+          [20, 10, 1.2],
+          [80, 48, 1],
+          [130, -10, 1.1],
+          [250, 30, 1.3],
+          [306, -6, 1],
+          [344, 70, 1.1],
+          [-20, 96, 1],
+        ]}
+      />
+      <Glow id="c-sky" x={160} y={190} r={220} color={colors.mint} strength={0.26} />
+      {/* A thin moon */}
+      <Glow id="c-moon" x={50} y={60} r={54} color="#FFF6E2" strength={0.3} />
+      <Path d="M52 42 A19 19 0 1 0 71 68 A15 15 0 1 1 52 42 Z" fill="#FFF6E2" />
+      <Cloud x={292} y={96} s={0.8} color={white} opacity={0.07} />
+      <Cloud x={96} y={132} s={0.6} color={white} opacity={0.06} />
+      {/* The beam above the home: this is the place */}
+      <Defs>
+        <LinearGradient id="c-beam" x1="0" y1="1" x2="0" y2="0">
+          <Stop offset="0" stopColor={colors.mint} stopOpacity={0.55} />
+          <Stop offset="1" stopColor={colors.mint} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      <Path d="M152 120 L168 120 L196 -60 L124 -60 Z" fill="url(#c-beam)" />
+      <Path
+        d="M-600 262 Q-100 238 -46 250 Q30 226 90 246 Q230 236 300 244 Q350 232 366 250 Q600 240 920 262 V340 H-600 Z"
+        fill={far}
+        opacity={0.8}
+      />
+    </>
+  );
+}
+
+function ClockFront() {
+  return (
+    <>
+      <Defs>
+        <LinearGradient id="c-door" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFFBEF" />
+          <Stop offset="1" stopColor="#FFC56B" />
+        </LinearGradient>
+        <LinearGradient id="c-spill" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFD58A" stopOpacity={0.75} />
+          <Stop offset="1" stopColor="#FFD58A" stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id="c-land" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#0B403F" />
+          <Stop offset="1" stopColor={night} />
+        </LinearGradient>
+      </Defs>
+      <Path d="M-600 286 H920 V520 H-600 Z" fill="url(#c-land)" />
+      {/* The ring on the ground around the home */}
+      <Ellipse cx={160} cy={318} rx={176} ry={40} fill={colors.mint} opacity={0.08} />
+      <Ellipse
+        cx={160}
+        cy={318}
+        rx={176}
+        ry={40}
+        stroke={colors.mint}
+        strokeOpacity={0.75}
+        strokeWidth={1.8}
+        strokeDasharray="3 9"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Ellipse
+        cx={160}
+        cy={318}
+        rx={128}
+        ry={28}
+        stroke={colors.mint}
+        strokeOpacity={0.3}
+        strokeWidth={1.2}
+        fill="none"
+      />
+
+      {/* Trees and a fence either side of the home */}
+      <Pine x={42} y={292} h={78} />
+      <Pine x={70} y={292} h={50} />
+      <Pine x={-14} y={292} h={60} />
+      <Rect x={284} y={246} width={6} height={46} fill="#093433" />
+      <Circle cx={287} cy={232} r={30} fill="#093433" />
+      <Circle cx={308} cy={248} r={20} fill="#093433" />
+      <Circle cx={268} cy={250} r={18} fill="#093433" />
+      <Pine x={342} y={292} h={58} />
+      {[-40, -26, -12, 2, 16, 30, 44, 58, 72, 246, 260, 274, 288, 302, 316, 330, 344, 358].map((x) => (
+        <Path key={x} d={`M${x} 292 V276 l3 -4 l3 4 V292 Z`} fill="#0C4544" />
+      ))}
+      <Line x1={-46} y1={282} x2={84} y2={282} stroke="#0C4544" strokeWidth={2.4} />
+      <Line x1={244} y1={282} x2={366} y2={282} stroke="#0C4544" strokeWidth={2.4} />
+      {/* The home, dark against the sky */}
+      <Glow id="c-warm" x={160} y={250} r={120} color="#FFC56B" strength={0.4} />
+      <Rect x={200} y={120} width={16} height={40} fill={near} />
+      <Path d="M70 180 L160 104 L250 180 Z" fill="#0C4544" />
+      <Path
+        d="M70 180 L160 104 L250 180"
+        stroke={colors.mint}
+        strokeOpacity={0.6}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <Rect x={88} y={178} width={144} height={110} fill={near} />
+      <Rect x={104} y={204} width={24} height={26} rx={4} fill="#FFD58A" opacity={0.9} />
+      <Rect x={192} y={204} width={24} height={26} rx={4} fill="#FFD58A" opacity={0.9} />
+      <Line x1={116} y1={204} x2={116} y2={230} stroke={near} strokeWidth={2} />
+      <Line x1={204} y1={204} x2={204} y2={230} stroke={near} strokeWidth={2} />
+      {/* Smoke from the chimney, roof lines and the porch lamp */}
+      <Path
+        d="M208 118 q-9 -12 2 -24 q10 -11 -1 -26"
+        stroke={white}
+        strokeOpacity={0.16}
+        strokeWidth={6}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Path
+        d="M100 166 H220 M116 152 H204 M132 138 H188"
+        stroke={colors.mint}
+        strokeOpacity={0.14}
+        strokeWidth={1.2}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Rect x={88} y={178} width={144} height={4} fill="#041B1C" opacity={0.35} />
+      <Path d="M100 200 H132 M188 200 H220" stroke="#0C4544" strokeWidth={3} strokeLinecap="round" />
+      <Line x1={104} y1={217} x2={128} y2={217} stroke="#0A3A3A" strokeWidth={1.6} />
+      <Line x1={192} y1={217} x2={216} y2={217} stroke="#0A3A3A" strokeWidth={1.6} />
+      <Spark x={194} y={244} r={2.2} />
+      <Rect x={126} y={286} width={68} height={7} rx={2} fill="#0C4544" />
+      {/* The open door and its light across the ground */}
+      <Path d="M140 288 V236 A20 20 0 0 1 180 236 V288 Z" fill="url(#c-door)" />
+      <Path d="M140 288 H180 L262 440 H58 Z" fill="url(#c-spill)" />
+      {/* The door standing open, and stepping stones in its light */}
+      <Path
+        d="M180 288 V236 L198 246 V294 Z"
+        fill="#0C4544"
+        stroke={colors.mint}
+        strokeOpacity={0.35}
+        strokeWidth={1}
+      />
+      <Circle cx={193} cy={268} r={1.8} fill="#FFD58A" />
+      <Path
+        d="M140 288 V236 A20 20 0 0 1 180 236 V288"
+        stroke="#FFFBEF"
+        strokeOpacity={0.9}
+        strokeWidth={1.6}
+        fill="none"
+      />
+      <Ellipse cx={134} cy={418} rx={17} ry={4.5} fill={white} opacity={0.16} />
+      <Ellipse cx={190} cy={440} rx={20} ry={5} fill={white} opacity={0.13} />
+      <Ellipse cx={206} cy={376} rx={12} ry={3.2} fill={white} opacity={0.16} />
+      <Ellipse cx={118} cy={366} rx={10} ry={2.8} fill={white} opacity={0.14} />
+      {/* Fireflies */}
+      <Spark x={36} y={332} />
+      <Spark x={292} y={316} r={1.5} />
+      <Spark x={252} y={368} r={1.3} />
+      <Spark x={80} y={360} r={1.4} />
+      <Spark x={324} y={352} r={1.2} />
+      {/* Points on the ring */}
+      <Circle cx={-16} cy={318} r={3.2} fill={colors.mint} />
+      <Circle cx={336} cy={318} r={3.2} fill={colors.mint} />
+      <Circle cx={160} cy={358} r={3.2} fill={colors.mint} />
+      {/* The caregiver, arriving */}
+      <Path d="M144 392 L176 392 L204 470 L116 470 Z" fill="#041B1C" opacity={0.5} />
+      <Circle cx={160} cy={330} r={10} fill="#052022" />
+      <Path d="M145 392 Q144 344 160 344 Q176 344 175 392 Z" fill="#052022" />
+      <Path d="M175 362 l12 16 v14 h-9 v-12 z" fill="#052022" />
+      <Circle cx={167} cy={323} r={4.5} fill="#052022" />
+      <Path d="M150 352 L172 372" stroke="#0B3B3C" strokeWidth={2} strokeLinecap="round" />
+      {/* This is the place, and the visit is verified */}
+      <Pin id="c-pin" x={160} y={110} s={0.95} from="#B4F7E0" to="#0B8F73" tick />
+    </>
+  );
+}
+
+// 3. Care, tick by tick: one glowing heart with a tick in it, a heartbeat running across the
+// scene, and the finished tasks circling it like small moons.
+
+const moons: [number, number, number][] = [
+  [34, 166, 15],
+  [282, 118, 13],
+  [262, 262, 17],
+];
+
+function CareBack() {
+  return (
+    <>
+      <Stars
+        points={[
+          [18, 30, 1.1],
+          [70, -6, 1],
+          [248, 12, 1.3],
+          [320, 60, 1],
+          [350, 200, 1.1],
+          [-22, 230, 1],
+        ]}
+      />
+      <Glow id="k-sky" x={160} y={176} r={230} color={colors.coral} strength={0.4} />
+      <Beams id="k-rays" x={160} y={176} from={0} to={330} count={12} length={214} color="#FFD3C2" opacity={0.05} />
+      {[156, 122, 92].map((r, i) => (
+        <Circle
+          key={r}
+          cx={160}
+          cy={176}
+          r={r}
+          stroke={white}
+          strokeOpacity={0.08 + i * 0.05}
+          strokeWidth={1}
+          fill="none"
+        />
+      ))}
+    </>
+  );
+}
+
+function CareFront() {
+  const beat = 'M-600 292 H52 l12 -22 l14 44 l14 -70 l16 82 l12 -34 H206 l10 -16 l12 30 l8 -14 H920';
+  return (
+    <>
+      <Defs>
+        <RadialGradient id="k-heart" cx="34%" cy="26%" r="90%">
+          <Stop offset="0" stopColor="#FFE1D6" />
+          <Stop offset="0.45" stopColor={colors.coral} />
+          <Stop offset="1" stopColor="#B9503A" />
+        </RadialGradient>
+        <RadialGradient id="k-moon" cx="35%" cy="30%" r="80%">
+          <Stop offset="0" stopColor="#B4F7E0" />
+          <Stop offset="1" stopColor="#0B8F73" />
+        </RadialGradient>
+      </Defs>
+      {/* The path the finished tasks travel */}
+      <Ellipse
+        cx={160}
+        cy={188}
+        rx={150}
+        ry={62}
+        transform="rotate(-16 160 188)"
+        stroke={white}
+        strokeOpacity={0.3}
+        strokeWidth={1.2}
+        strokeDasharray="2 7"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* Rings of light on the ground */}
+      <Ellipse
+        cx={160}
+        cy={318}
+        rx={150}
+        ry={20}
+        stroke={colors.coral}
+        strokeOpacity={0.3}
+        strokeWidth={1.2}
+        fill="none"
+      />
+      <Ellipse
+        cx={160}
+        cy={318}
+        rx={196}
+        ry={28}
+        stroke={colors.coral}
+        strokeOpacity={0.14}
+        strokeWidth={1}
+        fill="none"
+      />
+      {/* The heart */}
+      <Ellipse cx={160} cy={318} rx={96} ry={12} fill={colors.coral} opacity={0.16} />
+      <Path d={heart(160, 180, 82)} fill={colors.coral} opacity={0.25} transform="translate(0 10)" />
+      <Path d={heart(160, 176, 76)} fill="url(#k-heart)" />
+      <Path d={heart(160, 176, 76)} stroke={white} strokeOpacity={0.55} strokeWidth={1.4} fill="none" />
+      <Ellipse cx={118} cy={140} rx={12} ry={24} transform="rotate(-38 118 140)" fill={white} opacity={0.3} />
+      <Path
+        d="M130 172 l21 21 l40 -46"
+        stroke={white}
+        strokeWidth={13}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <Path d={heart(160, 177, 62)} stroke={white} strokeOpacity={0.2} strokeWidth={1.2} fill="none" />
+      <Sparkle x={92} y={94} s={8} color={gold} opacity={1} />
+      <Sparkle x={236} y={222} s={5} opacity={0.8} />
+      <Sparkle x={216} y={98} s={4} opacity={0.6} />
+      <Sparkle x={70} y={206} s={4} color="#FFD3C2" opacity={0.8} />
+      <Cross x={300} y={84} s={5} opacity={0.35} />
+      <Cross x={20} y={104} s={4} opacity={0.28} />
+      {/* The heartbeat */}
+      <Path
+        d={beat}
+        stroke={colors.mint}
+        strokeOpacity={0.25}
+        strokeWidth={9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <Path d={beat} stroke={colors.mint} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      {/* The beat still travelling */}
+      <Circle cx={304} cy={292} r={16} fill={colors.mint} opacity={0.2} />
+      <Circle cx={304} cy={292} r={4.5} fill={white} />
+      {/* What the care is made of: a wash, a meal, clean clothes */}
+      {[
+        [70, 250],
+        [226, 70],
+        [312, 198],
+      ].map(([x, y]) => (
+        <G key={x}>
+          <Circle cx={x} cy={y} r={22} fill={colors.mint} opacity={0.1} />
+          <Circle cx={x} cy={y} r={15} fill="#11514E" stroke={colors.mint} strokeOpacity={0.8} strokeWidth={1.4} />
+        </G>
+      ))}
+      <Path d="M70 242 C75 248 77 251 77 254 A7 7 0 1 1 63 254 C63 251 65 248 70 242 Z" fill={white} />
+      <Path
+        d="M221 62 V78 M218 62 V67 Q218 70 221 70 Q224 70 224 67 V62 M231 62 Q227 66 231 71 V78"
+        stroke={white}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <Path
+        d="M306 191 L309 189 Q312 192 315 189 L318 191 L321 195 L318 197 L317 196 V206 H307 V196 L306 197 L303 195 Z"
+        fill={white}
+      />
+      {/* Finished tasks */}
+      {moons.map(([x, y, r]) => (
+        <G key={x}>
+          <Circle cx={x} cy={y} r={r * 1.7} fill={colors.mint} opacity={0.16} />
+          <Circle cx={x} cy={y} r={r} fill="url(#k-moon)" stroke={white} strokeWidth={2} />
+          <Path
+            d={`M${x - r * 0.4} ${y} l${r * 0.3} ${r * 0.3} l${r * 0.55} ${-r * 0.62}`}
+            stroke={white}
+            strokeWidth={r * 0.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </G>
+      ))}
+    </>
+  );
+}
+
+// 4. Never on your own: the caregiver as one bright point, joined by lines of light to the
+// office, a message, pay and papers, above the curve of the world.
+
+// Lights of towns scattered just inside the lit edge of the world.
+const townLights = [-17, -13, -10, -6.5, -3, 1, 4.5, 8, 11.5, 15].map((deg, i) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  const r = 672 - (i % 3) * 9;
+  return { x: 160 + r * Math.cos(a), y: 980 + r * Math.sin(a), r: 1.1 + (i % 2) * 0.5, warm: i % 3 !== 1 };
+});
+
+const links: { x: number; y: number; bend: number }[] = [
+  { x: 46, y: 86, bend: -30 },
+  { x: 276, y: 70, bend: 30 },
+  { x: 290, y: 226, bend: -26 },
+  { x: 160, y: 30, bend: 0 },
+  { x: 36, y: 240, bend: 26 },
+];
+
+function TeamBack() {
+  return (
+    <>
+      <Stars
+        points={[
+          [8, 8, 1.2],
+          [104, 30, 1],
+          [160, -20, 1.1],
+          [214, 36, 1],
+          [330, 12, 1.3],
+          [356, 150, 1],
+          [-28, 160, 1.1],
+          [120, 300, 1],
+          [226, 310, 1],
+        ]}
+      />
+      <Glow id="g-sky" x={160} y={170} r={220} color={colors.mint} strength={0.3} />
+      {/* Faint far points, so the lines read as part of something larger */}
+      <Path
+        d="M-30 30 L46 86 L104 30 M276 70 L330 12 M290 226 L356 150 M36 240 L-28 160"
+        stroke={white}
+        strokeOpacity={0.14}
+        strokeWidth={1}
+        fill="none"
+      />
+      {/* The curve of the world, lit along its edge */}
+      <Glow id="g-rim" x={160} y={330} r={220} color={colors.mint} strength={0.22} />
+      <Circle cx={160} cy={980} r={680} fill="#0B403F" />
+      <Circle cx={160} cy={980} r={680} stroke={colors.mint} strokeOpacity={0.7} strokeWidth={1.6} fill="none" />
+      {/* The world below: lines of latitude, lights of towns, and something keeping watch above */}
+      <Circle cx={160} cy={980} r={664} stroke={colors.mint} strokeOpacity={0.14} strokeWidth={1} fill="none" />
+      <Circle cx={160} cy={980} r={644} stroke={colors.mint} strokeOpacity={0.08} strokeWidth={1} fill="none" />
+      {townLights.map((t) => (
+        <Spark key={t.x} x={t.x} y={t.y} r={t.r} color={t.warm ? '#FFD58A' : colors.mint} />
+      ))}
+      <Ellipse
+        cx={160}
+        cy={300}
+        rx={236}
+        ry={30}
+        stroke={white}
+        strokeOpacity={0.14}
+        strokeWidth={1}
+        strokeDasharray="2 7"
+        fill="none"
+      />
+      <G transform="rotate(-12 330 286)">
+        <Rect x={325} y={282} width={10} height={8} rx={2} fill={white} />
+        <Rect x={311} y={283.5} width={12} height={5} rx={1} fill={colors.mint} />
+        <Rect x={337} y={283.5} width={12} height={5} rx={1} fill={colors.mint} />
+      </G>
+    </>
+  );
+}
+
+function TeamFront() {
+  return (
+    <>
+      <Defs>
+        <RadialGradient id="g-me" cx="36%" cy="28%" r="80%">
+          <Stop offset="0" stopColor="#B4F7E0" />
+          <Stop offset="0.45" stopColor="#22CFA8" />
+          <Stop offset="1" stopColor="#0A7A63" />
+        </RadialGradient>
+      </Defs>
+      {/* Lines of light */}
+      {links.map((l) => {
+        const d = `M160 170 Q${(160 + l.x) / 2 + l.bend} ${(170 + l.y) / 2 - l.bend} ${l.x} ${l.y}`;
+        return (
+          <G key={l.x}>
+            <Path d={d} stroke={colors.mint} strokeOpacity={0.22} strokeWidth={7} strokeLinecap="round" fill="none" />
+            <Path
+              d={d}
+              stroke={white}
+              strokeOpacity={0.85}
+              strokeWidth={1.6}
+              strokeDasharray="2 8"
+              strokeLinecap="round"
+              fill="none"
+            />
+          </G>
+        );
+      })}
+      {/* Messages on their way along each line */}
+      {links.map((l) => {
+        const cx = (160 + l.x) / 2 + l.bend;
+        const cy = (170 + l.y) / 2 - l.bend;
+        return (
+          <G key={`b${l.x}${l.y}`}>
+            <Circle
+              cx={0.25 * 160 + 0.5 * cx + 0.25 * l.x}
+              cy={0.25 * 170 + 0.5 * cy + 0.25 * l.y}
+              r={8}
+              fill={colors.mint}
+              opacity={0.25}
+            />
+            <Circle
+              cx={0.25 * 160 + 0.5 * cx + 0.25 * l.x}
+              cy={0.25 * 170 + 0.5 * cy + 0.25 * l.y}
+              r={3}
+              fill={white}
+            />
+          </G>
+        );
+      })}
+      {/* The four ends: office, message, pay, papers */}
+      {links.map((l) => (
+        <G key={`n${l.x}`}>
+          <Circle cx={l.x} cy={l.y} r={40} fill={colors.mint} opacity={0.1} />
+          <Circle cx={l.x} cy={l.y} r={28} fill="#11514E" stroke={colors.mint} strokeOpacity={0.8} strokeWidth={1.6} />
+        </G>
+      ))}
+      {/* Office */}
+      <Rect x={36} y={72} width={20} height={27} rx={3} fill={white} />
+      {[77, 85].map((y) =>
+        [40, 48].map((x) => <Rect key={`${x}${y}`} x={x} y={y} width={4.5} height={4.5} rx={1} fill={ink} />),
+      )}
+      <Rect x={43.5} y={92} width={5} height={7} fill={ink} />
+      {/* Message */}
+      <Path d="M266 80 L262 91 L276 82 Z" fill={white} />
+      <Rect x={261} y={57} width={30} height={24} rx={10} fill={white} />
+      {[269, 276, 283].map((x) => (
+        <Circle key={x} cx={x} cy={69} r={2.2} fill={ink} />
+      ))}
+      {/* Pay */}
+      <Circle cx={290} cy={226} r={14} fill={gold} />
+      <Circle cx={290} cy={226} r={9} stroke={ink} strokeOpacity={0.45} strokeWidth={1.6} fill="none" />
+      <Line x1={290} y1={220.5} x2={290} y2={231.5} stroke={ink} strokeWidth={2.4} strokeLinecap="round" />
+      {/* Papers */}
+      <Rect x={26} y={226} width={20} height={27} rx={4} fill={white} />
+      <Path
+        d="M30.5 240 l3.6 3.6 l7 -8"
+        stroke={colors.teal}
+        strokeWidth={2.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      {/* The schedule */}
+      <Rect x={149} y={19} width={22} height={21} rx={4.5} fill={white} />
+      <Path d="M149 26 V23.5 A4.5 4.5 0 0 1 153.5 19 H166.5 A4.5 4.5 0 0 1 171 23.5 V26 Z" fill={colors.teal} />
+      {[154, 160, 166].map((x) => (
+        <Circle key={x} cx={x} cy={31} r={1.4} fill={ink} />
+      ))}
+      <Circle cx={154} cy={35.5} r={1.4} fill={colors.coral} />
+      {/* Each one is awake and answering */}
+      {links.map((l) => (
+        <Circle
+          key={`s${l.x}${l.y}`}
+          cx={l.x + 20}
+          cy={l.y - 20}
+          r={5}
+          fill={colors.mint}
+          stroke="#072628"
+          strokeWidth={2}
+        />
+      ))}
+      <Sparkle x={228} y={150} s={5} opacity={0.7} />
+      <Sparkle x={96} y={196} s={4} opacity={0.55} />
+      <Sparkle x={214} y={262} s={4} color={gold} opacity={0.9} />
+      <Circle
+        cx={160}
+        cy={170}
+        r={64}
+        stroke={white}
+        strokeOpacity={0.4}
+        strokeWidth={1.2}
+        strokeDasharray="1 7"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* The caregiver, at the centre */}
+      <Circle cx={160} cy={170} r={72} fill={colors.mint} opacity={0.1} />
+      <Circle cx={160} cy={170} r={56} fill={colors.mint} opacity={0.14} />
+      <Circle cx={160} cy={170} r={42} fill="url(#g-me)" />
+      <Circle cx={160} cy={170} r={42} stroke={white} strokeOpacity={0.55} strokeWidth={1.4} fill="none" />
+      <Ellipse cx={144} cy={150} rx={8} ry={15} transform="rotate(38 144 150)" fill={white} opacity={0.3} />
+      <Circle cx={160} cy={158} r={10} fill={white} />
+      <Path d="M140 192 Q140 173 160 173 Q180 173 180 192 Z" fill={white} />
+    </>
+  );
+}
+
 const scenes: Record<SceneName, Record<SceneLayer, () => ReactElement>> = {
+  day: { back: DayBack, front: DayFront },
   morning: { back: MorningBack, front: MorningFront },
   voice: { back: VoiceBack, front: VoiceFront },
   time: { back: TimeBack, front: TimeFront },
+  clock: { back: ClockBack, front: ClockFront },
+  care: { back: CareBack, front: CareFront },
+  team: { back: TeamBack, front: TeamFront },
 };
 
 /** The outline of a heart, centred on x and y. `s` is about half its width. */

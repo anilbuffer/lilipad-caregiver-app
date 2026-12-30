@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Badge, FLOAT, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { Button, GlassTile, Screen, StatusTag, Text } from '@/components/ui';
+import { Button, GlassTile, Screen, Stats, StatusTag, Text } from '@/components/ui';
 import { formatShortDay } from '@/data/mock';
 import type { WorkDoc } from '@/data/work';
 import { useStore } from '@/store';
@@ -56,7 +56,7 @@ export default function Documents() {
   };
 
   const hero = (
-    <View style={styles.tiles}>
+    <Stats style={styles.tiles}>
       <GlassTile
         label="Pending"
         value={String(toSign.length)}
@@ -66,7 +66,7 @@ export default function Documents() {
       />
       <GlassTile label="Submitted" value={String(signed)} line="By you" icon={FileCheck} />
       <GlassTile label="On file" value={String(documents.length)} line="In all" icon={FolderOpen} />
-    </View>
+    </Stats>
   );
 
   return (
@@ -245,7 +245,7 @@ export default function Documents() {
 const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase', letterSpacing: 1.1 },
   center: { textAlign: 'center' },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 20 },
+  tiles: { marginTop: 20 },
   say: { gap: 2, marginTop: 2 },
   sayLine: { letterSpacing: -0.4, lineHeight: 23 },
   due: {

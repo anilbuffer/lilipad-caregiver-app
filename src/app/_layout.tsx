@@ -27,8 +27,12 @@ export default function RootLayout() {
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.header },
-            // A new screen slides in from the right and the old one slides back, on both phones.
+            // A new screen slides in from the right and the old one slides back out the same way,
+            // on both phones. Swiping from the left edge goes back, and replacing a screen (signing
+            // in) moves forward like a push instead of cutting.
             animation: 'slide_from_right',
+            animationTypeForReplace: 'push',
+            gestureEnabled: true,
           }}
         />
       </StoreProvider>

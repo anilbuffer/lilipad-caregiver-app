@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
 import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { GlassTile, Screen, Tap, Text } from '@/components/ui';
+import { GlassTile, Screen, Stats, Tap, Text } from '@/components/ui';
 import { callNumber } from '@/components/visit';
 import { chatContacts, criticalAlerts, emergencyContacts, type ChatId } from '@/data/chat';
 import { useStore } from '@/store';
@@ -35,7 +35,7 @@ export default function Communication() {
   const ways = [notify.push ? 'Push' : null, notify.sms ? 'Text' : null].filter(Boolean).join(' and ');
 
   const hero = (
-    <View style={styles.tiles}>
+    <Stats style={styles.tiles}>
       <GlassTile
         label="Unread"
         value={String(unreadChats.length)}
@@ -45,7 +45,7 @@ export default function Communication() {
       />
       <GlassTile label="Issues" value={String(issues.length)} line="Reported" icon={MessageSquareWarning} />
       <GlassTile label="Changes" value={String(changeRequests.length)} line="Asked for" icon={CalendarSync} />
-    </View>
+    </Stats>
   );
 
   return (
@@ -245,7 +245,7 @@ function Toggle({
 const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   caps: { textTransform: 'uppercase', letterSpacing: 1.1 },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  tiles: { marginTop: 18 },
   urgent: {
     flexDirection: 'row',
     alignItems: 'center',

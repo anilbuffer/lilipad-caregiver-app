@@ -30,7 +30,7 @@ import { Badge, Chevron, Group, ListRow, SectionLabel, Sheet } from '@/component
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { CardArt } from '@/components/OnboardingArt';
-import { Button, GlassTile, GoChevrons, Screen, softWhite, Tap, Text } from '@/components/ui';
+import { Button, GlassTile, GoChevrons, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
 import { Avatar, callNumber } from '@/components/visit';
 import { formatShortDay, inService, officePhone } from '@/data/mock';
 import { services } from '@/data/services';
@@ -128,7 +128,7 @@ export default function Profile() {
       </View>
 
       {/* The caregiver's week and training, as three small tiles. */}
-      <View style={styles.tiles}>
+      <Stats style={styles.tiles}>
         <GlassTile
           label="Visits"
           value={String(thisWeek.length)}
@@ -145,7 +145,7 @@ export default function Profile() {
           color={toRenew ? '#FFD08A' : colors.mint}
           onPress={() => router.navigate('/training')}
         />
-      </View>
+      </Stats>
     </>
   );
 
@@ -588,7 +588,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: colors.header,
   },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  tiles: { marginTop: 6 },
   caps: { textTransform: 'uppercase', letterSpacing: 1.2 },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   help: {

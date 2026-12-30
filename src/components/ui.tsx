@@ -1,19 +1,18 @@
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import {
   ArrowRight,
-  ArrowUpRight,
   Bell,
   ChevronLeft,
   MessageCircle,
-  ChevronRight,
   type LucideIcon,
 } from "lucide-react-native";
 import {
   Children,
+  createContext,
   isValidElement,
-  useCallback,
+  useContext,
   useEffect,
   useState,
   useRef,
@@ -160,6 +159,51 @@ export function useCountUp(target: number, duration = 800) {
 }
 
 /**
+ * A phone slides a new screen in from the right by itself. A browser does not, so there the screen
+ * gets the same move here: it glides in from the right on a spring and settles. On a phone this is
+ * a plain box, so the phone's own slide is the only one that plays.
+ */
+export function SlideIn({
+  style,
+  children,
+}: {
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const [x] = useState(() => new Animated.Value(native || reduceMotion ? 0 : 1));
+
+  useEffect(() => {
+    if (native) return;
+    const run = Animated.spring(x, {
+      toValue: 0,
+      stiffness: 240,
+      damping: 28,
+      mass: 0.9,
+      useNativeDriver: false,
+    });
+    run.start();
+    return () => run.stop();
+  }, [x]);
+
+  if (native) return <View style={style}>{children}</View>;
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: x.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }),
+          transform: [
+            { translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 56] }) },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
  * Content that fades in and rises into place the first time it is shown. When `trigger` changes
  * (coming back to a tab) it does not disappear again: it only settles the last part of the way,
  * so the screen never blinks empty.
@@ -184,10 +228,10 @@ export function FadeIn({
   useEffect(() => {
     const again = soft || !first.current;
     first.current = false;
-    shown.setValue(reduceMotion ? 1 : again ? 0.55 : 0);
+    shown.setValue(reduceMotion ? 1 : again ? 0.7 : 0);
     const run = Animated.timing(shown, {
       toValue: 1,
-      duration: again ? 520 : 640,
+      duration: again ? 320 : 420,
       delay: again ? delay * 0.45 : delay,
       // Quick to start, very slow to finish, so each block glides to a stop.
       easing: Easing.bezier(0.22, 1, 0.36, 1),
@@ -210,13 +254,7 @@ export function FadeIn({
             {
               translateY: shown.interpolate({
                 inputRange: [0, 1],
-                outputRange: [26, 0],
-              }),
-            },
-            {
-              scale: shown.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0.975, 1],
+                outputRange: [10, 0],
               }),
             },
           ],
@@ -313,14 +351,14 @@ export function Screen({
   const router = useRouter();
   const { badge: alertCount } = useAlerts();
   const { unreadChats } = useStore();
-  // Goes up by one each time this screen comes into view, which plays the entrance again.
-  const [seen, setSeen] = useState(0);
-  useFocusEffect(useCallback(() => setSeen((n) => n + 1), []));
+  // The entrance plays once. Coming back to a screen shows it as it was left, as a phone does.
+  const seen = 0;
   // How tall the floating footer is, so the page can scroll clear of it.
   const [footHeight, setFootHeight] = useState(0);
 
+  const Root = back ? SlideIn : View;
   return (
-    <View style={styles.root}>
+    <Root style={styles.root}>
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{ flexGrow: 1 }}
@@ -504,7 +542,7 @@ export function Screen({
           </View>
         </View>
       ) : null}
-    </View>
+    </Root>
   );
 }
 
@@ -584,23 +622,55 @@ export function Glass({
   );
 }
 
-/** A glass tile: small capital label, big number, one short line in a color of its own. */
+/** True for a stat inside the strip, so it can draw the hairline before it. */
+const StatPlace = createContext(0);
+
+/**
+ * The stats strip at the top of a screen: one band of glass with the numbers side by side and a
+ * hairline between them, the way a phone shows a summary. It replaces a row of separate boxes.
+ */
+export function Stats({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.stats, style]}>
+      <LinearGradient
+        colors={["rgba(255,255,255,0.16)", "rgba(255,255,255,0.02)"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.tileSheen}
+        pointerEvents="none"
+      />
+      {Children.toArray(children).map((child, i) => (
+        <StatPlace.Provider key={i} value={i}>
+          {child}
+        </StatPlace.Provider>
+      ))}
+    </View>
+  );
+}
+
+/** One stat in the strip: the number, what it counts, and one short line in a color of its own. */
 export function GlassTile({
   label,
   value,
   line,
-  icon: Icon,
   color = colors.mint,
   onPress,
 }: {
   label: string;
   value: string;
   line: string;
-  /** Shown in a small glass circle at the top of the tile. Without it the tile shows a dot. */
+  /** Kept so callers need not change; the strip shows numbers without icons. */
   icon?: LucideIcon;
   color?: string;
   onPress?: () => void;
 }) {
+  const place = useContext(StatPlace);
   // A plain whole number counts up when it appears; anything else, like "32h", is shown as it is.
   const whole = /^\d+$/.test(value) ? Number(value) : null;
   const counted = useCountUp(whole ?? 0);
@@ -610,51 +680,32 @@ export function GlassTile({
   const rest = parts ? parts[2] : "";
 
   return (
-    <Glass
+    <Tap
       onPress={onPress}
+      accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={`${label}: ${value}. ${line}`}
-      style={styles.glassTile}
+      hitSlop={0}
+      style={[styles.stat, place > 0 && styles.statRule]}
+      pressedStyle={styles.glassPressed}
     >
-      {/* Light falling across the glass from the top left corner. */}
-      <LinearGradient
-        colors={["rgba(255,255,255,0.22)", "rgba(255,255,255,0)"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.tileSheen}
-        pointerEvents="none"
-      />
-      {/* The icon and the number share one row, so the tile stays short. */}
-      <View style={styles.tileTop}>
-        {Icon ? (
-          <View style={styles.tileIcon}>
-            <Icon size={14} color={color} strokeWidth={2.3} />
-          </View>
-        ) : (
-          <View style={[styles.tileDot, { backgroundColor: color }]} />
-        )}
-        {/* The number leads; whatever follows it ("/2", "h") is set smaller and softer. */}
-        <View style={styles.tileValue}>
-          <Text
-            weight="bold"
-            size={19}
-            color={colors.white}
-            style={styles.tileNumber}
-            numberOfLines={1}
-          >
-            {whole === null ? main : String(Math.round(counted))}
+      <View style={styles.tileValue}>
+        <Text
+          weight="bold"
+          size={22}
+          color={colors.white}
+          style={styles.tileNumber}
+          numberOfLines={1}
+        >
+          {whole === null ? main : String(Math.round(counted))}
+        </Text>
+        {rest ? (
+          <Text weight="medium" size={12} color={softWhite} numberOfLines={1}>
+            {rest}
           </Text>
-          {rest ? (
-            <Text weight="medium" size={12} color={softWhite} numberOfLines={1}>
-              {rest}
-            </Text>
-          ) : null}
-        </View>
-        {onPress ? (
-          <ArrowUpRight size={14} color={softWhite} strokeWidth={2.2} />
         ) : null}
       </View>
       <Text
-        weight="semibold"
+        weight="medium"
         size={12}
         color={colors.white}
         numberOfLines={1}
@@ -664,8 +715,7 @@ export function GlassTile({
         {label}
       </Text>
       <Text
-        weight="medium"
-        size={12}
+        size={11}
         color={color}
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -673,7 +723,7 @@ export function GlassTile({
       >
         {line}
       </Text>
-    </Glass>
+    </Tap>
   );
 }
 
@@ -716,9 +766,9 @@ const buttonColors: Record<
 };
 
 /**
- * Three small arrows after a button's label that light up one after the other, left to right, and
- * drift a little forward: "this takes you to the next step". They hold still when the button is
- * off or the phone asks for less motion.
+ * One arrow after a button's label: "this takes you on". Every so often it darts forward and
+ * springs back, like a small nudge. It holds still when the button is off or the phone asks for
+ * less motion. The arrow stands on its own, with nothing drawn behind it.
  */
 export function GoChevrons({
   color,
@@ -728,70 +778,65 @@ export function GoChevrons({
 }: {
   color: string;
   still?: boolean;
-  /** Points and runs the other way, for a back button. */
+  /** Points and moves the other way, for a back button. */
   back?: boolean;
   size?: number;
 }) {
-  const [wave] = useState(() => new Animated.Value(0));
+  const [move] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (still || prefersReducedMotion()) {
-      wave.setValue(0);
+      move.setValue(0);
       return;
     }
     const run = Animated.loop(
-      Animated.timing(wave, {
-        toValue: 1,
-        duration: 1400,
-        easing: Easing.linear,
-        useNativeDriver: native,
-      }),
+      Animated.sequence([
+        Animated.delay(1100),
+        Animated.timing(move, {
+          toValue: 1,
+          duration: 240,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: native,
+        }),
+        Animated.timing(move, {
+          toValue: 0,
+          duration: 560,
+          easing: Easing.out(Easing.back(3.2)),
+          useNativeDriver: native,
+        }),
+      ]),
     );
     run.start();
     return () => run.stop();
-  }, [wave, still]);
+  }, [move, still]);
 
-  // Each arrow is bright for one beat of the wave, and the last beat is a rest.
-  const beats = [
-    { inputRange: [0, 0.2, 0.45, 1], outputRange: [0.4, 1, 0.4, 0.4] },
-    { inputRange: [0, 0.2, 0.4, 0.65, 1], outputRange: [0.4, 0.4, 1, 0.4, 0.4] },
-    { inputRange: [0, 0.4, 0.6, 0.85, 1], outputRange: [0.4, 0.4, 1, 0.4, 0.4] },
-  ];
-  const rest = [0.45, 0.7, 1];
-  const Arrow = back ? ChevronLeft : ChevronRight;
+  const Arrow = back ? ChevronLeft : ArrowRight;
 
   return (
-    <Animated.View
+    <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[
-        styles.chevrons,
-        back && styles.chevronsBack,
-        {
+      style={[styles.chevrons, back && styles.chevronsBack]}
+    >
+      <Animated.View
+        style={{
           transform: [
             {
-              translateX: wave.interpolate({
-                inputRange: [0, 0.6, 1],
-                outputRange: [0, back ? -3 : 3, 0],
+              translateX: move.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, back ? -4 : 4],
               }),
             },
           ],
-        },
-      ]}
-    >
-      {(back ? beats.slice(0, 1) : beats).map((beat, i) => (
-        <Animated.View
-          key={i}
-          style={{
-            [back ? "marginRight" : "marginLeft"]: i ? -size * 0.42 : 0,
-            // Back is one steady arrow; forward is three that light up in turn.
-            opacity: back ? 1 : still ? rest[i] : wave.interpolate(beat),
-          }}
-        >
-          <Arrow size={back ? size + 6 : size} color={color} strokeWidth={back ? 2.6 : 2.8} />
-        </Animated.View>
-      ))}
-    </Animated.View>
+        }}
+      >
+        <Arrow
+          size={back ? size + 6 : size + 1}
+          color={color}
+          strokeWidth={back ? 2.6 : 2.4}
+        />
+      </Animated.View>
+    </View>
   );
 }
 
@@ -818,6 +863,7 @@ export function Button({
   const c = buttonColors[kind];
   // An arrow after the label has always meant "go on", so it gets the moving arrows too.
   const forward = go || IconAfter === ArrowRight;
+  const filled = kind === "main" || kind === "dark" || kind === "danger";
   return (
     <Tap
       onPress={
@@ -841,12 +887,26 @@ export function Button({
       ]}
       pressedStyle={{ backgroundColor: c.pressed }}
     >
+      {/* Filled buttons carry a soft light from the top, so they read as raised, not flat. */}
+      {filled ? (
+        <LinearGradient
+          colors={
+            kind === "danger"
+              ? ["rgba(255,255,255,0.16)", "rgba(255,255,255,0)"]
+              : ["rgba(94,224,181,0.26)", "rgba(94,224,181,0)"]
+          }
+          start={{ x: 0.1, y: 0 }}
+          end={{ x: 0.7, y: 1 }}
+          style={styles.buttonFill}
+          pointerEvents="none"
+        />
+      ) : null}
       {Icon ? <Icon size={17} color={c.fg} /> : null}
       <Text weight="bold" size={14} color={c.fg} numberOfLines={1}>
         {label}
       </Text>
       {forward ? (
-        <GoChevrons color={c.fg} still={disabled} />
+        <GoChevrons color={c.fg} still={disabled} size={17} />
       ) : IconAfter ? (
         <IconAfter size={17} color={c.fg} />
       ) : null}
@@ -980,13 +1040,15 @@ export const styles = StyleSheet.create({
     paddingTop: 2,
   },
   pressed: { opacity: 0.88 },
-  chevrons: { flexDirection: "row", alignItems: "center", marginLeft: 4 },
+  chevrons: { flexDirection: "row", alignItems: "center", marginLeft: 2 },
+  buttonFill: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
   // Drawn right to left, so the wave runs toward where "back" leads.
   chevronsBack: { flexDirection: "row-reverse", marginLeft: 0 },
   // Back is the moving arrows alone, with no circle around them. The tap area stays full size.
   headerBack: { width: 48, height: 44, alignItems: "flex-start", justifyContent: "center" },
-  buttonOutline: { borderWidth: 1.5, borderColor: "#CBD5E1" },
-  buttonSoft: { borderWidth: 1.5, borderColor: "rgba(14,163,131,0.35)" },
+  buttonOutline: { borderWidth: 1, borderColor: "#D5DDDB" },
+  // A tonal button: a flat tint with no edge, as the phone's own secondary buttons are.
+  buttonSoft: { backgroundColor: "#DDF3EC" },
   heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },
   heroTitle: { letterSpacing: -0.6, lineHeight: 26 },
   heroLargeTitle: { letterSpacing: -0.7, lineHeight: 28 },
@@ -1030,11 +1092,24 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
   },
-  tileValue: { flex: 1, flexDirection: "row", alignItems: "baseline", gap: 2 },
+  tileValue: { flexDirection: "row", alignItems: "baseline", gap: 2, marginBottom: 2 },
+  stats: {
+    flexDirection: "row",
+    borderRadius: 20,
+    overflow: "hidden",
+    backgroundColor: "rgba(255,255,255,0.1)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.3)",
+  },
+  stat: { flex: 1, alignItems: "center", paddingVertical: 12, paddingHorizontal: 6 },
+  statRule: {
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: "rgba(255,255,255,0.24)",
+  },
   tileNumber: {
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.9,
-    lineHeight: 25,
+    lineHeight: 27,
   },
   tileDot: { width: 7, height: 7, borderRadius: 4 },
   tileCaps: { textTransform: "uppercase", letterSpacing: 0.6 },
@@ -1130,7 +1205,8 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
+    overflow: "hidden",
   },
   iconSquare: {
     width: 42,

@@ -19,9 +19,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/Logo';
+import { lightSky, RoadArt } from '@/components/LightArt';
 import { HeroArt } from '@/components/OnboardingArt';
-import { FadeIn, GoChevrons, Label, prefersReducedMotion, Tap, Text } from '@/components/ui';
-import { colors, fonts, headerGradient, pageGradient, shadow, tones, type, noOutline } from '@/theme';
+import { FadeIn, GoChevrons, Label, prefersReducedMotion, SlideIn, Tap, Text } from '@/components/ui';
+import { colors, fonts, headerGradient, shadow, tones, type, noOutline } from '@/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const native = Platform.OS !== 'web';
@@ -210,25 +211,48 @@ export function EyeToggle({ shown, onToggle }: { shown: boolean; onToggle: () =>
   );
 }
 
+/** A surface that springs up into place once, with a little overshoot. */
+function SpringUp({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const [up] = useState(() => new Animated.Value(prefersReducedMotion() ? 1 : 0));
+  useEffect(() => {
+    Animated.spring(up, { toValue: 1, delay: 80, friction: 7, tension: 60, useNativeDriver: native }).start();
+  }, [up]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: up.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+          transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [46, 0] }) }],
+        },
+      ]}>
+      {children}
+    </Animated.View>
+  );
+}
+
 /**
- * The frame shared by every screen before the caregiver is signed in: the dark teal picture with
- * the logo, a white card floating over its lower edge, and the two trust badges at the bottom.
+ * The frame shared by every screen before the caregiver is signed in: a short dark teal picture
+ * with the logo, and one white sheet that rises over it and holds the form, edge to edge. The two
+ * trust lines sit quietly at the bottom.
  * `small` gives a shorter picture, for screens with a longer form.
  */
 export function AuthShell({
   onBack,
   backLabel = 'Back',
   small,
-  stacked,
   hero,
+  light,
   below,
   children,
 }: {
   onBack?: () => void;
   backLabel?: string;
   small?: boolean;
-  /** Two more sheets peek out under the card, so it reads as the top card of a small stack. */
+  /** No longer drawn; kept so screens that pass it need not change. */
   stacked?: boolean;
+  /** A bright morning picture and a floating white form, in place of the dark picture. For sign-in. */
+  light?: boolean;
   /** A picture for the dark area, in place of the logo and name. */
   hero?: ReactNode;
   /** Shown under the white card. */
@@ -236,12 +260,12 @@ export function AuthShell({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const badge = small ? 88 : 116;
-  const nameSize = small ? 26 : 30;
+  const badge = small ? 56 : 68;
+  const nameSize = small ? 20 : 22;
 
   return (
-    <View style={styles.root}>
-      <StatusBar style="light" />
+    <SlideIn style={[styles.root, light && styles.rootLight]}>
+      <StatusBar style={light ? 'dark' : 'light'} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
@@ -249,50 +273,56 @@ export function AuthShell({
           bounces={false}
           showsVerticalScrollIndicator={false}>
           <LinearGradient
-            {...headerGradient}
-            style={[styles.hero, { paddingTop: insets.top, height: (small ? 276 : 348) + insets.top }]}>
-            <View style={[styles.art, { top: insets.top }]}>
-              <HeroArt />
-            </View>
+            {...(light ? { colors: lightSky } : headerGradient)}
+            style={[
+              styles.hero,
+              light && styles.heroLight,
+              { paddingTop: insets.top + (light ? 14 : 0), height: (small ? 208 : light ? 300 : 256) + insets.top },
+            ]}>
+            <View style={[styles.art, { top: light ? 0 : insets.top }]}>{light ? <RoadArt /> : <HeroArt />}</View>
             {onBack ? (
               <Tap
                 onPress={onBack}
                 accessibilityLabel={backLabel}
                 hitSlop={12}
                 style={[styles.back, { top: insets.top + 10 }]}>
-                <GoChevrons back color={colors.white} size={20} />
+                <GoChevrons back color={light ? colors.header : colors.white} size={20} />
               </Tap>
             ) : null}
             {hero ?? (
               <>
-                <FloatingBadge size={badge} mark={small ? 56 : 74} />
-                <Text weight="bold" size={nameSize} color={colors.white} style={styles.name} accessibilityRole="header">
+                <FloatingBadge size={badge} mark={small ? 36 : 44} />
+                <Text
+                  weight="bold"
+                  size={nameSize}
+                  color={light ? colors.header : colors.white}
+                  style={styles.name}
+                  accessibilityRole="header">
                   LiliPad{' '}
-                  <Text weight="bold" size={nameSize} color={colors.mint}>
+                  <Text weight="bold" size={nameSize} color={light ? colors.teal : colors.mint}>
                     OS
                   </Text>
                 </Text>
-                <Text weight="semibold" size={type.label} color="rgba(255,255,255,0.72)" style={styles.product}>
+                <Text
+                  weight="semibold"
+                  size={type.label}
+                  color={light ? colors.tealDark : 'rgba(255,255,255,0.72)'}
+                  style={styles.product}>
                   Caregiver app
                 </Text>
               </>
             )}
           </LinearGradient>
 
-          <View style={[styles.page, { paddingBottom: insets.bottom + 20 }]}>
-            <LinearGradient {...pageGradient} style={StyleSheet.absoluteFill} />
+          <View style={[styles.page, light && styles.pageLight, { paddingBottom: insets.bottom + 20 }]}>
             <View style={styles.column}>
-              <View style={stacked ? styles.stack : null}>
-                {stacked ? (
-                  <>
-                    <View style={[styles.sheet, styles.sheetFar]} />
-                    <View style={[styles.sheet, styles.sheetNear]} />
-                  </>
-                ) : null}
-                <FadeIn delay={60} style={[styles.card, stacked && { marginTop: 0 }]}>
+              {light ? (
+                <SpringUp style={styles.cardLight}>{children}</SpringUp>
+              ) : (
+                <FadeIn delay={60} style={styles.card}>
                   {children}
                 </FadeIn>
-              </View>
+              )}
 
               {below ? (
                 <FadeIn delay={220} style={styles.below}>
@@ -302,14 +332,14 @@ export function AuthShell({
 
               <View style={styles.trust}>
                 <FadeIn delay={340} style={styles.trustItem}>
-                  <ShieldCheck size={14} color={colors.tealDark} />
-                  <Text weight="semibold" size={type.label} color={colors.tealDark}>
+                  <ShieldCheck size={13} color={colors.secondary} />
+                  <Text weight="medium" size={type.label} color={colors.secondary}>
                     HIPAA compliant
                   </Text>
                 </FadeIn>
                 <FadeIn delay={430} style={styles.trustItem}>
-                  <MapPin size={14} color={colors.tealDark} />
-                  <Text weight="semibold" size={type.label} color={colors.tealDark}>
+                  <MapPin size={13} color={colors.secondary} />
+                  <Text weight="medium" size={type.label} color={colors.secondary}>
                     EVV verified
                   </Text>
                 </FadeIn>
@@ -318,11 +348,11 @@ export function AuthShell({
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </View>
+    </SlideIn>
   );
 }
 
-/** The heading of a card: a small line above, the big title, and a sentence under it. All centred. */
+/** The heading of the form: a small line above, the title, and a sentence under it, set left. */
 export function AuthTitle({ eyebrow, title, line }: { eyebrow?: string; title: string; line?: ReactNode }) {
   return (
     <View style={styles.titleBlock}>
@@ -331,7 +361,7 @@ export function AuthTitle({ eyebrow, title, line }: { eyebrow?: string; title: s
           {eyebrow}
         </Text>
       ) : null}
-      <Text weight="bold" size={19} color={colors.text} style={styles.title} accessibilityRole="header">
+      <Text weight="bold" size={24} color={colors.text} style={styles.title} accessibilityRole="header">
         {title}
       </Text>
       {line ? (
@@ -729,7 +759,6 @@ function PillButton({ label, onPress, icon: Icon, mark, disabled, style, dark }:
         <Animated.View
           style={[
             styles.pillArrow,
-            dark ? styles.pillArrowDark : styles.pillArrowLight,
             {
               transform: [
                 { scale: hover.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) },
@@ -815,7 +844,7 @@ export function Note({ tone = 'teal', children }: { tone?: 'teal' | 'amber' | 'g
 const styles = StyleSheet.create({
   // Dark behind everything, so the status bar area matches the picture.
   root: { flex: 1, backgroundColor: colors.header },
-  hero: { alignItems: 'center', justifyContent: 'center', paddingBottom: 84, overflow: 'hidden' },
+  hero: { alignItems: 'center', justifyContent: 'center', paddingBottom: 30, overflow: 'hidden' },
   art: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   back: {
     position: 'absolute',
@@ -831,57 +860,57 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: 'rgba(94,224,181,0.55)',
     boxShadow: shadow.dark,
   },
-  name: { marginTop: 16, letterSpacing: -1 },
-  product: { marginTop: 6, textTransform: 'uppercase', letterSpacing: 2.2 },
-  page: { flexGrow: 1, paddingHorizontal: 16, backgroundColor: colors.cream },
+  name: { marginTop: 12, letterSpacing: -0.6 },
+  product: { marginTop: 4, textTransform: 'uppercase', letterSpacing: 1.8 },
+  // One white sheet with a round top that rises over the picture and runs to the bottom.
+  page: {
+    flexGrow: 1,
+    marginTop: -28,
+    paddingHorizontal: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: colors.white,
+  },
   // Keeps the form phone-sized on a tablet or in a browser.
   column: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  card: {
-    marginTop: -64,
+  // The bright version: a pale page, the logo high in the sky, and the form on a white surface
+  // that floats over the foot of the picture.
+  rootLight: { backgroundColor: '#F4FBF7' },
+  heroLight: { justifyContent: 'flex-start', paddingBottom: 0 },
+  pageLight: { marginTop: -58, paddingHorizontal: 16, backgroundColor: 'transparent' },
+  cardLight: {
     padding: 22,
-    paddingTop: 26,
-    borderRadius: 30,
+    paddingTop: 24,
+    borderRadius: 28,
     backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.08)',
-    boxShadow: '0 24px 48px -18px rgba(11,59,60,0.22), 0 6px 18px rgba(11,59,60,0.06)',
+    boxShadow: '0 2px 4px rgba(11,59,60,0.04), 0 24px 48px -20px rgba(11,59,60,0.28)',
   },
-  // The stack: the card on top, and the rounded ends of two more sheets showing below it, each
-  // a little narrower and fainter than the one above.
-  stack: { marginTop: -64, marginBottom: 28 },
-  sheet: {
-    position: 'absolute',
-    height: 72,
-    borderRadius: 30,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.12)',
-  },
-  sheetNear: { left: 16, right: 16, bottom: -14, boxShadow: '0 12px 22px -10px rgba(11,59,60,0.22)' },
-  sheetFar: { left: 34, right: 34, bottom: -28, opacity: 0.75, boxShadow: '0 12px 22px -10px rgba(11,59,60,0.18)' },
-  below: { marginTop: 18 },
+  // The form sits straight on the sheet: no box, edge or shadow of its own.
+  card: { paddingTop: 30 },
+  below: { marginTop: 26 },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 22,
-    marginBottom: 6,
+    marginTop: 20,
+    marginBottom: 8,
   },
+  // A flat tinted box with no edge until it is in use.
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 48,
-    paddingLeft: 16,
-    paddingRight: 16,
-    backgroundColor: colors.fill,
+    minHeight: 52,
+    paddingLeft: 14,
+    paddingRight: 14,
+    backgroundColor: '#F3F6F5',
     borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: 18,
+    borderColor: 'transparent',
+    borderRadius: 14,
   },
   // The icon alone, with no chip behind it. It turns the brighter teal while typing.
   fieldIcon: { width: 24, height: 40, alignItems: 'center', justifyContent: 'center' },
@@ -889,7 +918,7 @@ const styles = StyleSheet.create({
   fieldFocus: {
     borderColor: colors.teal,
     backgroundColor: colors.white,
-    boxShadow: '0 0 0 4px rgba(14,163,131,0.14), 0 8px 20px -10px rgba(14,163,131,0.35)',
+    boxShadow: '0 0 0 4px rgba(14,163,131,0.12)',
   },
   fieldError: { borderColor: tones.red.edge },
   // No browser focus ring; the field's own teal border shows focus instead.
@@ -908,31 +937,30 @@ const styles = StyleSheet.create({
     ...noOutline,
     ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
   },
-  primarySpace: { marginTop: 24 },
+  primarySpace: { marginTop: 28 },
   pillOff: { opacity: 0.45, boxShadow: 'none' },
   pillFill: {
-    minHeight: 48,
+    minHeight: 52,
     borderRadius: 999,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 62,
-    paddingRight: 9,
+    paddingLeft: 20,
+    paddingRight: 20,
   },
   // Without the arrow there is nothing to balance, so the padding is the same on both sides.
   pillFillEven: { paddingLeft: 20, paddingRight: 20 },
   pillFillLight: { backgroundColor: colors.white, borderWidth: 1, borderColor: 'rgba(11,59,60,0.12)' },
   // The label is centered; the arrow sits in a disc at the right end.
   pillLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  pillArrow: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  pillArrowDark: { backgroundColor: colors.mint },
-  pillArrowLight: { backgroundColor: colors.tealSoft, borderWidth: 1, borderColor: 'rgba(14,163,131,0.24)' },
+  // The arrow stands alone at the end of the label, with nothing behind it.
+  pillArrow: { position: 'absolute', right: 18, top: 0, bottom: 0, justifyContent: 'center' },
   sheen: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 70 },
   link: { ...noOutline },
-  titleBlock: { alignItems: 'center', marginTop: 2 },
-  eyebrow: { textTransform: 'uppercase', letterSpacing: 1.6, marginBottom: 10 },
-  title: { letterSpacing: -0.9, textAlign: 'center' },
-  titleLine: { marginTop: 8, lineHeight: 20, textAlign: 'center', paddingHorizontal: 6 },
+  titleBlock: { alignItems: 'flex-start', marginBottom: 4 },
+  eyebrow: { textTransform: 'uppercase', letterSpacing: 1.4, marginBottom: 8 },
+  title: { letterSpacing: -0.7 },
+  titleLine: { marginTop: 6, lineHeight: 20 },
   picture: { width: 300, alignItems: 'center', justifyContent: 'center' },
   pictureRing: {
     position: 'absolute',
@@ -986,10 +1014,10 @@ const styles = StyleSheet.create({
   codeBox: {
     flex: 1,
     height: 48,
-    borderRadius: 16,
-    backgroundColor: colors.fill,
+    borderRadius: 14,
+    backgroundColor: '#F3F6F5',
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1007,7 +1035,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     ...noOutline,
   },
-  steps: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 18 },
+  steps: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 18 },
   bar: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3 },
   stepText: { marginLeft: 6, textTransform: 'uppercase', letterSpacing: 1.2 },
@@ -1032,16 +1060,6 @@ const styles = StyleSheet.create({
   },
   note: { marginTop: 16, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 14 },
   // Pushed to the bottom of the sheet on tall phones.
-  trust: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 'auto', paddingTop: 24 },
-  trustItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: colors.tealSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.24)',
-  },
+  trust: { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 'auto', paddingTop: 28 },
+  trustItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });
