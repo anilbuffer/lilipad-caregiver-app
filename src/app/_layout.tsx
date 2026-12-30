@@ -10,6 +10,8 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { RecordingBar } from '@/components/RecordingBar';
+import { RecordingsProvider } from '@/recordings';
 import { StoreProvider } from '@/store';
 import { colors } from '@/theme';
 
@@ -22,19 +24,23 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.header },
-            // A new screen slides in from the right and the old one slides back out the same way,
-            // on both phones. Swiping from the left edge goes back, and replacing a screen (signing
-            // in) moves forward like a push instead of cutting.
-            animation: 'slide_from_right',
-            animationTypeForReplace: 'push',
-            gestureEnabled: true,
-          }}
-        />
+        <RecordingsProvider>
+          <StatusBar style="light" />
+          {/* Shown on every screen while a recording runs. */}
+          <RecordingBar />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.header },
+              // A new screen slides in from the right and the old one slides back out the same way,
+              // on both phones. Swiping from the left edge goes back, and replacing a screen (signing
+              // in) moves forward like a push instead of cutting.
+              animation: 'slide_from_right',
+              animationTypeForReplace: 'push',
+              gestureEnabled: true,
+            }}
+          />
+        </RecordingsProvider>
       </StoreProvider>
     </SafeAreaProvider>
   );

@@ -5,11 +5,13 @@ import {
   ArrowUpRight,
   BookOpen,
   GraduationCap,
+  HandHeart,
   TriangleAlert,
   Car,
   CalendarX2,
   Check,
   ChevronRight,
+  Circle,
   LogIn,
   LogOut,
   Clock,
@@ -53,6 +55,8 @@ import {
   statusLabel,
   type Visit,
 } from '@/data/mock';
+import { careName } from '@/data/services';
+import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
 import { docsMissing, hoursWorked } from '@/visitRules';
 import { colors, headerGradient, shadow, type } from '@/theme';
@@ -83,6 +87,7 @@ export default function Today() {
     trainingReminded,
     setTrainingReminded,
   } = useStore();
+  const { myTodos, toggleTodo } = useRecordings();
   // Training that needs the caregiver: credentials that are out of date or running out and not
   // yet sent in, then assigned courses that are not finished. Shown once after signing in.
   const dueCreds = credentials.filter((c) => c.tone !== 'green' && !c.sent);
@@ -257,6 +262,27 @@ export default function Today() {
         </>
       ) : null}
 
+      {/* To-dos a teammate gave me from a recording. Tapping one marks it done. */}
+      {myTodos.length ? (
+        <>
+          <SectionLabel right={<LinkChip label="Recordings" onPress={() => router.navigate('/recordings')} />}>
+            My to-dos
+          </SectionLabel>
+          <Group>
+            {myTodos.map((t) => (
+              <ListRow
+                key={t.id}
+                left={<Circle size={22} color={colors.empty} />}
+                title={t.task}
+                line={`Due ${t.due} · from ${t.from}`}
+                label={`${t.task}. Mark as done`}
+                onPress={() => toggleTodo(t.id)}
+              />
+            ))}
+          </Group>
+        </>
+      ) : null}
+
       {count ? (
         <>
           <SectionLabel>{logsOnly ? 'Today' : 'Today’s visits'}</SectionLabel>
@@ -282,7 +308,7 @@ export default function Today() {
                   <TextBadge top={formatShortDay(v.day).split(' ')[1]} bottom={formatShortDay(v.day).split(' ')[0]} />
                 }
                 title={v.client}
-                line={`${formatRange(v)} · ${v.service}`}
+                line={`${formatRange(v)} · ${careName(v.service)}`}
                 onPress={() => openVisit(v.id)}
               />
             ))}
@@ -415,9 +441,6 @@ function NowCard({
                 style={styles.name}>
                 {v.client}
               </Text>
-              <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-                {v.service}
-              </Text>
             </View>
           </Tap>
           <Round icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
@@ -451,6 +474,9 @@ function NowCard({
             </Tap>
           ) : null}
         </View>
+
+        {/* The care to give, without the program code in front ("CFC – Personal Care"). */}
+        <Fact icon={HandHeart} text={careName(v.service)} />
 
         {live ? (
           <View style={styles.track}>

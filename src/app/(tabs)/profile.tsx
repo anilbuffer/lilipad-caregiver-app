@@ -23,6 +23,7 @@ import {
   UserCog,
   UserRound,
   Wrench,
+  Video,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
@@ -38,6 +39,7 @@ import { services } from '@/data/services';
 import { notifyTopics } from '@/data/work';
 import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/language';
 import { askForLocation, locationAllowed } from '@/location';
+import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
 import { colors, headerGradient, shadow, tones, type } from '@/theme';
 
@@ -71,6 +73,7 @@ export default function Profile() {
     toggleTopic,
     notesToWrite,
   } = useStore();
+  const { live, myTodos, recordings } = useRecordings();
   // Hours are rounded to the half hour; a daily log counts as four.
   const weekHours = Math.round(thisWeek.reduce((sum, v) => sum + (v.daily ? 4 : (v.end - v.start) / 60), 0) * 2) / 2;
   const toRenew = credentials.filter((c) => c.tone !== 'green').length;
@@ -191,6 +194,14 @@ export default function Profile() {
           title="Visit notes"
           right={value(notesToWrite.length ? `${notesToWrite.length} to write` : 'Notes assistant')}
           onPress={() => router.navigate('/notes')}
+        />
+        <ListRow
+          left={<Badge icon={Video} tone="red" />}
+          title="Recordings"
+          right={value(
+            live ? 'Recording now' : myTodos.length ? `${myTodos.length} to-do` : `${recordings.length} saved`,
+          )}
+          onPress={() => router.navigate('/recordings')}
         />
         <ListRow
           left={<Badge icon={Banknote} tone="green" />}

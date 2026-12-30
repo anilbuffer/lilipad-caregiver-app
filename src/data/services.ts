@@ -175,3 +175,6 @@ export const demoGoals = ['Order a meal on their own', 'Ride the bus with suppor
 /** "CFC – Personal Care", built from the line and what the visit is mostly for. */
 export const serviceLabel = (line: ServiceLine, focus?: string) =>
   `${services[line].short} – ${focus ?? services[line].name}`;
+
+/** Just the care, without the program code: "CFC – Personal Care" gives "Personal Care". */
+export const careName = (service: string) => service.split(' – ').pop() ?? service;

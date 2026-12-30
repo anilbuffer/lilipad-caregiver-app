@@ -54,7 +54,7 @@ export function Tabs<K extends string>({
 const styles = StyleSheet.create({
   // The row runs to the edges of the screen, so a tab that does not fit slides out of sight
   // instead of stopping short of the edge.
-  bleed: { marginHorizontal: -20, flexGrow: 0 },
+  bleed: { marginHorizontal: -16, flexGrow: 0 },
   row: { gap: 8, paddingHorizontal: 16, paddingVertical: 2 },
   tab: {
     flexDirection: 'row',
