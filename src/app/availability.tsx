@@ -137,7 +137,7 @@ export default function AvailabilityScreen() {
       {tab === 'week' ? (
         <FadeIn key="week" style={styles.stack}>
           <View style={styles.say}>
-            <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
+            <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
               {freeDays ? `You are free ${countText(freeDays)} a week.` : 'You are not free on any day.'}
             </Text>
             <Text size={type.helper} color={colors.secondary}>
@@ -150,7 +150,7 @@ export default function AvailabilityScreen() {
             return (
               <View key={name} style={styles.day}>
                 <View style={styles.dayTop}>
-                  <Text weight="bold" size={14} color={colors.text} style={{ flex: 1 }}>
+                  <Text weight="bold" size={13} color={colors.text} style={{ flex: 1 }}>
                     {name}
                   </Text>
                   <Text weight="semibold" size={type.label} color={day.length ? colors.tealDark : colors.secondary}>
@@ -185,7 +185,7 @@ export default function AvailabilityScreen() {
 
           {/* How much work the caregiver would like, apart from when. */}
           <View style={styles.day}>
-            <Text weight="bold" size={14} color={colors.text}>
+            <Text weight="bold" size={13} color={colors.text}>
               Hours I would like each week
             </Text>
             <View style={styles.wishes} accessibilityRole="radiogroup">
@@ -277,7 +277,7 @@ function AskOff() {
   return (
     <>
       <View style={styles.say}>
-        <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
+        <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
           Ask for time off or say when you cannot work.
         </Text>
         <Text size={type.helper} color={colors.secondary}>
@@ -420,7 +420,7 @@ function Requests({ list }: { list: TimeOff[] }) {
           <View key={t.id} style={styles.card}>
             <View style={styles.reqTop}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text weight="bold" size={14} color={colors.text}>
+                <Text weight="bold" size={13} color={colors.text}>
                   {rangeText(t.from, t.to)}
                 </Text>
                 <Text size={type.helper} color={colors.secondary}>
@@ -466,14 +466,14 @@ function Requests({ list }: { list: TimeOff[] }) {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 14 },
+  stack: { gap: 11 },
   center: { textAlign: 'center' },
   caps: { textTransform: 'uppercase', letterSpacing: 1.1 },
-  tiles: { marginTop: 20 },
+  tiles: { marginTop: 16 },
   tabs: {
     flexDirection: 'row',
     padding: 4,
-    marginTop: 12,
+    marginTop: 10,
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.18)',
     borderWidth: 1,
@@ -483,11 +483,11 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: colors.white, boxShadow: '0 6px 16px rgba(0,0,0,0.22)' },
 
   say: { gap: 2, marginTop: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 23 },
+  sayLine: { letterSpacing: -0.4, lineHeight: 21 },
 
   day: {
-    padding: 16,
-    gap: 10,
+    padding: 13,
+    gap: 8,
     borderRadius: 22,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -510,8 +510,8 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.header, borderColor: colors.header },
 
   card: {
-    padding: 16,
-    gap: 12,
+    padding: 13,
+    gap: 10,
     borderRadius: 24,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -528,15 +528,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingTop: 12,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
   warn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 16,
+    gap: 8,
+    padding: 13,
     borderRadius: 18,
     backgroundColor: tones.amber.bg,
     borderWidth: 1,
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
   reason: {
     minHeight: 44,
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 13,
     borderRadius: 22,
     backgroundColor: colors.page,
     borderWidth: 1,
@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
   },
   box: {
     ...noOutline,
-    minHeight: 48,
+    minHeight: 44,
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.text,
@@ -562,14 +562,14 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   wishes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   wish: {
     minHeight: 44,
     justifyContent: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 22,
     backgroundColor: colors.page,
     borderWidth: 1,
@@ -578,20 +578,20 @@ const styles = StyleSheet.create({
   admin: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 16,
+    gap: 8,
+    padding: 13,
     borderRadius: 18,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
     borderColor: 'rgba(14,163,131,0.22)',
   },
-  answer: { padding: 10, borderRadius: 12, backgroundColor: tones.red.bg },
-  reqTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  answer: { padding: 8, borderRadius: 12, backgroundColor: tones.red.bg },
+  reqTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   reqFoot: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingTop: 10,
+    gap: 8,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },

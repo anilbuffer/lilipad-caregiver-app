@@ -121,7 +121,7 @@ function Form({ visit: v }: { visit: Visit }) {
         <Avatar name={v.client} size={46} />
       </View>
       <View style={{ flex: 1, gap: 1 }}>
-        <Text weight="bold" size={14} color={colors.white} numberOfLines={1}>
+        <Text weight="bold" size={13} color={colors.white} numberOfLines={1}>
           {v.client}
         </Text>
         <Text size={type.helper} color={softWhite} numberOfLines={1}>
@@ -133,7 +133,7 @@ function Form({ visit: v }: { visit: Visit }) {
   );
 
   const footer = locked ? undefined : (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <Tap
         onPress={() => setConfirmed((c) => !c)}
         disabled={empty || blanks}
@@ -210,7 +210,7 @@ function Form({ visit: v }: { visit: Visit }) {
           <View style={styles.head}>
             <Badge icon={Lock} tone="grey" />
             <View style={{ flex: 1, gap: 1 }}>
-              <Text weight="semibold" size={14} color={colors.text}>
+              <Text weight="semibold" size={13} color={colors.text}>
                 The note as sent
               </Text>
               <Text size={type.helper} color={colors.secondary}>
@@ -218,7 +218,7 @@ function Form({ visit: v }: { visit: Visit }) {
               </Text>
             </View>
           </View>
-          <Text size={type.body} color={colors.text} style={{ lineHeight: 21 }}>
+          <Text size={type.body} color={colors.text} style={{ lineHeight: 19 }}>
             {v.note}
           </Text>
         </View>
@@ -228,7 +228,7 @@ function Form({ visit: v }: { visit: Visit }) {
             <View style={styles.head}>
               <Badge icon={NotebookPen} tone="purple" />
               <View style={{ flex: 1, gap: 1 }}>
-                <Text weight="semibold" size={14} color={colors.text} style={styles.title}>
+                <Text weight="semibold" size={13} color={colors.text} style={styles.title}>
                   What happened today?
                 </Text>
                 <Text size={type.helper} color={colors.secondary}>
@@ -347,7 +347,7 @@ function Form({ visit: v }: { visit: Visit }) {
               <View style={styles.head}>
                 <Badge icon={ListChecks} tone="teal" />
                 <View style={{ flex: 1, gap: 1 }}>
-                  <Text weight="semibold" size={14} color={colors.text}>
+                  <Text weight="semibold" size={13} color={colors.text}>
                     You mentioned {heard.length} {heard.length === 1 ? 'task' : 'tasks'}
                   </Text>
                   <Text size={type.helper} color={colors.secondary}>
@@ -383,7 +383,7 @@ function Form({ visit: v }: { visit: Visit }) {
               <View style={styles.head}>
                 <Badge icon={Sparkles} tone={checks.length ? 'amber' : 'green'} />
                 <View style={{ flex: 1, gap: 1 }}>
-                  <Text weight="semibold" size={14} color={colors.text}>
+                  <Text weight="semibold" size={13} color={colors.text}>
                     Assistant check
                   </Text>
                   <Text size={type.helper} color={colors.secondary}>
@@ -546,7 +546,7 @@ function Review({
           </Text>
         ) : null}
       </View>
-      <Text size={type.body} color={colors.text} style={{ lineHeight: 21 }}>
+      <Text size={type.body} color={colors.text} style={{ lineHeight: 19 }}>
         {text}
       </Text>
       {children ? (
@@ -652,7 +652,7 @@ function Attachments({ files, onChange }: { files: Attachment[]; onChange: (next
       <View style={styles.head}>
         <Badge icon={Paperclip} tone="blue" />
         <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="bold" size={14} color={colors.text} style={styles.title}>
+          <Text weight="bold" size={13} color={colors.text} style={styles.title}>
             Photos and files
           </Text>
           <Text size={type.helper} color={colors.secondary}>
@@ -751,14 +751,14 @@ function NoteBox({ value, onChangeText }: { value: string; onChangeText: (text: 
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 10 },
+  row: { flexDirection: 'row', gap: 8 },
   bleed: { marginHorizontal: -space.card, flexGrow: 0 },
   templates: { gap: 8, paddingHorizontal: space.card },
   template: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 9,
     borderRadius: 14,
     backgroundColor: colors.fill,
@@ -779,7 +779,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
+    padding: 8,
     borderRadius: 14,
     backgroundColor: tones.purple.bg,
   },
@@ -787,7 +787,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     minHeight: 32,
     borderRadius: 16,
     backgroundColor: colors.white,
@@ -798,23 +798,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     minHeight: 36,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 18,
     backgroundColor: colors.tealSoft,
   },
-  check: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 14 },
+  check: { flexDirection: 'row', gap: 8, padding: 10, borderRadius: 14 },
   fix: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     alignSelf: 'center',
     minHeight: 32,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 16,
     backgroundColor: colors.white,
   },
-  review: { padding: 16, gap: 8, borderRadius: 20 },
-  confirm: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
+  review: { padding: 13, gap: 8, borderRadius: 20 },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
   box: {
     width: 22,
     height: 22,
@@ -826,7 +826,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   boxOn: { backgroundColor: colors.teal, borderColor: colors.teal },
-  event: { flexDirection: 'row', gap: 10 },
+  event: { flexDirection: 'row', gap: 8 },
   eventMark: {
     width: 26,
     height: 26,
@@ -841,9 +841,9 @@ const styles = StyleSheet.create({
   who: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginTop: 16,
-    padding: 12,
+    gap: 10,
+    marginTop: 12,
+    padding: 10,
     borderRadius: 22,
     backgroundColor: 'rgba(255,255,255,0.1)',
     borderWidth: 1,
@@ -852,14 +852,14 @@ const styles = StyleSheet.create({
   ring: { padding: 3, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.22)' },
   card: {
     padding: space.card,
-    gap: 12,
+    gap: 10,
     borderRadius: 20,
     backgroundColor: colors.white,
     boxShadow: FLOAT,
   },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { letterSpacing: -0.2 },
-  room: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  room: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   roomTrack: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: colors.border },
   roomFill: { height: 4, borderRadius: 2, backgroundColor: colors.teal },
   phrases: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -868,7 +868,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     minHeight: 44,
-    paddingLeft: 10,
+    paddingLeft: 8,
     paddingRight: 13,
     borderRadius: 18,
     backgroundColor: colors.fill,
@@ -881,13 +881,13 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     fontFamily: fonts.regular,
     fontSize: 16,
-    lineHeight: 21,
+    lineHeight: 19,
     color: colors.text,
     backgroundColor: colors.fill,
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 16,
-    padding: 16,
+    padding: 13,
   },
   noteFocus: { borderColor: colors.teal, backgroundColor: colors.white, boxShadow: '0 0 0 4px rgba(14,163,131,0.14)' },
   pickers: { flexDirection: 'row', gap: 8 },
@@ -895,7 +895,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 96,
     gap: 8,
-    padding: 10,
+    padding: 8,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -915,7 +915,7 @@ const styles = StyleSheet.create({
   file: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     padding: 6,
     borderRadius: 14,
     backgroundColor: colors.fill,

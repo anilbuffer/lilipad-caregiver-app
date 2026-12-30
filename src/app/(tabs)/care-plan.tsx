@@ -71,7 +71,7 @@ export default function Clients() {
       ) : null}
 
       <View style={styles.say}>
-        <Text weight="bold" size={16} color={colors.text} style={{ letterSpacing: -0.4 }}>
+        <Text weight="bold" size={15} color={colors.text} style={{ letterSpacing: -0.4 }}>
           {clients.length === 1 ? 'You support 1 person.' : `You support ${clients.length} people.`}
         </Text>
         <Text size={type.helper} color={colors.secondary}>
@@ -109,7 +109,7 @@ export default function Clients() {
                   <Avatar name={c.name} size={50} />
                 </View>
                 <View style={{ flex: 1, gap: 1 }}>
-                  <Text weight="semibold" size={16} color={colors.text} numberOfLines={1}>
+                  <Text weight="semibold" size={15} color={colors.text} numberOfLines={1}>
                     {c.name}
                   </Text>
                   <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
@@ -157,13 +157,13 @@ export default function Clients() {
 }
 
 const styles = StyleSheet.create({
-  tiles: { marginTop: 18 },
+  tiles: { marginTop: 14 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 46,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: 12,
     borderRadius: 14,
     backgroundColor: colors.white,
     boxShadow: '0 1px 2px rgba(11,59,60,0.04), 0 10px 22px -14px rgba(11,59,60,0.16)',
@@ -174,17 +174,17 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.text,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   say: { gap: 2 },
   card: {
-    padding: 14,
-    gap: 12,
+    padding: 12,
+    gap: 10,
     borderRadius: 22,
     backgroundColor: colors.white,
     boxShadow: '0 1px 2px rgba(11,59,60,0.04), 0 14px 28px -14px rgba(11,59,60,0.18)',
   },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   ring: { padding: 2, borderRadius: 28, backgroundColor: colors.tealSoft },
   where: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   foot: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 999,
     backgroundColor: colors.tealSoft,

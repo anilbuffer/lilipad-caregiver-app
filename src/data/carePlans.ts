@@ -3,6 +3,7 @@
 // DRAFT: every plan here was written for the demo. In the real app a plan comes from the agency's
 // system, written by the case manager or the supervising nurse.
 
+import { doseLines } from '@/data/medications';
 import { demoGoals, demoMeds } from '@/data/services';
 
 export type CarePlan = {
@@ -106,7 +107,10 @@ export const carePlans: Record<string, CarePlan> = {
 };
 
 /** The medications to record for a person, from their plan. A short made-up list when the plan has none. */
-export const medsFor = (client: string) => carePlans[client]?.medications ?? demoMeds;
+export const medsFor = (client: string) => {
+  const due = doseLines(client);
+  return due.length ? due : (carePlans[client]?.medications ?? demoMeds);
+};
 
 /** The goals to work on with a person, from their plan. */
 export const goalsFor = (client: string) => carePlans[client]?.goals ?? demoGoals;

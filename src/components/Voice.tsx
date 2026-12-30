@@ -171,7 +171,7 @@ export function MicButton({ onPress, label }: { onPress: () => void; label: stri
 }
 
 const styles = StyleSheet.create({
-  stage: { alignItems: 'center', gap: 10, paddingTop: 4 },
+  stage: { alignItems: 'center', gap: 8, paddingTop: 4 },
   micArea: { width: 110, height: 110, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', width: 76, height: 76, borderRadius: 38, backgroundColor: colors.mint },
   mic: {
@@ -189,13 +189,13 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     fontFamily: fonts.regular,
     fontSize: 16,
-    lineHeight: 22,
+    lineHeight: 20,
     color: colors.text,
     backgroundColor: colors.fill,
     borderRadius: 16,
-    padding: 14,
+    padding: 12,
   },
-  row: { flexDirection: 'row', gap: 10 },
+  row: { flexDirection: 'row', gap: 8 },
   small: {
     width: 38,
     height: 38,

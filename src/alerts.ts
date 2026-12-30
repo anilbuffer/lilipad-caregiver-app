@@ -23,7 +23,7 @@ export type Alert = {
     | { to: 'visit'; id: string }
     | { to: 'note'; id: string }
     | { to: 'fix' }
-    | { to: 'training' }
+    | { to: 'training'; cred?: string; course?: string }
     | { to: 'documents' }
     | { to: 'schedule' };
   /** The full text, for an alert that is read in place: a message, an announcement, a follow-up. */
@@ -60,6 +60,8 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     noteRecords,
     incidents,
     recent,
+    courses,
+    lessonsDone,
   } = useStore();
   const now = useNowMinutes();
 
@@ -257,8 +259,22 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
         tone: c.tone,
         title: `${c.name}: ${c.status.toLowerCase()}`,
         line: c.expired ? `${c.detail}. You cannot take visits until it is renewed` : c.detail,
-        go: { to: 'training' },
+        go: { to: 'training', cred: c.id },
         urgent: c.expired && !c.sent,
+      });
+    }
+
+    // Assigned courses that are not finished, with the day they are due.
+    for (const c of courses) {
+      const done = lessonsDone[c.id] ?? 0;
+      if (done >= c.lessons.length) continue;
+      alerts.push({
+        id: `course-${c.id}`,
+        kind: 'cert',
+        tone: 'purple',
+        title: `Training to finish: ${c.title}`,
+        line: `${done} of ${c.lessons.length} lessons done · due ${formatShortDay(c.due)}`,
+        go: { to: 'training', course: c.id },
       });
     }
 
@@ -340,6 +356,8 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     noteRecords,
     incidents,
     recent,
+    courses,
+    lessonsDone,
     now,
   ]);
 }

@@ -116,7 +116,7 @@ export default function Notes() {
 }
 
 const styles = StyleSheet.create({
-  tiles: { marginTop: 18 },
-  stack: { gap: 10 },
-  tip: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.tealSoft },
+  tiles: { marginTop: 14 },
+  stack: { gap: 8 },
+  tip: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.tealSoft },
 });

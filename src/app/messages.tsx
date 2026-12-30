@@ -277,7 +277,7 @@ export default function Communication() {
         line={news ? `${news.from} · ${news.when}` : undefined}
         icon={Megaphone}
         tone="purple">
-        <Text size={type.body} color={colors.text} style={{ lineHeight: 21 }}>
+        <Text size={type.body} color={colors.text} style={{ lineHeight: 19 }}>
           {news?.body}
         </Text>
       </Sheet>
@@ -320,12 +320,12 @@ function Toggle({
 const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   caps: { textTransform: 'uppercase', letterSpacing: 1.1 },
-  tiles: { marginTop: 18 },
+  tiles: { marginTop: 14 },
   urgent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 16,
+    gap: 10,
+    padding: 13,
     borderRadius: 18,
     backgroundColor: tones.red.bg,
     borderWidth: 1,
@@ -334,8 +334,8 @@ const styles = StyleSheet.create({
   chat: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 12,
+    gap: 10,
+    padding: 10,
     borderRadius: 20,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -346,10 +346,10 @@ const styles = StyleSheet.create({
   call: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 60,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 18,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tealSoft,
   },
   card: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 18,
     backgroundColor: colors.white,
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  point: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  point: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   pointDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.teal },
 });

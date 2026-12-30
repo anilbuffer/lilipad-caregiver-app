@@ -92,7 +92,7 @@ function Tile({
       <View style={[styles.tileIcon, { backgroundColor: c.bg }]}>
         <Icon size={16} color={c.fg} />
       </View>
-      <Text weight="bold" size={16} color={colors.text}>
+      <Text weight="bold" size={15} color={colors.text}>
         {value}
       </Text>
       <Text size={type.label} color={colors.secondary} numberOfLines={1}>
@@ -114,13 +114,13 @@ export function SyncTag({ pending }: { pending: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 10 },
-  quiet: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, minHeight: 24 },
+  stack: { gap: 8 },
+  quiet: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, minHeight: 24 },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 16,
+    gap: 10,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: '#FDECEC',
     borderWidth: 1,
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   tile: {
     flex: 1,
     gap: 2,
-    padding: 12,
+    padding: 10,
     borderRadius: 18,
     backgroundColor: colors.white,
     borderWidth: 1,

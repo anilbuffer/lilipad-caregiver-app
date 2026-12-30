@@ -60,19 +60,20 @@ export const headerGradient = {
 };
 
 // The phone's own scale (Material body 14 / caption 12, close to iOS subhead and footnote): 14 to
-// read, 12 for a second line, 11 for small print, 20 for a screen title. Nothing below 11.
+// read, 12 for a second line, 11 for small print, 18 for a screen title. Kept compact so more fits on one screen. Nothing below 11.
 export const type = {
-  pageTitle: 20,
-  cardTitle: 15,
-  body: 14,
+  pageTitle: 18,
+  cardTitle: 14,
+  body: 13,
   helper: 12,
   label: 11,
-  bigNumber: 20,
+  bigNumber: 18,
 } as const;
 
-export const radius = { card: 20, control: 14, tag: 999 } as const;
-export const space = { gap: 16, card: 16, page: 20 } as const;
-export const touch = 48;
+export const radius = { card: 18, control: 12, tag: 999 } as const;
+export const space = { gap: 12, card: 13, page: 16 } as const;
+// 44 is the smallest a control may be; smaller chips reach it with a wider touch area.
+export const touch = 44;
 
 // Soft, teal-tinted shadows: a tight one for the edge and a wide one for depth.
 export const shadow = {

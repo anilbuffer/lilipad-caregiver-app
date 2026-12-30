@@ -17,7 +17,8 @@ import { Badge, FLOAT } from '@/components/List';
 import { CardArt } from '@/components/OnboardingArt';
 import { FadeIn, softWhite, Tap, Text } from '@/components/ui';
 import { callNumber } from '@/components/visit';
-import { carePlans, medsFor } from '@/data/carePlans';
+import { carePlans } from '@/data/carePlans';
+import { howTaken, medList, medRole } from '@/data/medications';
 import { services, type ServiceLine } from '@/data/services';
 import { colors, headerGradient, shadow, space, type, type Tone } from '@/theme';
 
@@ -46,13 +47,14 @@ export function PlanBody({
   const shownLine = line && lines.includes(line) ? line : lines[0];
   const info = services[shownLine];
   const givesMeds = lines.some((l) => services[l].meds);
+  const meds = medList(name);
 
   // The parts of the plan, as tabs. Only the parts this person has are offered.
   const parts: { key: Part; label: string; icon: LucideIcon }[] = [
     ...(plan ? [{ key: 'careful' as const, label: 'Be careful', icon: ShieldAlert }] : []),
     ...(plan ? [{ key: 'goals' as const, label: 'Goals', icon: Target }] : []),
     { key: 'tasks' as const, label: 'ADLs and Service Tasks', icon: ClipboardCheck },
-    ...(givesMeds ? [{ key: 'meds' as const, label: 'Medications', icon: Pill }] : []),
+    ...(meds.length ? [{ key: 'meds' as const, label: 'Medications', icon: Pill }] : []),
     ...(plan ? [{ key: 'likes' as const, label: 'Likes', icon: Heart }] : []),
     ...(plan ? [{ key: 'contacts' as const, label: 'Who to call', icon: UserRound }] : []),
   ];
@@ -73,7 +75,7 @@ export function PlanBody({
           </Text>
           {plan ? (
             <>
-              <Text weight="semibold" size={14} color={colors.white} style={styles.aboutText}>
+              <Text weight="semibold" size={13} color={colors.white} style={styles.aboutText}>
                 {plan.summary}
               </Text>
               <View style={styles.tags}>
@@ -204,10 +206,10 @@ export function PlanBody({
         </FadeIn>
       </Block>
 
-      {givesMeds ? (
-        <Block on={shown === 'meds'} icon={Pill} tone="blue" title="Medications" line="Given and recorded on the visit">
-          {medsFor(name).map((m) => (
-            <Line key={m} dot={colors.teal} text={m} />
+      {meds.length ? (
+        <Block on={shown === 'meds'} icon={Pill} tone="blue" title="Medications" line={medRole(givesMeds).title}>
+          {meds.map((m) => (
+            <Line key={m.name} dot={colors.teal} text={`${m.name} ${m.dose} · ${howTaken(m)}`} />
           ))}
         </Block>
       ) : null}
@@ -291,7 +293,7 @@ function Block({
       <View style={styles.who}>
         <Badge icon={icon} tone={tone} />
         <View style={{ flex: 1 }}>
-          <Text weight="bold" size={14} color={colors.text} style={{ letterSpacing: -0.2 }}>
+          <Text weight="bold" size={13} color={colors.text} style={{ letterSpacing: -0.2 }}>
             {title}
           </Text>
           {line ? (
@@ -324,7 +326,7 @@ const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase', letterSpacing: 1 },
   card: {
     padding: space.card,
-    gap: 12,
+    gap: 10,
     borderRadius: 24,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -339,7 +341,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     height: 42,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 21,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -348,8 +350,8 @@ const styles = StyleSheet.create({
   partOn: { backgroundColor: colors.header, borderColor: colors.header },
   cardRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   about: {
-    gap: 10,
-    padding: 16,
+    gap: 8,
+    padding: 13,
     borderRadius: 26,
     overflow: 'hidden',
     backgroundColor: colors.header,
@@ -359,22 +361,22 @@ const styles = StyleSheet.create({
   },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   overline: { textTransform: 'uppercase', letterSpacing: 1.2 },
-  aboutText: { lineHeight: 22, letterSpacing: -0.2 },
+  aboutText: { lineHeight: 20, letterSpacing: -0.2 },
   glassTag: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
   },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  line: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  line: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   dot: { width: 7, height: 7, borderRadius: 4, marginTop: 7 },
   pickLine: {
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
@@ -383,24 +385,24 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   pickLineOn: { backgroundColor: colors.header, borderColor: colors.header },
-  groups: { gap: 12 },
+  groups: { gap: 10 },
   group: { gap: 8 },
   task: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 999,
     backgroundColor: colors.fill,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginBottom: 12 },
-  contact: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginBottom: 10 },
+  contact: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   call: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     minHeight: 40,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: 'rgba(14,163,131,0.4)',

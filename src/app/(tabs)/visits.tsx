@@ -96,7 +96,7 @@ export default function Visits() {
     <Screen eyebrow="My visits" title="Visits" art="visits" hero={hero}>
       <FadeIn key={tab} soft style={styles.stack}>
         <View style={styles.say}>
-          <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
+          <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
             {say}
           </Text>
           <Text size={type.helper} color={colors.secondary}>
@@ -191,12 +191,12 @@ function VisitRow({
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 14 },
-  tiles: { marginTop: 18 },
+  stack: { gap: 11 },
+  tiles: { marginTop: 14 },
   tabs: {
     flexDirection: 'row',
     padding: 4,
-    marginTop: 12,
+    marginTop: 10,
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.18)',
     borderWidth: 1,
@@ -205,18 +205,18 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
   tabOn: { backgroundColor: colors.white, boxShadow: '0 6px 16px rgba(0,0,0,0.22)' },
   say: { gap: 2, marginTop: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 23 },
-  missing: { padding: 12, gap: 9, borderRadius: 16, backgroundColor: '#FFF8E6' },
+  sayLine: { letterSpacing: -0.4, lineHeight: 21 },
+  missing: { padding: 10, gap: 9, borderRadius: 16, backgroundColor: '#FFF8E6' },
   missingTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.white },
+  chip: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.white },
   late: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
+    padding: 8,
     borderRadius: 14,
     backgroundColor: tones.red.bg,
   },
-  empty: { alignItems: 'center', gap: 8, paddingVertical: 24 },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 18 },
 });

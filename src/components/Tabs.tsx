@@ -55,13 +55,13 @@ const styles = StyleSheet.create({
   // The row runs to the edges of the screen, so a tab that does not fit slides out of sight
   // instead of stopping short of the edge.
   bleed: { marginHorizontal: -20, flexGrow: 0 },
-  row: { gap: 8, paddingHorizontal: 20, paddingVertical: 2 },
+  row: { gap: 8, paddingHorizontal: 16, paddingVertical: 2 },
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 40,
-    paddingHorizontal: 14,
+    minHeight: 36,
+    paddingHorizontal: 12,
     borderRadius: 20,
     backgroundColor: colors.white,
     boxShadow: '0 1px 2px rgba(11,59,60,0.05)',

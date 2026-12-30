@@ -231,7 +231,7 @@ export default function IncidentScreen() {
             <View style={styles.doneMark}>
               <Check size={26} color={colors.white} strokeWidth={3} />
             </View>
-            <Text weight="bold" size={18} color={colors.text}>
+            <Text weight="bold" size={17} color={colors.text}>
               Thank you. It is on its way.
             </Text>
             <Text size={type.body} color={colors.secondary} style={styles.center}>
@@ -305,7 +305,7 @@ export default function IncidentScreen() {
           <View key={s} style={[styles.bar, i <= step && styles.barOn]} />
         ))}
       </View>
-      <Text weight="bold" size={18} color={colors.text} style={{ letterSpacing: -0.4 }}>
+      <Text weight="bold" size={17} color={colors.text} style={{ letterSpacing: -0.4 }}>
         {steps[step]}
       </Text>
 
@@ -450,7 +450,7 @@ export default function IncidentScreen() {
               style={styles.step}>
               <Minus size={18} color={colors.tealDark} strokeWidth={2.4} />
             </Tap>
-            <Text weight="bold" size={22} color={colors.header} style={styles.clock}>
+            <Text weight="bold" size={20} color={colors.header} style={styles.clock}>
               {formatTime(minutes)}
             </Text>
             <Tap
@@ -722,8 +722,8 @@ const styles = StyleSheet.create({
   danger: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
+    gap: 10,
+    padding: 12,
     borderRadius: 18,
     backgroundColor: tones.red.bg,
   },
@@ -732,15 +732,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     height: 36,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 18,
     backgroundColor: colors.danger,
   },
   voice: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
+    gap: 10,
+    padding: 12,
     borderRadius: 18,
     backgroundColor: colors.tealSoft,
   },
@@ -753,7 +753,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.teal,
     boxShadow: '0 10px 18px -8px rgba(14,163,131,0.7)',
   },
-  heard: { padding: 14, gap: 6, borderRadius: 18, backgroundColor: tones.purple.bg },
+  heard: { padding: 12, gap: 6, borderRadius: 18, backgroundColor: tones.purple.bg },
   aiMark: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -766,8 +766,8 @@ const styles = StyleSheet.create({
   confirm: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 14,
+    gap: 8,
+    padding: 12,
     borderRadius: 16,
     backgroundColor: colors.white,
   },
@@ -782,14 +782,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   boxOn: { backgroundColor: colors.teal, borderColor: colors.teal },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: { width: '48%', flexGrow: 1 },
   kind: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 58,
-    padding: 10,
+    gap: 8,
+    minHeight: 50,
+    padding: 8,
     borderRadius: 18,
     backgroundColor: colors.white,
     borderWidth: 1.5,
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     minHeight: 38,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 19,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -841,7 +841,7 @@ const styles = StyleSheet.create({
   clock: { letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   field: {
     ...noOutline,
-    minHeight: 50,
+    minHeight: 46,
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.text,
@@ -849,12 +849,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   fieldTall: { minHeight: 120, textAlignVertical: 'top' },
   fieldFocus: { borderColor: colors.teal, boxShadow: '0 0 0 4px rgba(14,163,131,0.12)' },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   photo: { width: 72, height: 72, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.border },
   photoFill: { width: '100%', height: '100%' },
   photoX: {
@@ -877,10 +877,10 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: 'rgba(14,163,131,0.5)',
   },
-  by: { padding: 14, borderRadius: 16, backgroundColor: '#EEF3F1' },
-  card: { padding: 16, gap: 10, borderRadius: 18, backgroundColor: colors.white, boxShadow: FLOAT },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  done: { alignItems: 'center', gap: 6, paddingVertical: 12 },
+  by: { padding: 12, borderRadius: 16, backgroundColor: '#EEF3F1' },
+  card: { padding: 13, gap: 8, borderRadius: 18, backgroundColor: colors.white, boxShadow: FLOAT },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  done: { alignItems: 'center', gap: 6, paddingVertical: 10 },
   doneMark: {
     width: 60,
     height: 60,

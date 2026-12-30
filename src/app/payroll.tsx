@@ -98,7 +98,7 @@ export default function Payroll() {
       <Text weight="semibold" size={type.label} color={colors.mint} style={styles.caps}>
         Total earnings · last {pay.length} pay periods
       </Text>
-      <Text weight="bold" size={28} color={colors.white} style={styles.big}>
+      <Text weight="bold" size={24} color={colors.white} style={styles.big}>
         {formatMoney(total.gross)}
       </Text>
       <Text size={type.helper} color={softWhite}>
@@ -186,7 +186,7 @@ export default function Payroll() {
           <View style={styles.card}>
             <View style={styles.cardTop}>
               <View style={{ flex: 1 }}>
-                <Text weight="bold" size={22} color={colors.text} style={styles.bigDark}>
+                <Text weight="bold" size={20} color={colors.text} style={styles.bigDark}>
                   {amount(shown.units, shown.unit)}
                 </Text>
                 <Text size={type.helper} color={colors.secondary}>
@@ -603,7 +603,7 @@ function Breakdown({ stub: p }: { stub: PayStub }) {
         <Text weight="semibold" size={type.body} color={colors.text} style={{ flex: 1 }}>
           {p.open ? 'Estimated take-home' : 'Take-home pay'}
         </Text>
-        <Text weight="bold" size={17} color={colors.tealDark} style={styles.number}>
+        <Text weight="bold" size={16} color={colors.tealDark} style={styles.number}>
           {formatMoney(p.net)}
         </Text>
       </View>
@@ -679,7 +679,7 @@ function Tile({
           {label}
         </Text>
       </View>
-      <Text weight="bold" size={22} color={colors.text} style={styles.bigDark}>
+      <Text weight="bold" size={20} color={colors.text} style={styles.bigDark}>
         {value}
       </Text>
       <Text size={type.label} color={colors.secondary}>
@@ -764,7 +764,7 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
         </Tap>
         <Text
           weight="bold"
-          size={18}
+          size={17}
           color={colors.text}
           style={[styles.number, { minWidth: 40, textAlign: 'center' }]}>
           {short(value)}
@@ -830,38 +830,38 @@ function Field(props: TextInputProps) {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 16 },
+  stack: { gap: 12 },
   caps: { textTransform: 'uppercase', letterSpacing: 1 },
   center: { textAlign: 'center' },
   number: { fontVariant: ['tabular-nums'] },
-  hero: { padding: 16, gap: 3, marginTop: 18 },
+  hero: { padding: 13, gap: 3, marginTop: 14 },
   big: { letterSpacing: -1, lineHeight: 36, fontVariant: ['tabular-nums'] },
-  bigDark: { letterSpacing: -0.6, lineHeight: 28, fontVariant: ['tabular-nums'] },
+  bigDark: { letterSpacing: -0.6, lineHeight: 25, fontVariant: ['tabular-nums'] },
   heroFoot: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     marginTop: 10,
-    paddingTop: 12,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255,255,255,0.22)',
   },
-  card: { padding: 16, gap: 12, borderRadius: 20, backgroundColor: colors.white, boxShadow: FLOAT },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  card: { padding: 13, gap: 10, borderRadius: 20, backgroundColor: colors.white, boxShadow: FLOAT },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   lineIcon: { width: 20, alignItems: 'center' },
   total: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingTop: 12,
+    gap: 8,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  sum: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 20, backgroundColor: colors.tealSoft },
+  sum: { flexDirection: 'row', gap: 10, padding: 13, borderRadius: 20, backgroundColor: colors.tealSoft },
   sumRule: { width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(14,163,131,0.35)' },
-  pair: { flexDirection: 'row', gap: 12 },
-  tile: { flex: 1, padding: 14, gap: 4, borderRadius: 18 },
+  pair: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, padding: 12, gap: 4, borderRadius: 18 },
   bar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.line },
   barFill: { height: 6, backgroundColor: colors.teal },
   barOver: { height: 6, backgroundColor: tones.purple.edge },
@@ -869,11 +869,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 12,
+    padding: 10,
     borderRadius: 14,
     backgroundColor: colors.tealRow,
   },
-  answer: { padding: 14, gap: 4, borderRadius: 16, backgroundColor: tones.green.bg },
+  answer: { padding: 12, gap: 4, borderRadius: 16, backgroundColor: tones.green.bg },
   track: { flexDirection: 'row' },
   trackStep: { flex: 1, gap: 5 },
   trackTop: { flexDirection: 'row', alignItems: 'center' },
@@ -919,8 +919,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   fieldFocus: { borderColor: colors.teal, boxShadow: '0 0 0 4px rgba(14,163,131,0.12)' },
 });

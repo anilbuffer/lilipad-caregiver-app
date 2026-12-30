@@ -12,6 +12,7 @@ import {
   Check,
   Play,
 } from 'lucide-react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -33,7 +34,17 @@ const AROUND = 2 * Math.PI * R;
 export default function Training() {
   const { credentials, restricted, expiredDemo, setExpiredDemo, sendCertificate } = useStore();
   const { courses, lessonsDone, finishLesson, trainingHours } = useStore();
-  const [course, setCourse] = useState<Course | null>(null);
+  // A link from an alert or the reminder on Home names one credential or one course to open.
+  const params = useLocalSearchParams<{ cred?: string; course?: string }>();
+  const [course, setCourse] = useState<Course | null>(() => courses.find((c) => c.id === params.course) ?? null);
+  const [renewId, setRenewId] = useState<string | null>(params.cred ?? null);
+  const [seen, setSeen] = useState(`${params.cred}|${params.course}`);
+  if (seen !== `${params.cred}|${params.course}`) {
+    setSeen(`${params.cred}|${params.course}`);
+    if (params.course) setCourse(courses.find((c) => c.id === params.course) ?? null);
+    if (params.cred) setRenewId(params.cred);
+  }
+  const renew = credentials.find((c) => c.id === renewId) ?? null;
   const [material, setMaterial] = useState<Material | null>(null);
   const coursesDone = courses.filter((c) => (lessonsDone[c.id] ?? 0) >= c.lessons.length).length;
   const [problem, setProblem] = useState('');
@@ -86,7 +97,7 @@ export default function Training() {
             />
           </Svg>
           <View style={styles.ringText}>
-            <Text weight="bold" size={18} color={colors.white} style={styles.number}>
+            <Text weight="bold" size={17} color={colors.white} style={styles.number}>
               {Math.round(filled * 100)}%
             </Text>
           </View>
@@ -122,7 +133,7 @@ export default function Training() {
     <Screen back eyebrow="My record" title="Training & credentials" art="bloom" hero={hero}>
       {/* How the record stands, in one sentence. */}
       <View style={styles.say}>
-        <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
+        <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
           {restricted
             ? 'You cannot take visits right now.'
             : toRenew
@@ -162,10 +173,13 @@ export default function Training() {
       {/* What is due comes first, each with its date and one thing to do. */}
       {due.map((c) => (
         <View key={c.id} style={[styles.due, { borderColor: tones[c.tone].bg }]}>
-          <View style={styles.dueTop}>
+          <Tap
+            onPress={() => setRenewId(c.id)}
+            accessibilityLabel={`${c.name}, ${c.status}. Open details`}
+            style={styles.dueTop}>
             <Badge icon={c.sent ? FileCheck : TriangleAlert} tone={c.tone} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text weight="bold" size={14} color={colors.text} numberOfLines={2}>
+              <Text weight="bold" size={13} color={colors.text} numberOfLines={2}>
                 {c.name}
               </Text>
               <View style={styles.line}>
@@ -175,7 +189,7 @@ export default function Training() {
                 </Text>
               </View>
             </View>
-          </View>
+          </Tap>
           {c.sent ? (
             <View style={styles.sent}>
               <FileCheck size={15} color={tones.blue.fg} />
@@ -232,7 +246,7 @@ export default function Training() {
             <View style={styles.dueTop}>
               <Badge icon={finished ? BadgeCheck : BookOpen} tone={finished ? 'green' : 'purple'} />
               <View style={{ flex: 1, gap: 2 }}>
-                <Text weight="bold" size={14} color={colors.text} numberOfLines={2}>
+                <Text weight="bold" size={13} color={colors.text} numberOfLines={2}>
                   {c.title}
                 </Text>
                 <Text size={type.helper} color={colors.secondary}>
@@ -273,7 +287,7 @@ export default function Training() {
         line={material ? `${material.kind} · ${material.length}` : undefined}
         icon={BookOpen}
         tone="blue">
-        <Text size={type.body} color={colors.body} style={{ lineHeight: 21 }}>
+        <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
           {material?.about}
         </Text>
         <View style={styles.sent}>
@@ -294,6 +308,8 @@ export default function Training() {
               title={c.name}
               line={c.detail}
               right={<StatusTag label={c.status} tone={c.tone} />}
+              label={`${c.name}, ${c.status}. Open details`}
+              onPress={() => setRenewId(c.id)}
             />
           ))}
         </Group>
@@ -312,6 +328,54 @@ export default function Training() {
         Demo: the credentials, dates and office number are made up. A certificate you upload stays on this phone and
         counts as approved after a few seconds.
       </Text>
+      {/* One credential: where it stands and the one thing to do about it. */}
+      <Sheet
+        open={!!renew}
+        onClose={() => setRenewId(null)}
+        title={renew?.name ?? ''}
+        line={renew?.detail}
+        icon={renew?.tone === 'green' ? BadgeCheck : TriangleAlert}
+        tone={renew?.tone}>
+        {renew ? (
+          <>
+            <View style={styles.dueFoot}>
+              <StatusTag label={renew.status} tone={renew.tone} />
+            </View>
+            <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
+              {renew.sent
+                ? `You sent “${renew.sent}”. Your agency is checking it and will tell you when it is approved.`
+                : renew.tone === 'green'
+                  ? 'This is up to date. You will get an alert 30 days before it runs out.'
+                  : renew.id === 'evaluation'
+                    ? 'Your supervisor does this with you. Call the office to set a day.'
+                    : renew.expired
+                      ? 'This is out of date, so you cannot clock in or take open visits. Upload the new certificate and your agency will check it.'
+                      : 'This runs out soon. Take the class, then upload the new certificate here so you can keep working.'}
+            </Text>
+            {renew.sent || renew.tone === 'green' ? null : renew.id === 'evaluation' ? (
+              <Button label="Call the office" icon={Phone} onPress={() => callNumber(officePhone)} />
+            ) : (
+              <Button
+                label="Upload the new certificate"
+                icon={Upload}
+                onPress={() => {
+                  const c = renew;
+                  setRenewId(null);
+                  upload(c);
+                }}
+              />
+            )}
+            {renew.tone === 'green' ? null : (
+              <Button
+                label="Ask the office about it"
+                kind="soft"
+                icon={Phone}
+                onPress={() => callNumber(officePhone)}
+              />
+            )}
+          </>
+        ) : null}
+      </Sheet>
       <Lessons
         course={course}
         done={course ? (lessonsDone[course.id] ?? 0) : 0}
@@ -402,8 +466,8 @@ function Lessons({
 
 const styles = StyleSheet.create({
   course: {
-    padding: 16,
-    gap: 12,
+    padding: 13,
+    gap: 10,
     borderRadius: 24,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -415,9 +479,9 @@ const styles = StyleSheet.create({
   lesson: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 48,
-    paddingHorizontal: 14,
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 12,
     borderRadius: 16,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -435,7 +499,7 @@ const styles = StyleSheet.create({
   lessonDone: { backgroundColor: colors.teal },
   caps: { textTransform: 'uppercase', letterSpacing: 1.2 },
   number: { fontVariant: ['tabular-nums'] },
-  hours: { flexDirection: 'row', alignItems: 'center', gap: 18, padding: 16, marginTop: 20 },
+  hours: { flexDirection: 'row', alignItems: 'center', gap: 18, padding: 13, marginTop: 16 },
   ring: { width: RING, height: RING },
   ringText: {
     position: 'absolute',
@@ -449,14 +513,14 @@ const styles = StyleSheet.create({
   tiles: { marginTop: 10 },
 
   say: { gap: 2, marginTop: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 23 },
-  due: { padding: 16, gap: 12, borderRadius: 24, backgroundColor: colors.white, borderWidth: 1.5, boxShadow: FLOAT },
-  dueTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  sayLine: { letterSpacing: -0.4, lineHeight: 21 },
+  due: { padding: 13, gap: 10, borderRadius: 24, backgroundColor: colors.white, borderWidth: 1.5, boxShadow: FLOAT },
+  dueTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dueFoot: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingTop: 10,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
@@ -464,8 +528,8 @@ const styles = StyleSheet.create({
   block: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 16,
+    gap: 10,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: tones.red.bg,
     borderWidth: 1,
@@ -475,7 +539,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
+    padding: 8,
     borderRadius: 14,
     backgroundColor: tones.blue.bg,
   },
@@ -484,9 +548,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     height: 38,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 19,
     backgroundColor: colors.header,
   },
-  demo: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  demo: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
 });

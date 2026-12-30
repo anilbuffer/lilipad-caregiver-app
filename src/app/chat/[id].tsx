@@ -81,7 +81,7 @@ export default function Chat() {
         {list.map((m) => (
           <View key={m.id} style={[styles.row, m.mine && styles.rowMine]}>
             <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
-              <Text size={type.body} color={m.mine ? colors.white : colors.text} style={{ lineHeight: 21 }}>
+              <Text size={type.body} color={m.mine ? colors.white : colors.text} style={{ lineHeight: 19 }}>
                 {m.text}
               </Text>
             </View>
@@ -138,14 +138,14 @@ export default function Chat() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.page },
   center: { textAlign: 'center', marginBottom: 6 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingBottom: 10 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 8 },
   headButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   headCall: { backgroundColor: 'rgba(255,255,255,0.14)' },
   body: { flex: 1 },
-  thread: { padding: 16, gap: 10 },
+  thread: { padding: 13, gap: 8 },
   row: { alignItems: 'flex-start', gap: 3 },
   rowMine: { alignItems: 'flex-end' },
-  bubble: { maxWidth: '82%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18 },
+  bubble: { maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18 },
   theirs: {
     backgroundColor: colors.white,
     borderBottomLeftRadius: 6,
@@ -154,11 +154,11 @@ const styles = StyleSheet.create({
   },
   mine: { backgroundColor: colors.header, borderBottomRightRadius: 6 },
   asks: { flexGrow: 0 },
-  asksRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
+  asksRow: { gap: 8, paddingHorizontal: 13, paddingVertical: 8 },
   ask: {
     minHeight: 40,
     justifyContent: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 20,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingTop: 8,
     backgroundColor: colors.white,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -184,9 +184,9 @@ const styles = StyleSheet.create({
     color: colors.text,
     backgroundColor: colors.page,
     borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingTop: 11,
-    paddingBottom: 11,
+    paddingHorizontal: 13,
+    paddingTop: 9,
+    paddingBottom: 9,
   },
   send: {
     width: 44,

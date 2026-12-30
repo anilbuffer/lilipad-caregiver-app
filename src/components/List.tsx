@@ -80,7 +80,7 @@ export function LinkChip({ label, onPress }: { label: string; onPress: () => voi
 export function Badge({ icon: Icon, tone = 'teal', dot }: { icon: LucideIcon; tone?: Tone; dot?: boolean }) {
   return (
     <View style={[styles.badge, { backgroundColor: PASTEL[tone] }]}>
-      <Icon size={18} color={tones[tone].fg} strokeWidth={2} />
+      <Icon size={16} color={tones[tone].fg} strokeWidth={2} />
       {dot ? <View style={styles.badgeDot} /> : null}
     </View>
   );
@@ -170,7 +170,7 @@ export function ListRow({
     <>
       {left}
       <View style={{ flex: 1, gap: 1 }}>
-        <Text weight="medium" size={15} color={colors.text} numberOfLines={2}>
+        <Text weight="medium" size={14} color={colors.text} numberOfLines={2}>
           {title}
         </Text>
         {line ? (
@@ -254,7 +254,7 @@ export function Sheet({
             <View style={styles.sheetHead}>
               {icon ? <Badge icon={icon} tone={tone} /> : null}
               <View style={{ flex: 1, gap: 2 }}>
-                <Text weight="bold" size={16} color={colors.text} numberOfLines={1} accessibilityRole="header">
+                <Text weight="bold" size={15} color={colors.text} numberOfLines={1} accessibilityRole="header">
                   {title}
                 </Text>
                 {line ? (
@@ -290,42 +290,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 30,
-    paddingHorizontal: 6,
-    marginTop: 8,
+    minHeight: 24,
+    paddingHorizontal: 4,
+    marginTop: 4,
     marginBottom: -6,
   },
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
   chevron: { width: 18, height: 28, alignItems: 'center', justifyContent: 'center', opacity: 0.75 },
   linkChip: {
-    height: 32,
+    height: 28,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    paddingLeft: 12,
-    paddingRight: 10,
+    paddingLeft: 10,
+    paddingRight: 8,
     borderRadius: 16,
     backgroundColor: '#DDF3EC',
   },
   group: {
-    borderRadius: 18,
+    borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: FLOAT,
   },
-  rule: { height: StyleSheet.hairlineWidth, marginLeft: 66, backgroundColor: colors.border },
+  rule: { height: StyleSheet.hairlineWidth, marginLeft: 57, backgroundColor: colors.border },
   rowFlat: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 60,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
     backgroundColor: colors.white,
   },
-  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   badgeCaps: { textTransform: 'uppercase', letterSpacing: 0.6, lineHeight: 12 },
   badgeDot: {
     position: 'absolute',
@@ -352,11 +352,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 62,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 18,
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 16,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
-    paddingTop: 10,
+    paddingTop: 8,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(11,59,60,0.07)',
   },
@@ -393,10 +393,10 @@ const styles = StyleSheet.create({
   sheetHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 16,
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 13,
   },
   done: {
     width: 38,
@@ -408,5 +408,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(14,163,131,0.2)',
   },
-  sheetBody: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 12, gap: 16 },
+  sheetBody: { paddingHorizontal: 16, paddingTop: 15, paddingBottom: 10, gap: 12 },
 });

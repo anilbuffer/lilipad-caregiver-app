@@ -92,6 +92,7 @@ import {
 } from '@/data/mock';
 import { services, vitalFields, type ServiceInfo, type VitalKey } from '@/data/services';
 import { goalsFor, medsFor } from '@/data/carePlans';
+import { doseLines } from '@/data/medications';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
 import { colors, fonts, headerGradient, noOutline, space, tones, type, type Tone } from '@/theme';
@@ -274,7 +275,7 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
         </View>
         <Text
           weight="bold"
-          size={18}
+          size={16}
           color={colors.white}
           style={styles.whoName}
           accessibilityRole="header"
@@ -312,7 +313,7 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
       {tab === 'details' ? (
         <View key="say" style={styles.say}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
+            <Text weight="bold" size={14} color={colors.text} style={styles.sayLine}>
               {headline}
             </Text>
             <Text size={type.helper} color={colors.secondary}>
@@ -406,6 +407,22 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
             <>
               <VitalsCard key={`vitals-${v.id}`} fold={fold('vitals')} visit={v} onSave={save} />
             </>
+          ) : null}
+          {/* Roles that only remind still record it: which doses they reminded about, and which were not taken. */}
+          {!info.meds &&
+          info.groups.some((g) => g.tasks.includes('Medication reminder')) &&
+          doseLines(v.client).length ? (
+            <PickCard
+              fold={fold('meds')}
+              icon={Pill}
+              tone="blue"
+              title="Medication reminders"
+              items={doseLines(v.client)}
+              yes="Reminded"
+              no="Not taken"
+              value={v.meds ?? {}}
+              onChange={(meds) => save({ meds })}
+            />
           ) : null}
           {info.meds ? (
             <>
@@ -815,7 +832,7 @@ function PastNotesCard({ visit: v, me, fold }: { visit: Visit; me: string; fold:
                 </Text>
               </View>
             ) : null}
-            <Text size={type.body} color={colors.body} style={{ lineHeight: 21 }}>
+            <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
               {n.text}
             </Text>
           </View>
@@ -868,7 +885,7 @@ function Section({
         pressedStyle={{ backgroundColor: colors.tealRow }}>
         <Badge icon={Icon} tone={tone ?? 'teal'} />
         <View style={{ flex: 1, gap: 3 }}>
-          <Text weight="semibold" size={14} color={colors.text} numberOfLines={1}>
+          <Text weight="semibold" size={13} color={colors.text} numberOfLines={1}>
             {title}
           </Text>
           <Pop on={summary}>
@@ -1027,7 +1044,7 @@ function Dock({
             {label}
           </Text>
         </View>
-        <Text weight="bold" size={14} color={colors.white} numberOfLines={1}>
+        <Text weight="bold" size={13} color={colors.white} numberOfLines={1}>
           {value}
         </Text>
       </View>
@@ -1180,7 +1197,7 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
 
       <View style={styles.clockBig}>
         <Pop on={phase} style={{ alignSelf: 'flex-start' }}>
-          <Text weight="bold" size={26} color={colors.white} style={styles.bigText}>
+          <Text weight="bold" size={22} color={colors.white} style={styles.bigText}>
             {big}
           </Text>
         </Pop>
@@ -1200,7 +1217,7 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
             </Text>
             {/* The time lands with a bounce the moment it is recorded. */}
             <Pop on={v.clockIn} style={styles.timeValue}>
-              <Text weight="semibold" size={14} color={v.clockIn ? colors.white : 'rgba(255,255,255,0.38)'}>
+              <Text weight="semibold" size={13} color={v.clockIn ? colors.white : 'rgba(255,255,255,0.38)'}>
                 {v.clockIn ?? '— —'}
               </Text>
             </Pop>
@@ -1211,7 +1228,7 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
               Clock out
             </Text>
             <Pop on={v.clockOut} style={styles.timeValue}>
-              <Text weight="semibold" size={14} color={v.clockOut ? colors.white : 'rgba(255,255,255,0.38)'}>
+              <Text weight="semibold" size={13} color={v.clockOut ? colors.white : 'rgba(255,255,255,0.38)'}>
                 {v.clockOut ?? '— —'}
               </Text>
             </Pop>
@@ -1386,7 +1403,7 @@ function TaskRow({
   return (
     <View
       style={[styles.tk, mark && { borderColor: tones[TASK_STATUSES.find((s) => s.key === mark.status)!.tone].edge }]}>
-      <Text weight="semibold" size={14} color={colors.text}>
+      <Text weight="semibold" size={13} color={colors.text}>
         {name}
       </Text>
       <View style={styles.tkChips} accessibilityRole="radiogroup">
@@ -1787,7 +1804,7 @@ function DailyCard({ visit: v }: { visit: Visit }) {
         <StatusTag label={sent ? 'Log submitted' : 'Not submitted'} tone={sent ? 'green' : 'grey'} />
       </View>
       <View style={styles.clockBig}>
-        <Text weight="semibold" size={22} color={colors.white} style={styles.bigText}>
+        <Text weight="semibold" size={20} color={colors.white} style={styles.bigText}>
           {formatDay(v.day)}
         </Text>
         <Text size={type.body} color={softWhite}>
@@ -2111,8 +2128,8 @@ const styles = StyleSheet.create({
   dock: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 60,
+    gap: 8,
+    minHeight: 52,
     padding: 8,
     borderRadius: 34,
     overflow: 'hidden',
@@ -2142,8 +2159,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
     height: 48,
-    paddingLeft: 20,
-    paddingRight: 14,
+    paddingLeft: 16,
+    paddingRight: 12,
     borderRadius: 26,
     backgroundColor: colors.mint,
     boxShadow: '0 6px 14px rgba(94,224,181,0.28)',
@@ -2152,7 +2169,7 @@ const styles = StyleSheet.create({
   rowIcon: { width: 28, alignItems: 'center' },
   caps: { textTransform: 'uppercase', letterSpacing: 1.2 },
   // The person sits level with the back arrow, in the middle of the header.
-  heroStack: { marginTop: -34, gap: 16 },
+  heroStack: { marginTop: -34, gap: 12 },
   who: { alignItems: 'center' },
   whoRing: { padding: 3, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.22)', marginBottom: 10 },
   whoName: { letterSpacing: -0.4, maxWidth: '100%' },
@@ -2176,16 +2193,16 @@ const styles = StyleSheet.create({
   },
   // When, where and the phone number: one white card with hairlines between the rows.
   facts: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 24,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: FLOAT,
   },
-  say: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 23 },
-  fact: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10 },
+  say: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
+  sayLine: { letterSpacing: -0.4, lineHeight: 21 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 8 },
   factIcon: {
     width: 38,
     height: 38,
@@ -2206,11 +2223,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
 
-  card: { padding: space.card, gap: 12 },
+  card: { padding: space.card, gap: 10 },
   lineRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 10 },
-  lineTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.mint },
+  lineTag: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.mint },
   waiverTag: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.14)',
@@ -2220,8 +2237,8 @@ const styles = StyleSheet.create({
   group2: { gap: 8 },
   // One care task: a white card whose edge takes the colour of its answer.
   tk: {
-    padding: 12,
-    gap: 10,
+    padding: 10,
+    gap: 8,
     borderRadius: 18,
     backgroundColor: colors.white,
     borderWidth: 1.5,
@@ -2244,15 +2261,15 @@ const styles = StyleSheet.create({
   tkHelp: { minHeight: 40, backgroundColor: colors.white },
   tkHelpOn: { backgroundColor: colors.header, borderColor: colors.header },
   tkMore: { gap: 6 },
-  tkRoom: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tkRoom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tkTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.border },
   tkFill: { height: 6, borderRadius: 3, backgroundColor: colors.teal },
 
   incDanger: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 16,
+    gap: 10,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: tones.red.bg,
     borderWidth: 1,
@@ -2263,14 +2280,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     height: 44,
-    paddingHorizontal: 16,
+    paddingHorizontal: 13,
     borderRadius: 22,
     backgroundColor: colors.danger,
   },
-  incAuto: { gap: 1, padding: 16, borderRadius: 18, backgroundColor: colors.tealSoft },
+  incAuto: { gap: 1, padding: 13, borderRadius: 18, backgroundColor: colors.tealSoft },
   incSent: {
-    gap: 12,
-    padding: 16,
+    gap: 10,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -2278,7 +2295,7 @@ const styles = StyleSheet.create({
   },
   incType: {
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2290,21 +2307,21 @@ const styles = StyleSheet.create({
   incPhoto: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 48,
-    paddingHorizontal: 14,
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 12,
     borderRadius: 16,
     backgroundColor: colors.white,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: 'rgba(14,163,131,0.4)',
   },
-  vitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  vitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   vital: { width: '47%', flexGrow: 1, gap: 4 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pickChip: {
     minHeight: 36,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2317,24 +2334,24 @@ const styles = StyleSheet.create({
   goal: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     minHeight: 44,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 16,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  progress: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
-  group: { gap: 10 },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
+  group: { gap: 8 },
   offSides: { gap: 8 },
   offSide: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: 10,
+    minHeight: 50,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
     borderRadius: 18,
     backgroundColor: colors.white,
     borderWidth: 1.5,
@@ -2356,34 +2373,34 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
-    paddingTop: 12,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
   pastFlag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 16,
+    gap: 8,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: tones.amber.bg,
     borderWidth: 1,
     borderColor: 'rgba(245,158,11,0.35)',
   },
   past: {
-    gap: 10,
-    padding: 16,
+    gap: 8,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  pastTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pastTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pastHeads: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 8,
     borderRadius: 12,
     backgroundColor: tones.amber.bg,
@@ -2392,28 +2409,28 @@ const styles = StyleSheet.create({
   rowHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 11,
     minHeight: 74,
-    paddingLeft: 14,
-    paddingRight: 16,
-    paddingVertical: 14,
+    paddingLeft: 12,
+    paddingRight: 13,
+    paddingVertical: 12,
     borderRadius: 24,
     backgroundColor: colors.white,
     boxShadow: FLOAT,
   },
   // The opened part of a row sits in a soft tray, so it reads as belonging to that row.
   rowBody: {
-    gap: 12,
-    padding: 12,
-    marginBottom: 14,
+    gap: 10,
+    padding: 10,
+    marginBottom: 11,
     borderRadius: 18,
     backgroundColor: colors.fill,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tally: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: colors.tealSoft,
@@ -2422,8 +2439,8 @@ const styles = StyleSheet.create({
   },
 
   clock: {
-    padding: 16,
-    gap: 14,
+    padding: 13,
+    gap: 11,
     borderRadius: 26,
     overflow: 'hidden',
     backgroundColor: colors.header,
@@ -2449,23 +2466,23 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.18)',
   },
-  time: { flex: 1, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
+  time: { flex: 1, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   timeRule: { width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.18)' },
-  rules: { gap: 10 },
-  rule: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  rules: { gap: 8 },
+  rule: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   ruleIcon: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   clockButton: {
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: 26,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
     backgroundColor: colors.white,
     boxShadow: '0 8px 20px rgba(0,0,0,0.22)',
   },
   pauseButton: {
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: 24,
     flexDirection: 'row',
     alignItems: 'center',
@@ -2491,8 +2508,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     minHeight: 44,
-    paddingLeft: 12,
-    paddingRight: 16,
+    paddingLeft: 10,
+    paddingRight: 13,
     borderRadius: 22,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -2514,7 +2531,7 @@ const styles = StyleSheet.create({
 
   box: {
     ...noOutline,
-    minHeight: 48,
+    minHeight: 44,
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.text,
@@ -2522,8 +2539,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   boxFocus: { borderColor: colors.teal, backgroundColor: colors.white, boxShadow: '0 0 0 4px rgba(14,163,131,0.14)' },
   note: { minHeight: 84, textAlignVertical: 'top' },
@@ -2552,7 +2569,7 @@ const styles = StyleSheet.create({
   quickChip: {
     minWidth: 54,
     minHeight: 36,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2582,18 +2599,18 @@ const styles = StyleSheet.create({
   timer: {
     alignItems: 'center',
     gap: 2,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderRadius: 16,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
   },
   timerText: { fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   addButton: {
     height: 48,
-    paddingLeft: 16,
-    paddingRight: 20,
+    paddingLeft: 13,
+    paddingRight: 16,
     borderRadius: 26,
     flexDirection: 'row',
     alignItems: 'center',
@@ -2604,6 +2621,6 @@ const styles = StyleSheet.create({
   addButtonOff: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, boxShadow: 'none' },
   amount: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   amountBox: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 18 },
-  list: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  list: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

@@ -434,7 +434,7 @@ export function Screen({
                 {title ? (
                   <Text
                     weight="bold"
-                    size={back ? 24 : 26}
+                    size={back ? 20 : 24}
                     color={colors.white}
                     style={back ? styles.heroTitle : styles.heroLargeTitle}
                     accessibilityRole="header"
@@ -707,7 +707,7 @@ export function GlassTile({
       <View style={styles.tileValue}>
         <Text
           weight="bold"
-          size={22}
+          size={20}
           color={colors.white}
           style={styles.tileNumber}
           numberOfLines={1}
@@ -940,7 +940,7 @@ export function IconSquare({
 }) {
   return (
     <View style={[styles.iconSquare, { backgroundColor: tones[tone].bg }]}>
-      <Icon size={20} color={tones[tone].fg} />
+      <Icon size={18} color={tones[tone].fg} />
     </View>
   );
 }
@@ -996,7 +996,7 @@ export const styles = StyleSheet.create({
   headerTitle: { flex: 1 },
   heroHeader: {
     paddingHorizontal: space.page,
-    paddingBottom: 44,
+    paddingBottom: 36,
     overflow: "hidden",
   },
   heroArt: {
@@ -1012,11 +1012,11 @@ export const styles = StyleSheet.create({
   // A full scene, like the welcome slides: strong enough to be a picture, soft enough for text.
   heroScene: { opacity: 0.8 },
   // Kept above whatever the header holds, so a picture that rises beside the arrow never covers it.
-  heroTop: { flexDirection: "row", alignItems: "center", gap: 10, zIndex: 2, alignSelf: "flex-start" },
+  heroTop: { flexDirection: "row", alignItems: "center", gap: 8, zIndex: 2, alignSelf: "flex-start" },
   heroRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 12,
+    gap: 10,
     marginTop: 10,
   },
   heroText: { flex: 1, gap: 3 },
@@ -1054,7 +1054,7 @@ export const styles = StyleSheet.create({
   footerFade: { height: 26 },
   footer: {
     backgroundColor: colors.page,
-    paddingHorizontal: 18,
+    paddingHorizontal: 15,
     paddingTop: 2,
   },
   pressed: { opacity: 0.88 },
@@ -1068,9 +1068,9 @@ export const styles = StyleSheet.create({
   // A tonal button: a flat tint with no edge, as the phone's own secondary buttons are.
   buttonSoft: { backgroundColor: "#DDF3EC" },
   heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },
-  heroTitle: { letterSpacing: -0.6, lineHeight: 26 },
-  heroLargeTitle: { letterSpacing: -0.7, lineHeight: 28 },
-  heroIntro: { lineHeight: 20, marginTop: 2 },
+  heroTitle: { letterSpacing: -0.6, lineHeight: 24 },
+  heroLargeTitle: { letterSpacing: -0.7, lineHeight: 25 },
+  heroIntro: { lineHeight: 18, marginTop: 2 },
   glass: {
     backgroundColor: "rgba(255,255,255,0.15)",
     borderWidth: 1,
@@ -1085,9 +1085,9 @@ export const styles = StyleSheet.create({
   // On a narrow phone the text in a tile shrinks to fit; it is never cut off.
   glassTile: {
     flex: 1,
-    paddingHorizontal: 12,
-    paddingTop: 11,
-    paddingBottom: 12,
+    paddingHorizontal: 10,
+    paddingTop: 9,
+    paddingBottom: 10,
     gap: 0,
     borderRadius: 20,
     overflow: "hidden",
@@ -1119,7 +1119,7 @@ export const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255,255,255,0.3)",
   },
-  stat: { flex: 1, alignItems: "center", paddingVertical: 12, paddingHorizontal: 6 },
+  stat: { flex: 1, alignItems: "center", paddingVertical: 10, paddingHorizontal: 6 },
   statRule: {
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderLeftColor: "rgba(255,255,255,0.24)",
@@ -1127,7 +1127,7 @@ export const styles = StyleSheet.create({
   tileNumber: {
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.9,
-    lineHeight: 27,
+    lineHeight: 24,
   },
   tileDot: { width: 7, height: 7, borderRadius: 4 },
   tileCaps: { textTransform: "uppercase", letterSpacing: 0.6 },
@@ -1191,9 +1191,9 @@ export const styles = StyleSheet.create({
   },
   content: {
     padding: space.page,
-    paddingTop: 26,
+    paddingTop: 16,
     gap: space.gap,
-    paddingBottom: 32,
+    paddingBottom: 24,
   },
   // A crisp white surface: a hairline edge so it holds its shape on the cream page, and a
   // layered shadow (tight, mid, wide) so it reads as lifted.
@@ -1209,13 +1209,13 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: space.card,
     minHeight: touch,
-    gap: 10,
+    gap: 8,
   },
   link: { flexDirection: "row", alignItems: "center", gap: 4 },
   divider: { height: 1, backgroundColor: colors.line },
   caps: { textTransform: "uppercase", letterSpacing: 0.6 },
   number: { fontVariant: ["tabular-nums"] },
-  tag: { borderRadius: radius.tag, paddingHorizontal: 10, paddingVertical: 4 },
+  tag: { borderRadius: radius.tag, paddingHorizontal: 8, paddingVertical: 4 },
   button: {
     minHeight: touch,
     borderRadius: 999,
@@ -1223,12 +1223,12 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingHorizontal: 22,
+    paddingHorizontal: 18,
     overflow: "hidden",
   },
   iconSquare: {
-    width: 42,
-    height: 42,
+    width: 36,
+    height: 36,
     borderRadius: radius.control,
     alignItems: "center",
     justifyContent: "center",
@@ -1236,7 +1236,7 @@ export const styles = StyleSheet.create({
   message: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     padding: space.card,
   },
 });

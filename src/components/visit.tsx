@@ -220,8 +220,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    paddingLeft: 10,
-    paddingRight: 12,
+    paddingLeft: 8,
+    paddingRight: 10,
     paddingVertical: 7,
     borderRadius: 999,
     backgroundColor: colors.tealSoft,
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   liveRing: { position: 'absolute', width: 8, height: 8, borderRadius: 4 },
   shift: {
     gap: 8,
-    padding: 16,
+    padding: 13,
     borderRadius: 18,
     backgroundColor: colors.fill,
     borderWidth: 1,
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     minHeight: 42,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 999,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
@@ -364,7 +364,7 @@ export function VisitTicket({
             <View style={[ticket.bar, { backgroundColor: tone.edge }]} />
           </View>
           <View style={ticket.text}>
-            <Text weight="semibold" size={15} color={colors.text} numberOfLines={1}>
+            <Text weight="semibold" size={14} color={colors.text} numberOfLines={1}>
               {v.client}
             </Text>
             <Text size={12} color={colors.secondary} numberOfLines={1}>
@@ -394,13 +394,13 @@ export function VisitTicket({
 
 const ticket = StyleSheet.create({
   card: {
-    padding: 12,
-    gap: 12,
+    padding: 10,
+    gap: 10,
     borderRadius: 22,
     backgroundColor: colors.white,
     boxShadow: '0 1px 2px rgba(11,59,60,0.04), 0 14px 28px -14px rgba(11,59,60,0.18)',
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   lead: {
     width: 62,
     alignSelf: 'stretch',
@@ -410,7 +410,7 @@ const ticket = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  big: { letterSpacing: -0.6, lineHeight: 23 },
+  big: { letterSpacing: -0.6, lineHeight: 21 },
   caps: { textTransform: 'uppercase', letterSpacing: 0.8 },
   bar: { position: 'absolute', left: 18, right: 18, bottom: 6, height: 3, borderRadius: 2 },
   text: { flex: 1, gap: 1 },

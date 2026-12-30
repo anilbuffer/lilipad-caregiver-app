@@ -99,7 +99,7 @@ function Flow({ visit: v }: { visit: Visit }) {
           <Text weight="bold" size={12} color={colors.mint} style={styles.caps}>
             Total time
           </Text>
-          <Text weight="bold" size={26} color={colors.white} style={styles.totalValue}>
+          <Text weight="bold" size={22} color={colors.white} style={styles.totalValue}>
             {worked}
           </Text>
           <Text weight="medium" size={type.helper} color={softWhite}>
@@ -288,9 +288,9 @@ const styles = StyleSheet.create({
   total: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    marginTop: 16,
-    padding: 16,
+    gap: 11,
+    marginTop: 12,
+    padding: 13,
     borderRadius: 24,
     backgroundColor: 'rgba(255,255,255,0.1)',
     borderWidth: 1,
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   foot: { gap: 8 },
   center: { textAlign: 'center' },
 
-  doneClient: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  doneClient: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
 
   rows: { paddingHorizontal: space.card, paddingVertical: 4 },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
@@ -327,6 +327,6 @@ const styles = StyleSheet.create({
     boxShadow: '0 10px 26px rgba(94,224,181,0.35)',
   },
   ray: { position: 'absolute', width: 3, height: 12, borderRadius: 2, backgroundColor: 'rgba(94,224,181,0.7)' },
-  link: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  link: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
   underline: { textDecorationLine: 'underline' },
 });

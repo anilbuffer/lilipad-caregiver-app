@@ -71,7 +71,7 @@ export default function Account() {
           <Camera size={14} color={colors.header} strokeWidth={2.4} />
         </View>
       </Tap>
-      <Text weight="bold" size={18} color={colors.white} style={{ letterSpacing: -0.3 }}>
+      <Text weight="bold" size={17} color={colors.white} style={{ letterSpacing: -0.3 }}>
         {me.name}
       </Text>
       <Text size={type.helper} color="rgba(255,255,255,0.78)">
@@ -257,7 +257,7 @@ function Hint({ children }: { children: string }) {
 
 const styles = StyleSheet.create({
   center: { textAlign: 'center' },
-  who: { alignItems: 'center', gap: 3, marginTop: 14 },
+  who: { alignItems: 'center', gap: 3, marginTop: 11 },
   ring: {
     padding: 3,
     borderRadius: 44,
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     borderColor: colors.header,
   },
   card: {
-    padding: 16,
+    padding: 13,
     gap: 4,
     borderRadius: 20,
     backgroundColor: colors.white,
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   edit: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 8 },
   box: {
     ...noOutline,
-    minHeight: 48,
+    minHeight: 44,
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.text,
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
 });

@@ -29,7 +29,7 @@ const kinds: { id: AlertKind; label: string; title: string; icon: LucideIcon }[]
   { id: 'clock', label: 'Reminders', title: 'Visit reminders and missed clock times', icon: Clock },
   { id: 'schedule', label: 'Schedule', title: 'New shifts and schedule changes', icon: CalendarClock },
   { id: 'notes', label: 'Notes', title: 'Documentation to finish', icon: NotebookPen },
-  { id: 'cert', label: 'Credentials', title: 'Certifications and evaluations', icon: Award },
+  { id: 'cert', label: 'Training', title: 'Training, certifications and documents', icon: Award },
   { id: 'open', label: 'Open visits', title: 'Open visits', icon: CalendarPlus },
   { id: 'incident', label: 'Incidents', title: 'Incident follow-ups', icon: Siren },
   { id: 'news', label: 'News', title: 'Company announcements', icon: Megaphone },
@@ -58,7 +58,8 @@ export default function Alerts() {
     if (a.go.to === 'note') router.navigate({ pathname: '/visit-notes/[id]', params: { id: a.go.id } });
     else if (a.go.to === 'visit') router.navigate({ pathname: '/visit/[id]', params: { id: a.go.id } });
     else if (a.go.to === 'fix') router.navigate('/time-corrections');
-    else if (a.go.to === 'training') router.navigate('/training');
+    else if (a.go.to === 'training')
+      router.navigate({ pathname: '/training', params: { cred: a.go.cred, course: a.go.course } });
     else if (a.go.to === 'documents') router.navigate('/documents');
     else router.navigate('/schedule');
   }
@@ -125,9 +126,9 @@ export default function Alerts() {
       ) : null}
 
       {needs.length ? (
-        <FadeIn key="needs" soft style={{ gap: 10 }}>
+        <FadeIn key="needs" soft style={{ gap: 8 }}>
           <View style={styles.say}>
-            <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
+            <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
               {needs.length === 1 ? 'One thing needs you now.' : `${needs.length} things need you now.`}
             </Text>
             <Text size={type.helper} color={colors.secondary}>
@@ -150,7 +151,7 @@ export default function Alerts() {
         const list = rest.filter((a) => a.kind === k.id);
         if (!list.length) return null;
         return (
-          <FadeIn key={`${filter}-${k.id}`} soft style={{ gap: 10 }}>
+          <FadeIn key={`${filter}-${k.id}`} soft style={{ gap: 8 }}>
             <SectionLabel
               right={
                 <Text weight="semibold" size={type.label} color={colors.secondary}>
@@ -209,7 +210,7 @@ function actionFor(a: Alert) {
   if (a.go?.to === 'note') return a.title.startsWith('Note returned') ? 'Fix note' : 'Write note';
   if (a.go?.to === 'fix') return 'Fix time';
   if (a.go?.to === 'visit') return 'Open visit';
-  if (a.go?.to === 'training') return 'Renew';
+  if (a.go?.to === 'training') return a.go.course ? 'Continue' : 'Renew';
   if (a.go?.to === 'documents') return 'Open';
   return 'Open';
 }
@@ -234,7 +235,7 @@ function NeedCard({
       <View style={styles.needTop}>
         <Badge icon={icon} tone={a.tone} dot={a.unread} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="bold" size={14} color={colors.text} numberOfLines={2}>
+          <Text weight="bold" size={13} color={colors.text} numberOfLines={2}>
             {a.title}
           </Text>
           <Text size={type.helper} color={colors.secondary} numberOfLines={2}>
@@ -289,7 +290,7 @@ function MessageSheet({
           {message?.when}
         </Text>
       </View>
-      <Text size={type.body} color={colors.text} style={{ lineHeight: 21 }}>
+      <Text size={type.body} color={colors.text} style={{ lineHeight: 19 }}>
         {message?.body}
       </Text>
       {sentBy ? (
@@ -327,28 +328,28 @@ function Chip({ label, count, on, onPress }: { label: string; count: number; on:
 }
 
 const styles = StyleSheet.create({
-  tiles: { marginTop: 16 },
-  chips: { gap: 8, paddingRight: 4, paddingTop: 14 },
+  tiles: { marginTop: 12 },
+  chips: { gap: 8, paddingRight: 4, paddingTop: 12 },
   say: { gap: 2, marginTop: 2, marginBottom: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 23 },
+  sayLine: { letterSpacing: -0.4, lineHeight: 21 },
   need: {
-    padding: 16,
-    gap: 12,
+    padding: 13,
+    gap: 10,
     borderRadius: 24,
     backgroundColor: colors.white,
     borderWidth: 1.5,
     boxShadow: FLOAT,
   },
-  needTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  needTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   needFoot: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingTop: 10,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  when: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  when: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
   sent: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
   chip: {
     ...noOutline,
@@ -356,7 +357,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 19,
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1,

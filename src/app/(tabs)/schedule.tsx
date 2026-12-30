@@ -202,7 +202,7 @@ export default function Schedule() {
         <FadeIn key="open" soft style={styles.stack}>
           {/* What an open visit is and what happens after you offer, said once at the top. */}
           <View style={styles.how}>
-            <Text weight="bold" size={14} color={colors.text}>
+            <Text weight="bold" size={13} color={colors.text}>
               Your agency needs a caregiver for these visits
             </Text>
             <Text size={type.helper} color={colors.secondary}>
@@ -266,7 +266,7 @@ export default function Schedule() {
         <FadeIn key={`calendar-${week}-${picked}`} soft style={styles.stack}>
           {/* The day in one sentence, like a person would say it. */}
           <View style={styles.dayTop}>
-            <Text weight="bold" size={16} color={colors.text} style={styles.dayLine} accessibilityRole="header">
+            <Text weight="bold" size={15} color={colors.text} style={styles.dayLine} accessibilityRole="header">
               {headline}
             </Text>
             <Text size={type.helper} color={colors.secondary}>
@@ -373,7 +373,7 @@ function OpenRow({
       <View style={styles.openTop}>
         <TextBadge top={String(o.day.getDate())} bottom={WEEKDAYS[(o.day.getDay() + 6) % 7]} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="bold" size={14} color={colors.text} numberOfLines={1}>
+          <Text weight="bold" size={13} color={colors.text} numberOfLines={1}>
             {o.client}
           </Text>
           <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
@@ -450,12 +450,12 @@ function OpenRow({
             </Text>
           </View>
           {renew ? (
-            <Button label="Renew my certificate" kind="soft" style={{ minHeight: 46 }} onPress={renew} />
+            <Button label="Renew my certificate" kind="soft" style={{ minHeight: 44 }} onPress={renew} />
           ) : (
             <Button
               label="Take it off my list"
               kind="soft"
-              style={{ minHeight: 46 }}
+              style={{ minHeight: 44 }}
               onPress={() => answer('decline')}
             />
           )}
@@ -666,7 +666,7 @@ function DayStrip({
               style={styles.caps}>
               {name}
             </Text>
-            <Text weight="bold" size={14} color={on ? colors.header : colors.white}>
+            <Text weight="bold" size={13} color={on ? colors.header : colors.white}>
               {day.getDate()}
             </Text>
             <View style={[styles.stripDot, busy && { backgroundColor: on ? colors.teal : colors.mint }]} />
@@ -788,7 +788,7 @@ const styles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     padding: 4,
-    marginTop: 18,
+    marginTop: 14,
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.18)',
     borderWidth: 1,
@@ -796,7 +796,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
   },
   // The light switch on the page: a soft grey track with a white pill, quieter than the one in the header.
   tabsLight: { marginTop: 0, borderRadius: 20, backgroundColor: 'rgba(11,59,60,0.06)', borderColor: 'transparent' },
-  tabLight: { minHeight: 50, borderRadius: 16, gap: 10 },
+  tabLight: { minHeight: 46, borderRadius: 16, gap: 8 },
   tabPillLight: {
     borderRadius: 16,
     backgroundColor: colors.white,
@@ -839,7 +839,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     gap: 3,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
@@ -859,7 +859,7 @@ const styles = StyleSheet.create({
   },
   stripDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'transparent' },
 
-  weekNav: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
+  weekNav: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 11 },
   weekArrow: {
     width: 44,
     height: 44,
@@ -874,29 +874,29 @@ const styles = StyleSheet.create({
   weekName: { flex: 1, alignItems: 'center' },
 
   dayTop: { gap: 2, marginTop: 2, marginBottom: 2 },
-  dayLine: { letterSpacing: -0.4, lineHeight: 23 },
+  dayLine: { letterSpacing: -0.4, lineHeight: 21 },
   center: { textAlign: 'center' },
   visit: {
-    padding: 16,
-    gap: 12,
+    padding: 13,
+    gap: 10,
     borderRadius: 24,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: FLOAT,
   },
-  visitTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  visitTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   visitRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   visitFoot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  free: { alignItems: 'center', gap: 4, paddingVertical: 18 },
+  free: { alignItems: 'center', gap: 4, paddingVertical: 15 },
   nextLink: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     minHeight: 40,
     marginTop: 10,
-    paddingLeft: 16,
-    paddingRight: 10,
+    paddingLeft: 13,
+    paddingRight: 8,
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: 'rgba(14,163,131,0.4)',
@@ -905,13 +905,13 @@ const styles = StyleSheet.create({
 
   how: {
     gap: 4,
-    padding: 16,
+    padding: 13,
     borderRadius: 24,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
     borderColor: 'rgba(14,163,131,0.22)',
   },
-  steps: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 12 },
+  steps: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 10 },
   step: { flex: 1, alignItems: 'center', gap: 2 },
   stepDot: {
     width: 26,
@@ -926,13 +926,13 @@ const styles = StyleSheet.create({
     width: 18,
     height: 2,
     borderRadius: 1,
-    marginTop: 12,
+    marginTop: 10,
     marginHorizontal: -9,
     backgroundColor: 'rgba(14,163,131,0.4)',
   },
-  ask: { gap: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  open: { padding: 16, gap: 12, borderRadius: 24 },
-  openTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  ask: { gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  open: { padding: 13, gap: 10, borderRadius: 24 },
+  openTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   openFacts: { gap: 7 },
   hide: {
     width: 44,
@@ -949,21 +949,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: colors.tealSoft,
   },
-  answers: { flexDirection: 'row', gap: 10 },
-  answerSide: { flex: 1, minHeight: 46 },
-  answerMain: { flex: 1.25, minHeight: 46 },
+  answers: { flexDirection: 'row', gap: 8 },
+  answerSide: { flex: 1, minHeight: 44 },
+  answerMain: { flex: 1.25, minHeight: 44 },
   result: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     borderRadius: 14,
     backgroundColor: colors.tealSoft,
   },
@@ -971,7 +971,7 @@ const styles = StyleSheet.create({
   resultBlock: { backgroundColor: tones.red.bg },
   meter: {
     gap: 8,
-    padding: 16,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -985,8 +985,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    minHeight: 48,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: 12,
     borderRadius: 24,
     borderWidth: 1.5,
     borderStyle: 'dashed',
@@ -995,7 +995,7 @@ const styles = StyleSheet.create({
   pay: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: 16,
     backgroundColor: colors.page,
   },
@@ -1026,7 +1026,7 @@ const styles = StyleSheet.create({
   markDone: { backgroundColor: colors.teal, borderColor: colors.teal },
   markNow: { backgroundColor: '#FEF6E7', borderColor: '#F0A64A' },
   moreButton: {
-    minHeight: 46,
+    minHeight: 44,
     borderRadius: 23,
     flexDirection: 'row',
     alignItems: 'center',

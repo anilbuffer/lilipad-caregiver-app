@@ -42,9 +42,9 @@ export function TimelineStep({ visit: v, last, onOpen }: { visit: Visit; last: b
       <Tap
         onPress={onOpen}
         accessibilityLabel={`${v.client}, ${formatRange(v)}, ${statusLabel[v.status]}`}
-        style={[styles.card, live && styles.cardLive, !last && { marginBottom: 12 }]}>
+        style={[styles.card, live && styles.cardLive, !last && { marginBottom: 10 }]}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="semibold" size={14} color={colors.text} numberOfLines={1}>
+          <Text weight="semibold" size={13} color={colors.text} numberOfLines={1}>
             {v.client}
           </Text>
           <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
@@ -76,9 +76,9 @@ export function TimelineStep({ visit: v, last, onOpen }: { visit: Visit; last: b
 const styles = StyleSheet.create({
   step: { flexDirection: 'row', alignItems: 'stretch' },
   // The hours and the status sit side by side, and the status drops under the hours on a narrow phone.
-  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 1, marginTop: 2 },
-  time: { width: 50, paddingTop: 16, alignItems: 'flex-end' },
-  rail: { width: 34, alignItems: 'center', paddingTop: 16 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 1, marginTop: 2 },
+  time: { width: 50, paddingTop: 13, alignItems: 'flex-end' },
+  rail: { width: 34, alignItems: 'center', paddingTop: 13 },
   mark: {
     width: 20,
     height: 20,
@@ -96,14 +96,14 @@ const styles = StyleSheet.create({
   railLine: { flex: 1, width: 2, borderRadius: 1, backgroundColor: '#DCE5E3', marginTop: 4, marginBottom: -12 },
   card: {
     flex: 1,
-    minHeight: 60,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     backgroundColor: colors.white,
     borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
     borderWidth: 1.5,
     borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: shadow.card,

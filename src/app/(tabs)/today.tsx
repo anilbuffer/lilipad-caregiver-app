@@ -3,6 +3,9 @@ import { useRouter } from 'expo-router';
 import {
   ArrowRight,
   ArrowUpRight,
+  BookOpen,
+  GraduationCap,
+  TriangleAlert,
   Car,
   CalendarX2,
   Check,
@@ -21,7 +24,7 @@ import {
 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, Group, LinkChip, ListRow, MiniBars, SectionLabel, TextBadge } from '@/components/List';
+import { Badge, Group, LinkChip, ListRow, MiniBars, SectionLabel, Sheet, TextBadge } from '@/components/List';
 import { CareArt } from '@/components/Art';
 import { CardArt } from '@/components/OnboardingArt';
 import { SyncPanel } from '@/components/Sync';
@@ -74,7 +77,21 @@ export default function Today() {
     updateVisit,
     restricted,
     visits,
+    credentials,
+    courses,
+    lessonsDone,
+    trainingReminded,
+    setTrainingReminded,
   } = useStore();
+  // Training that needs the caregiver: credentials that are out of date or running out and not
+  // yet sent in, then assigned courses that are not finished. Shown once after signing in.
+  const dueCreds = credentials.filter((c) => c.tone !== 'green' && !c.sent);
+  const dueCourses = courses.filter((c) => (lessonsDone[c.id] ?? 0) < c.lessons.length);
+  const remind = !trainingReminded && dueCreds.length + dueCourses.length > 0;
+  const openTraining = (params: { cred?: string; course?: string }) => {
+    setTrainingReminded(true);
+    router.navigate({ pathname: '/training', params });
+  };
   const now = useNowMinutes();
 
   const openVisit = (id: string) => router.navigate({ pathname: '/visit/[id]', params: { id } });
@@ -143,7 +160,7 @@ export default function Today() {
       {/* An out-of-date credential stops all work, so it comes before everything else. */}
       {restricted ? (
         <Tap
-          onPress={() => router.navigate('/training')}
+          onPress={() => router.navigate({ pathname: '/training', params: { cred: restricted.id } })}
           accessibilityLabel={`Restricted. Your ${restricted.name} certificate is out of date. Renew it`}
           style={styles.restricted}>
           <ShieldAlert size={20} color="#B91C1C" strokeWidth={2.2} />
@@ -172,7 +189,7 @@ export default function Today() {
       ) : (
         <View style={[styles.now, styles.rest]}>
           <CareArt size={120} />
-          <Text weight="bold" size={15} color={colors.text}>
+          <Text weight="bold" size={14} color={colors.text}>
             Nothing scheduled
           </Text>
           <Text size={type.body} color={colors.secondary} style={{ textAlign: 'center' }}>
@@ -288,6 +305,44 @@ export default function Today() {
           />
         </Group>
       ) : null}
+      {/* After signing in: the training that needs doing. Each row opens that one item. */}
+      <Sheet
+        open={remind}
+        onClose={() => setTrainingReminded(true)}
+        title="Training to take care of"
+        line={`${dueCreds.length + dueCourses.length} ${dueCreds.length + dueCourses.length === 1 ? 'item needs' : 'items need'} you`}
+        icon={GraduationCap}
+        tone={dueCreds.some((c) => c.expired) ? 'red' : 'amber'}>
+        {dueCreds.length ? (
+          <Group>
+            {dueCreds.map((c) => (
+              <ListRow
+                key={c.id}
+                left={<Badge icon={TriangleAlert} tone={c.tone} />}
+                title={c.name}
+                line={`${c.status} · ${c.detail}`}
+                label={`${c.name}, ${c.status}. Open it`}
+                onPress={() => openTraining({ cred: c.id })}
+              />
+            ))}
+          </Group>
+        ) : null}
+        {dueCourses.length ? (
+          <Group>
+            {dueCourses.map((c) => (
+              <ListRow
+                key={c.id}
+                left={<Badge icon={BookOpen} tone="purple" />}
+                title={c.title}
+                line={`${lessonsDone[c.id] ?? 0} of ${c.lessons.length} lessons · due ${formatShortDay(c.due)}`}
+                label={`${c.title}, pending. Open it`}
+                onPress={() => openTraining({ course: c.id })}
+              />
+            ))}
+          </Group>
+        ) : null}
+        <Button label="Not now" kind="soft" onPress={() => setTrainingReminded(true)} />
+      </Sheet>
     </Screen>
   );
 }
@@ -352,7 +407,7 @@ function NowCard({
               </View>
               <Text
                 weight="bold"
-                size={14}
+                size={12}
                 color={colors.text}
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -523,10 +578,10 @@ function WeekCard({ visits, today, now, onOpen }: { visits: Visit[]; today: Date
         {/* The headline number, then the two facts behind it. */}
         <View style={{ flex: 1 }}>
           <View style={styles.weekFigure}>
-            <Text weight="bold" size={26} color={colors.white} style={styles.weekNumber}>
+            <Text weight="bold" size={22} color={colors.white} style={styles.weekNumber}>
               {percent}
             </Text>
-            <Text weight="semibold" size={14} color={colors.mint}>
+            <Text weight="semibold" size={13} color={colors.mint}>
               %
             </Text>
           </View>
@@ -603,12 +658,12 @@ function Quick({
 }
 
 const styles = StyleSheet.create({
-  quick: { flexDirection: 'row', gap: 10 },
+  quick: { flexDirection: 'row', gap: 8 },
   quickItem: {
     flex: 1,
     alignItems: 'center',
     gap: 3,
-    paddingVertical: 14,
+    paddingVertical: 12,
     paddingHorizontal: 6,
     borderRadius: 22,
     backgroundColor: colors.white,
@@ -625,12 +680,12 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
-  tiles: { marginTop: 18 },
+  tiles: { marginTop: 14 },
   restricted: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 16,
+    gap: 10,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: '#FEF2F2',
     borderWidth: 1,
@@ -640,8 +695,8 @@ const styles = StyleSheet.create({
   now: {
     backgroundColor: colors.white,
     borderRadius: 26,
-    padding: 16,
-    gap: 14,
+    padding: 13,
+    gap: 11,
     borderWidth: 1.5,
     borderColor: 'rgba(11,59,60,0.06)',
     boxShadow: shadow.lift,
@@ -658,7 +713,7 @@ const styles = StyleSheet.create({
   ringMid: { top: -80, right: -80, width: 200, height: 200, borderRadius: 100 },
   ringSmall: { top: -50, right: -50, width: 124, height: 124, borderRadius: 62 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   overline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { letterSpacing: -0.4 },
   round: {
@@ -672,31 +727,31 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(14,163,131,0.22)',
     boxShadow: '0 4px 10px -4px rgba(11,59,60,0.18)',
   },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 8 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   travel: {
     height: 28,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 11,
+    paddingHorizontal: 9,
     borderRadius: 14,
     backgroundColor: colors.tealSoft,
   },
   rest: { alignItems: 'center', gap: 6, paddingVertical: 26 },
   track: { height: 5, borderRadius: 3, backgroundColor: colors.tealSoft, overflow: 'hidden' },
   trackFill: { height: 5, borderRadius: 3, backgroundColor: colors.teal },
-  actions: { flexDirection: 'row', gap: 10 },
-  side: { flex: 1, minHeight: 48 },
-  main: { flex: 1.25, minHeight: 48 },
+  actions: { flexDirection: 'row', gap: 8 },
+  side: { flex: 1, minHeight: 44 },
+  main: { flex: 1.25, minHeight: 44 },
 
   week: {
-    gap: 10,
+    gap: 8,
     backgroundColor: colors.header,
     borderRadius: 26,
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 16,
+    paddingHorizontal: 15,
+    paddingTop: 12,
+    paddingBottom: 13,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(94,224,181,0.22)',

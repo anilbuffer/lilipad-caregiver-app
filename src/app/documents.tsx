@@ -72,7 +72,7 @@ export default function Documents() {
   return (
     <Screen back eyebrow="My record" title="Documents" art="bloom" hero={hero}>
       <View style={styles.say}>
-        <Text weight="bold" size={16} color={colors.text} style={styles.sayLine}>
+        <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
           {toSign.length
             ? `${toSign.length} ${toSign.length === 1 ? 'form is' : 'forms are'} waiting for you.`
             : 'Your documents are all in order.'}
@@ -87,7 +87,7 @@ export default function Documents() {
           <View style={styles.dueTop}>
             <Badge icon={d.status === 'requested' ? Upload : FilePen} tone="amber" />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text weight="bold" size={14} color={colors.text} numberOfLines={2}>
+              <Text weight="bold" size={13} color={colors.text} numberOfLines={2}>
                 {d.name}
               </Text>
               <Text size={type.helper} color={colors.secondary}>
@@ -190,7 +190,7 @@ export default function Documents() {
               <Text weight="bold" size={type.body} color={colors.text}>
                 {doc.name}
               </Text>
-              <Text size={type.body} color={colors.body} style={{ lineHeight: 21 }}>
+              <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
                 {doc.about}
               </Text>
               <Text size={type.helper} color={colors.secondary}>
@@ -245,30 +245,30 @@ export default function Documents() {
 const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase', letterSpacing: 1.1 },
   center: { textAlign: 'center' },
-  tiles: { marginTop: 20 },
+  tiles: { marginTop: 16 },
   say: { gap: 2, marginTop: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 23 },
+  sayLine: { letterSpacing: -0.4, lineHeight: 21 },
   due: {
-    padding: 16,
-    gap: 12,
+    padding: 13,
+    gap: 10,
     borderRadius: 24,
     backgroundColor: colors.white,
     borderWidth: 1.5,
     borderColor: tones.amber.bg,
     boxShadow: FLOAT,
   },
-  dueTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dueTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dueFoot: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingTop: 10,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
   paper: {
     gap: 8,
-    padding: 16,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   },
   box: {
     ...noOutline,
-    minHeight: 48,
+    minHeight: 44,
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.text,
@@ -284,14 +284,14 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   done: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 16,
+    gap: 8,
+    padding: 13,
     borderRadius: 16,
     backgroundColor: colors.tealSoft,
   },

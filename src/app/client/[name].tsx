@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Navigation,
   Phone,
+  Pill,
   ShieldAlert,
   Siren,
   Stethoscope,
@@ -22,13 +23,14 @@ import {
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, FLOAT, Group, ListRow, SectionLabel } from '@/components/List';
+import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { PlanBody } from '@/components/PlanBody';
 import { Tabs } from '@/components/Tabs';
 import { Message, Screen, softWhite, Tap, Text } from '@/components/ui';
 import { Avatar, callNumber, openInMaps, Rise } from '@/components/visit';
 import { carePlans } from '@/data/carePlans';
 import { readsMedical, recordFor, type Person } from '@/data/clients';
+import { medList, medRole, type Medication } from '@/data/medications';
 import { formatDay, formatRange } from '@/data/mock';
 import { services, type ServiceLine, type Waiver } from '@/data/services';
 import { useStore } from '@/store';
@@ -53,6 +55,7 @@ export default function ClientRecordScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
   const { visits, role, today } = useStore();
   const [part, setPart] = useState<Part>('about');
+  const [med, setMed] = useState<Medication | null>(null);
 
   const mine = visits.filter((v) => v.client === name);
   if (!name || mine.length === 0) {
@@ -76,6 +79,8 @@ export default function ClientRecordScreen() {
   const phone = mine.find((v) => v.phone)?.phone;
   const next = mine.find((v) => v.day >= today && (v.status === 'scheduled' || v.status === 'in_progress'));
   const medical = readsMedical(role);
+  const meds = medList(name);
+  const may = medRole(!!services[role].meds);
 
   const hero = (
     <>
@@ -84,7 +89,7 @@ export default function ClientRecordScreen() {
           <Avatar name={name} size={64} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="bold" size={20} color={colors.white} style={{ letterSpacing: -0.4 }} numberOfLines={1}>
+          <Text weight="bold" size={18} color={colors.white} style={{ letterSpacing: -0.4 }} numberOfLines={1}>
             {name}
           </Text>
           <Text size={type.helper} color={softWhite}>
@@ -268,6 +273,45 @@ export default function ClientRecordScreen() {
             ))}
           </View>
 
+          {/* Every assigned caregiver sees the medication list: reminding needs it as much as giving. */}
+          <SectionLabel
+            right={
+              <Text weight="semibold" size={type.label} color={colors.secondary}>
+                {meds.length}
+              </Text>
+            }>
+            Medications
+          </SectionLabel>
+          <View style={styles.may}>
+            <Pill size={16} color={colors.tealDark} style={{ marginTop: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text weight="semibold" size={type.helper} color={colors.text}>
+                {may.title}
+              </Text>
+              <Text size={type.helper} color={colors.body}>
+                {may.line}
+              </Text>
+            </View>
+          </View>
+          {meds.length ? (
+            <Group>
+              {meds.map((m) => (
+                <ListRow
+                  key={m.name}
+                  left={<Badge icon={Pill} tone={m.times.length ? 'blue' : 'amber'} />}
+                  title={`${m.name} ${m.dose}`}
+                  line={`${m.purpose} · ${m.times.length ? m.times.join(', ') : 'When needed'}`}
+                  label={`${m.name} ${m.dose}, ${m.purpose}. Open details`}
+                  onPress={() => setMed(m)}
+                />
+              ))}
+            </Group>
+          ) : (
+            <Text size={type.body} color={colors.secondary}>
+              No medications are on the care plan.
+            </Text>
+          )}
+
           <SectionLabel>Medical information</SectionLabel>
           {medical ? (
             <View style={styles.card}>
@@ -282,21 +326,6 @@ export default function ClientRecordScreen() {
                   </Text>
                 </View>
               ))}
-              {plan?.medications?.length ? (
-                <>
-                  <Text size={type.label} color={colors.secondary} style={{ marginTop: 4 }}>
-                    Medications
-                  </Text>
-                  {plan.medications.map((m) => (
-                    <View key={m} style={styles.line}>
-                      <View style={styles.dot} />
-                      <Text size={type.body} color={colors.text} style={{ flex: 1 }}>
-                        {m}
-                      </Text>
-                    </View>
-                  ))}
-                </>
-              ) : null}
             </View>
           ) : (
             <View style={styles.locked}>
@@ -306,7 +335,7 @@ export default function ClientRecordScreen() {
                   Not shown for your role
                 </Text>
                 <Text size={type.helper} color={colors.secondary}>
-                  As a {services[role].name} caregiver you see precautions and allergies. Conditions and medications are
+                  As a {services[role].name} caregiver you see precautions, allergies and medications. Conditions are
                   for nurses. Ask the supervising nurse if you need to know more.
                 </Text>
               </View>
@@ -332,7 +361,49 @@ export default function ClientRecordScreen() {
           </Text>
         </Rise>
       ) : null}
+      <Sheet
+        open={!!med}
+        onClose={() => setMed(null)}
+        title={med ? `${med.name} ${med.dose}` : ''}
+        line={med?.purpose}
+        icon={Pill}
+        tone="blue">
+        {med ? (
+          <>
+            <View style={styles.card}>
+              <View style={styles.facts}>
+                <Fact label="Dose" value={med.dose} />
+                <Fact label="Form" value={med.form} />
+                <Fact label="How it is taken" value={med.route} />
+                <Fact label="When" value={med.times.length ? med.times.join(', ') : 'Only when needed'} />
+                <Fact label="Prescribed by" value={med.prescriber} />
+                <Fact label="For" value={med.purpose} />
+              </View>
+            </View>
+            {med.asNeeded ? <Note tone="amber" title="Only when needed" text={med.asNeeded} /> : null}
+            {med.instructions ? <Note tone="teal" title="How" text={med.instructions} /> : null}
+            {med.watch ? <Note tone="red" title="Tell the nurse if you see" text={med.watch} /> : null}
+            <Note tone="grey" title={may.title} text={may.line} />
+            <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
+              Demo: this medication is made up. It is not a medical record.
+            </Text>
+          </>
+        ) : null}
+      </Sheet>
     </Screen>
+  );
+}
+
+function Note({ tone, title, text }: { tone: 'amber' | 'teal' | 'red' | 'grey'; title: string; text: string }) {
+  return (
+    <View style={[styles.noteBox, { backgroundColor: tones[tone].bg }]}>
+      <Text weight="semibold" size={type.label} color={tones[tone].fg}>
+        {title}
+      </Text>
+      <Text size={type.body} color={colors.text}>
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -400,13 +471,13 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 16 },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 },
+  stack: { gap: 12 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 11, marginTop: 10 },
   ring: { padding: 3, borderRadius: 38, borderWidth: 2, borderColor: colors.mint },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   tag: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.mint },
   tagGlass: { backgroundColor: 'rgba(255,255,255,0.16)' },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
+  actions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
   action: { flex: 1, alignItems: 'center', gap: 6 },
   actionIcon: {
     width: 46,
@@ -423,21 +494,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     minHeight: 40,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 20,
     backgroundColor: colors.white,
     boxShadow: '0 1px 2px rgba(11,59,60,0.05)',
   },
   partOn: { backgroundColor: colors.header },
-  card: { padding: 16, gap: 12, borderRadius: 18, backgroundColor: colors.white, boxShadow: FLOAT },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  note: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 14, backgroundColor: colors.tealRow },
+  card: { padding: 13, gap: 10, borderRadius: 18, backgroundColor: colors.white, boxShadow: FLOAT },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  note: { flexDirection: 'row', gap: 8, padding: 10, borderRadius: 14, backgroundColor: colors.tealRow },
   wide: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    minHeight: 46,
+    minHeight: 44,
     borderRadius: 23,
     backgroundColor: '#DDF3EC',
   },
@@ -445,15 +516,17 @@ const styles = StyleSheet.create({
   facts: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    rowGap: 10,
-    paddingTop: 12,
+    rowGap: 8,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
   fact: { width: '50%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.white },
+  chip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.white },
   chipRed: { backgroundColor: tones.red.bg },
-  locked: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 18, backgroundColor: '#EEF3F1' },
+  may: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.tealSoft },
+  noteBox: { padding: 12, gap: 3, borderRadius: 16 },
+  locked: { flexDirection: 'row', gap: 10, padding: 13, borderRadius: 18, backgroundColor: '#EEF3F1' },
   callDot: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

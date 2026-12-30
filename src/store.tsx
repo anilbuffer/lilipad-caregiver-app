@@ -96,6 +96,9 @@ type Store = {
   setExpiredDemo: (on: boolean) => void;
   /** Sends a new certificate to the agency. Demo only: it is approved by itself after a moment. */
   sendCertificate: (id: string, fileName: string) => void;
+  /** True once the caregiver has seen (or closed) the training reminder shown after signing in. */
+  trainingReminded: boolean;
+  setTrainingReminded: (seen: boolean) => void;
   /** Courses the agency assigned, and how many lessons of each are done. */
   courses: Course[];
   lessonsDone: Record<string, number>;
@@ -329,6 +332,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [inReview]);
 
+  const [trainingReminded, setTrainingReminded] = useState(false);
   const courses = useMemo(() => buildCourses(today), [today]);
   const [lessonsDone, setLessonsDone] = useState<Record<string, number>>({ infection: 2 });
   const finishLesson = useCallback(
@@ -475,6 +479,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setExpiredDemo(false);
       setCertificates({});
       setLessonsDone({ infection: 2 });
+      setTrainingReminded(false);
       setSigned([]);
       setSubmitted({});
       setSentDocuments([]);
@@ -664,6 +669,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       expiredDemo,
       setExpiredDemo,
       sendCertificate,
+      trainingReminded,
+      setTrainingReminded,
       courses,
       lessonsDone,
       finishLesson,
@@ -733,6 +740,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     credentials,
     expiredDemo,
     sendCertificate,
+    trainingReminded,
     courses,
     lessonsDone,
     finishLesson,

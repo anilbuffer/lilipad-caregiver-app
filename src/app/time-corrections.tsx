@@ -86,7 +86,7 @@ function FixCard({ visit }: { visit: Visit }) {
           onBlur={() => setFocus(null)}
           style={[styles.input, focus === 'time' && styles.inputFocus]}
         />
-        <Label style={{ marginTop: 14 }}>Why was it missed?</Label>
+        <Label style={{ marginTop: 11 }}>Why was it missed?</Label>
         <TextInput
           value={reason}
           onChangeText={setReason}
@@ -103,7 +103,7 @@ function FixCard({ visit }: { visit: Visit }) {
           icon={Send}
           disabled={!ready}
           onPress={() => sendCorrection(visit.id, time.trim())}
-          style={{ marginTop: 16 }}
+          style={{ marginTop: 12 }}
         />
       </View>
     </Card>
@@ -125,8 +125,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.control,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
   inputFocus: { borderColor: colors.teal, boxShadow: '0 0 0 4px rgba(14,163,131,0.12)' },
   reason: { minHeight: 84, textAlignVertical: 'top' },

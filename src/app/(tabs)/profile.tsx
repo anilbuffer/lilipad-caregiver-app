@@ -110,7 +110,7 @@ export default function Profile() {
             <Avatar name={me.name} size={56} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text weight="bold" size={15} color={colors.text} style={{ letterSpacing: -0.3 }} numberOfLines={1}>
+            <Text weight="bold" size={14} color={colors.text} style={{ letterSpacing: -0.3 }} numberOfLines={1}>
               {me.name}
             </Text>
             <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
@@ -280,7 +280,7 @@ export default function Profile() {
         <Text weight="bold" size={12} color={colors.mint} style={styles.caps}>
           Help & support
         </Text>
-        <Text weight="bold" size={15} color={colors.white} style={{ letterSpacing: -0.3 }}>
+        <Text weight="bold" size={14} color={colors.white} style={{ letterSpacing: -0.3 }}>
           Need a hand?
         </Text>
         <Text size={type.helper} color={softWhite}>
@@ -316,7 +316,7 @@ export default function Profile() {
         style={styles.logout}
         pressedStyle={{ backgroundColor: tones.red.bg }}>
         <LogOut size={18} color={tones.red.fg} />
-        <Text weight="semibold" size={14} color={tones.red.fg} style={{ flex: 1 }}>
+        <Text weight="semibold" size={13} color={tones.red.fg} style={{ flex: 1 }}>
           Log out
         </Text>
         <GoChevrons color={tones.red.fg} size={14} still />
@@ -525,7 +525,7 @@ function Choices<T extends string>({
             accessibilityLabel={`${o.name}${o.line ? `, ${o.line}` : ''}`}
             style={[styles.choice, i > 0 && styles.choiceRule, on && styles.choiceOn, o.off && { opacity: 0.5 }]}>
             <View style={styles.choiceText}>
-              <Text weight="semibold" size={14} color={colors.text} style={styles.choiceName}>
+              <Text weight="semibold" size={13} color={colors.text} style={styles.choiceName}>
                 {o.name}
               </Text>
               {o.line && o.line !== o.name ? (
@@ -566,22 +566,22 @@ function Note({ children }: { children: string }) {
 
 const styles = StyleSheet.create({
   switches: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 18,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   switchRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  stack: { marginTop: 16, marginBottom: 6 },
+  stack: { marginTop: 12, marginBottom: 6 },
   who: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 11,
     backgroundColor: colors.white,
     borderRadius: 24,
-    padding: 16,
+    padding: 13,
     boxShadow: shadow.lift,
   },
   ring: { padding: 3, borderRadius: 32, backgroundColor: colors.tealSoft },
@@ -591,7 +591,7 @@ const styles = StyleSheet.create({
     gap: 6,
     maxWidth: '100%',
     marginTop: 5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
     backgroundColor: colors.header,
@@ -601,7 +601,7 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   help: {
     gap: 6,
-    padding: 16,
+    padding: 13,
     borderRadius: 26,
     overflow: 'hidden',
     backgroundColor: colors.header,
@@ -609,7 +609,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(94,224,181,0.22)',
     boxShadow: shadow.dark,
   },
-  helpRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  helpRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   helpCall: {
     flex: 1.5,
     height: 48,
@@ -642,10 +642,10 @@ const styles = StyleSheet.create({
   choice: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 52,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
   },
   choiceRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   choiceOn: { backgroundColor: colors.tealSoft },
@@ -673,11 +673,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logout: {
-    minHeight: 48,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
+    gap: 10,
+    paddingHorizontal: 16,
     borderRadius: 27,
     backgroundColor: colors.white,
     borderWidth: 1.5,

@@ -362,13 +362,13 @@ function GateRow({
 
 const styles = StyleSheet.create({
   gates: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 24,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  gate: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  gate: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   gateIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   gateAction: { alignSelf: 'flex-start', marginTop: 6 },
   gateMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
@@ -386,9 +386,9 @@ const styles = StyleSheet.create({
   check: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 50,
-    paddingHorizontal: 14,
+    gap: 10,
+    minHeight: 46,
+    paddingHorizontal: 12,
     borderRadius: 18,
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -417,12 +417,12 @@ const styles = StyleSheet.create({
   info: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 16,
+    gap: 8,
+    padding: 13,
     borderRadius: 18,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
     borderColor: 'rgba(14,163,131,0.22)',
   },
-  person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
 });

@@ -180,9 +180,9 @@ export function MapArt({ address, on }: { address: string; on: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  client: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  client: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13 },
   rows: { paddingHorizontal: space.card, paddingVertical: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingVertical: 8 },
   rowIcon: {
     width: 32,
     height: 32,
@@ -203,8 +203,8 @@ const styles = StyleSheet.create({
   status: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    padding: 16,
+    gap: 11,
+    padding: 13,
     borderRadius: 20,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     top: 12,
     right: 12,
     maxWidth: 170,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 14,
     backgroundColor: colors.white,
