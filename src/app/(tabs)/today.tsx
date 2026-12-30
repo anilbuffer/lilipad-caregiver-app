@@ -401,13 +401,13 @@ function NowCard({
             <View style={{ flex: 1, gap: 1 }}>
               <View style={styles.overline}>
                 {live ? <LiveDot color={colors.teal} /> : null}
-                <Text weight="bold" size={12} color={colors.tealDark} style={styles.caps} numberOfLines={1}>
+                <Text weight="semibold" size={10} color={colors.tealDark} style={styles.caps} numberOfLines={1}>
                   {live ? 'Happening now' : 'Up next'}
                 </Text>
               </View>
               <Text
                 weight="bold"
-                size={12}
+                size={16}
                 color={colors.text}
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -502,8 +502,11 @@ function Round({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string
 function Fact({ icon: Icon, text, strong }: { icon: LucideIcon; text: string; strong?: boolean }) {
   return (
     <View style={styles.fact}>
-      <Icon size={15} color={strong ? colors.tealDark : colors.secondary} strokeWidth={2.1} />
-      <Text weight={strong ? 'bold' : 'medium'} size={type.helper} color={strong ? colors.tealDark : colors.body}>
+      <Icon size={14} color={strong ? colors.tealDark : colors.secondary} strokeWidth={2.1} />
+      <Text
+        weight={strong ? 'semibold' : 'medium'}
+        size={strong ? type.helper : type.body}
+        color={strong ? colors.tealDark : colors.text}>
         {text}
       </Text>
     </View>
@@ -645,39 +648,42 @@ function Quick({
       style={[styles.quickItem, off && { opacity: 0.6 }]}
       pressedStyle={{ backgroundColor: colors.tealSoft }}>
       <View style={[styles.quickIcon, { backgroundColor: off ? colors.fill : warn ? '#FFFBEB' : colors.tealSoft }]}>
-        <Icon size={19} color={tint} strokeWidth={2.2} />
+        <Icon size={15} color={tint} strokeWidth={2.2} />
       </View>
-      <Text weight="bold" size={type.helper} color={off ? colors.secondary : colors.text} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text size={12} color={colors.secondary} numberOfLines={1}>
-        {line}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text weight="semibold" size={type.helper} color={off ? colors.secondary : colors.text} numberOfLines={1}>
+          {label}
+        </Text>
+        <Text size={type.label} color={colors.secondary} numberOfLines={1}>
+          {line}
+        </Text>
+      </View>
     </Tap>
   );
 }
 
 const styles = StyleSheet.create({
-  quick: { flexDirection: 'row', gap: 8 },
+  quick: { flexDirection: 'row', gap: 6 },
   quickItem: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingVertical: 12,
+    gap: 5,
+    minHeight: 46,
+    paddingVertical: 7,
     paddingHorizontal: 6,
-    borderRadius: 22,
+    borderRadius: 16,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: '0 8px 22px rgba(11,59,60,0.07)',
   },
   quickIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 15,
+    width: 24,
+    height: 24,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 3,
   },
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
   tiles: { marginTop: 14 },
@@ -715,7 +721,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   overline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { letterSpacing: -0.4 },
+  name: { letterSpacing: -0.3, lineHeight: 20 },
   round: {
     width: 38,
     height: 38,

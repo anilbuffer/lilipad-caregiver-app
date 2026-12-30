@@ -728,13 +728,7 @@ function Switch<T extends string>({
       ) : null}
       {options.map((o) => {
         const active = o.key === value;
-        const text = dark
-          ? active
-            ? colors.header
-            : 'rgba(255,255,255,0.86)'
-          : active
-            ? colors.header
-            : colors.secondary;
+        const text = dark ? (active ? colors.header : colors.white) : active ? colors.header : colors.secondary;
         const Icon = o.icon;
         // The count: quiet on the chosen side, mint on the other side when something is waiting.
         const loud = !!o.alert && !active;
@@ -767,7 +761,7 @@ function Switch<T extends string>({
                 </Text>
               </View>
             ) : (
-              <Text weight="semibold" size={dark ? type.body : type.helper} color={text}>
+              <Text weight={dark && active ? 'bold' : 'semibold'} size={dark ? type.body : type.helper} color={text}>
                 {o.label}
               </Text>
             )}
@@ -784,15 +778,17 @@ function Switch<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  // A two-part switch on the dark picture: the chosen week is a white pill on a glass track.
+  // A two-part switch on the dark picture: a raised frosted track, like the tiles on the other
+  // headers, with a white pill for the chosen side. It lifts off the picture instead of lying flat.
   tabs: {
     flexDirection: 'row',
     padding: 4,
-    marginTop: 14,
+    marginTop: 12,
     borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.18)',
+    backgroundColor: 'rgba(255,255,255,0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'rgba(255,255,255,0.34)',
+    boxShadow: '0 12px 28px rgba(4,27,28,0.3), inset 0 1px 0 rgba(255,255,255,0.22)',
   },
   tab: {
     flex: 1,
@@ -810,7 +806,7 @@ const styles = StyleSheet.create({
     left: 4,
     borderRadius: 999,
     backgroundColor: colors.white,
-    boxShadow: '0 6px 16px rgba(0,0,0,0.22)',
+    boxShadow: '0 6px 14px rgba(4,27,28,0.28), 0 1px 2px rgba(4,27,28,0.2), inset 0 -2px 0 rgba(14,163,131,0.14)',
   },
   // The light switch on the page: a soft grey track with a white pill, quieter than the one in the header.
   tabsLight: { marginTop: 0, borderRadius: 20, backgroundColor: 'rgba(11,59,60,0.06)', borderColor: 'transparent' },

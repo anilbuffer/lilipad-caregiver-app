@@ -434,7 +434,7 @@ export function Screen({
                 {title ? (
                   <Text
                     weight="bold"
-                    size={back ? 20 : 24}
+                    size={back ? 20 : 21}
                     color={colors.white}
                     style={back ? styles.heroTitle : styles.heroLargeTitle}
                     accessibilityRole="header"
@@ -445,7 +445,7 @@ export function Screen({
                 ) : null}
                 {intro ? (
                   <Text
-                    size={type.body}
+                    size={type.helper}
                     color={softWhite}
                     style={styles.heroIntro}
                     numberOfLines={2}
@@ -1070,7 +1070,7 @@ export const styles = StyleSheet.create({
   heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },
   heroTitle: { letterSpacing: -0.6, lineHeight: 24 },
   heroLargeTitle: { letterSpacing: -0.7, lineHeight: 25 },
-  heroIntro: { lineHeight: 18, marginTop: 2 },
+  heroIntro: { lineHeight: 16, marginTop: 1, opacity: 0.85 },
   glass: {
     backgroundColor: "rgba(255,255,255,0.15)",
     borderWidth: 1,
