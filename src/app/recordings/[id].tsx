@@ -38,7 +38,7 @@ export default function RecordingDetail() {
   const { me } = useStore();
   const { recordings, folders, change, give, dismiss } = useRecordings();
   const rec = recordings.find((r) => r.id === id);
-  const [tab, setTab] = useState<Tab>('summary');
+  const [picked, setTab] = useState<Tab>('summary');
   const [find, setFind] = useState('');
   const [fixing, setFixing] = useState<Line | null>(null);
   const [fixText, setFixText] = useState('');
@@ -66,6 +66,9 @@ export default function RecordingDetail() {
     );
 
   const own = rec.by === me.name;
+  // A screenshot taken by itself has no words, summary or to-dos: it is only its picture.
+  const still = rec.source === 'shot';
+  const tab: Tab = still ? 'shots' : picked;
   const shot = rec.shots.find((s) => s.at === shotAt) ?? null;
   const shotShared = shot?.sharedWith ?? [];
   const folder = folders.find((f) => f.id === rec.folder);
@@ -94,21 +97,23 @@ export default function RecordingDetail() {
   return (
     <Screen
       back
-      eyebrow={`${rec.when} · ${asLength(rec.seconds)} · by ${own ? 'you' : rec.by}`}
+      eyebrow={`${rec.when} · ${still ? 'Screenshot' : asLength(rec.seconds)} · by ${own ? 'you' : rec.by}`}
       title={rec.name}
       intro={rec.people.length ? `With ${rec.people.filter((p) => p !== me.name).join(', ') || 'you'}` : undefined}
       art="bloom"
       hero={hero}>
-      <Tabs<Tab>
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { key: 'summary', label: 'Summary', icon: Sparkles },
-          { key: 'words', label: 'Transcript', icon: FileText, count: rec.lines.length },
-          { key: 'todos', label: 'To-dos', icon: ListTodo, count: waiting.length },
-          { key: 'shots', label: 'Screenshots', icon: ImageIcon, count: rec.shots.length },
-        ]}
-      />
+      {still ? null : (
+        <Tabs<Tab>
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { key: 'summary', label: 'Summary', icon: Sparkles },
+            { key: 'words', label: 'Transcript', icon: FileText, count: rec.lines.length },
+            { key: 'todos', label: 'To-dos', icon: ListTodo, count: waiting.length },
+            { key: 'shots', label: 'Screenshots', icon: ImageIcon, count: rec.shots.length },
+          ]}
+        />
+      )}
 
       {tab === 'summary' ? (
         <View style={styles.card}>
@@ -276,7 +281,7 @@ export default function RecordingDetail() {
                 <CameraPreview name={rec.by} height={92} bare />
                 <View style={styles.thumbFoot}>
                   <Text weight="semibold" size={type.label} color={colors.tealDark}>
-                    {asClock(s.at)}
+                    {still ? rec.when : asClock(s.at)}
                   </Text>
                   <Text size={type.label} color={colors.secondary} numberOfLines={2}>
                     {s.caption}
@@ -296,7 +301,7 @@ export default function RecordingDetail() {
       <Sheet
         open={!!shot}
         onClose={() => setShot(null)}
-        title={shot ? `Screenshot at ${asClock(shot.at)}` : ''}
+        title={shot ? (still ? 'Screenshot' : `Screenshot at ${asClock(shot.at)}`) : ''}
         line={rec.name}
         icon={ImageIcon}>
         {shot ? (

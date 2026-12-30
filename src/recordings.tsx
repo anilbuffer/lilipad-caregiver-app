@@ -42,6 +42,8 @@ type Value = {
   liveLines: Line[];
   start: (r: { name: string; source: RecSource; people: string[] }) => void;
   togglePause: () => void;
+  /** Saves one picture by itself, with no recording. Returns its id. */
+  saveShot: (r: { name: string; people: string[] }) => string;
   /** Takes a screenshot of this moment. It is saved with the recording. */
   snap: () => void;
   /** Saves the recording with its transcript, summary and to-do suggestions. Returns its id. */
@@ -123,6 +125,31 @@ export function RecordingsProvider({ children }: { children: ReactNode }) {
     }, 500);
     return () => clearInterval(timer);
   }, [live, save]);
+
+  const saveShot = useCallback(
+    (r: { name: string; people: string[] }) => {
+      count.current += 1;
+      const id = `REC-${1041 + count.current}`;
+      const made: Recording = {
+        id,
+        name: r.name,
+        source: 'shot',
+        by: myName,
+        when: dayLabel(new Date()),
+        seconds: 0,
+        people: r.people,
+        lines: [],
+        shots: [{ at: 0, caption: r.name }],
+        summary: '',
+        points: [],
+        suggestions: [],
+        sharedWith: [],
+      };
+      setRecordings((all) => [made, ...all]);
+      return id;
+    },
+    [myName],
+  );
 
   const start = useCallback((r: { name: string; source: RecSource; people: string[] }) => {
     setElapsed(0);
@@ -228,6 +255,7 @@ export function RecordingsProvider({ children }: { children: ReactNode }) {
       liveLines: live ? heard(elapsed, myName, live.people) : [],
       start,
       togglePause,
+      saveShot,
       snap,
       stop,
       discard,
@@ -247,6 +275,7 @@ export function RecordingsProvider({ children }: { children: ReactNode }) {
       elapsed,
       start,
       togglePause,
+      saveShot,
       snap,
       stop,
       discard,

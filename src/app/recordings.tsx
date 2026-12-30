@@ -3,6 +3,7 @@ import {
   Circle,
   CircleCheck,
   Folder as FolderIcon,
+  Image as ImageIcon,
   FolderPlus,
   ListTodo,
   Lock,
@@ -57,9 +58,14 @@ export default function Recordings() {
     return (
       <ListRow
         key={r.id}
-        left={<Badge icon={Video} tone={r.by === me.name ? 'teal' : 'blue'} />}
+        left={
+          <Badge
+            icon={r.source === 'shot' ? ImageIcon : Video}
+            tone={r.source === 'shot' ? 'purple' : r.by === me.name ? 'teal' : 'blue'}
+          />
+        }
         title={r.name}
-        line={`${r.when} · ${asLength(r.seconds)}${r.by === me.name ? '' : ` · by ${r.by.split(/[ ,]/)[0]}`}${
+        line={`${r.when} · ${r.source === 'shot' ? 'Screenshot' : asLength(r.seconds)}${r.by === me.name ? '' : ` · by ${r.by.split(/[ ,]/)[0]}`}${
           f ? ` · ${f.name}` : ''
         }`}
         right={waiting ? <StatusTag label={`${waiting} to-do${waiting === 1 ? '' : 's'}`} tone="amber" /> : null}

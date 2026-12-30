@@ -2,12 +2,14 @@
 // Recordings of team meetings and training sessions. Nothing is really recorded in this demo:
 // the camera picture, the microphone level and the words "heard" are all simulated.
 
-export type RecSource = 'both' | 'screen' | 'camera';
+export type RecSource = 'both' | 'screen' | 'camera' | 'shot';
 
 export const sources: { key: RecSource; label: string; line: string; phone: boolean }[] = [
   { key: 'both', label: 'Screen + camera', line: 'On a computer only', phone: false },
   { key: 'screen', label: 'Screen', line: 'On a computer only', phone: false },
   { key: 'camera', label: 'Camera', line: 'Your camera and microphone', phone: true },
+  // One still picture, with no sound: saved, shared and filed the same way as a recording.
+  { key: 'shot', label: 'Screenshot', line: 'One picture, no sound', phone: true },
 ];
 
 /** People a recording can include, be shared with, or hand a to-do to. */
