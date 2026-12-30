@@ -1,13 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
 import {
   Ban,
   HandHeart,
   CalendarX2,
   History,
   TriangleAlert,
-  Camera,
   Siren,
   Car,
   Check,
@@ -87,7 +85,6 @@ import {
   statusTone,
   type BreakType,
   type HelpLevel,
-  type Incident,
   type IncidentSeverity,
   type TaskMark,
   type TaskStatus,
@@ -1609,17 +1606,7 @@ function GoalsCard({
   );
 }
 
-/** A change-in-condition or incident report: written here and sent once. */
-const INCIDENT_TYPES = [
-  'Fall',
-  'Injury',
-  'Medication error',
-  'Change in condition',
-  'Suspected abuse or neglect',
-  'Unsafe home',
-  'Caregiver injury',
-  'Other',
-];
+/** A change-in-condition or incident report: started here, written on its own screen. */
 const SEVERITIES: { key: IncidentSeverity; label: string; tone: Tone; line: string }[] = [
   { key: 'low', label: 'Low', tone: 'grey', line: 'Nobody was hurt. The office reviews it within the day.' },
   {
@@ -1643,7 +1630,6 @@ const SEVERITIES: { key: IncidentSeverity; label: string; tone: Tone; line: stri
 function IncidentCard({
   visit: v,
   hint,
-  onSave,
   fold,
 }: {
   visit: Visit;
@@ -1652,41 +1638,9 @@ function IncidentCard({
   onSave: (change: Partial<Visit>) => void;
   fold: Fold;
 }) {
-  const [kind, setKind] = useState('');
-  const [severity, setSeverity] = useState<IncidentSeverity | null>(null);
-  const [what, setWhat] = useState('');
-  const [did, setDid] = useState('');
-  const [told, setTold] = useState('');
-  const [photo, setPhoto] = useState<Incident['photo']>();
+  const router = useRouter();
   const sent = v.incident;
-  const ready = !!kind && !!severity && !!what.trim() && !!did.trim();
-  const level = SEVERITIES.find((s) => s.key === (sent?.severity ?? severity));
-
-  const addPhoto = async () => {
-    try {
-      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-      if (!picked.canceled && picked.assets[0])
-        setPhoto({ kind: 'photo', name: picked.assets[0].fileName ?? 'Photo', uri: picked.assets[0].uri });
-    } catch {
-      // The photo is optional; the report can still be sent without it.
-    }
-  };
-
-  const send = () => {
-    if (!severity) return;
-    const now = new Date();
-    onSave({
-      incident: {
-        type: kind,
-        severity,
-        what: what.trim(),
-        did: did.trim(),
-        told: told.trim(),
-        photo,
-        sentAt: formatTime(now.getHours() * 60 + now.getMinutes()),
-      },
-    });
-  };
+  const level = SEVERITIES.find((s) => s.key === sent?.severity);
 
   return (
     <Section
@@ -1753,129 +1707,20 @@ function IncidentCard({
         </>
       ) : (
         <>
-          <View style={styles.group2}>
-            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-              What kind?
-            </Text>
-            <View style={styles.adls} accessibilityRole="radiogroup">
-              {INCIDENT_TYPES.map((name) => {
-                const on = kind === name;
-                return (
-                  <Tap
-                    key={name}
-                    onPress={() => setKind(on ? '' : name)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: on }}
-                    style={[styles.incType, on && styles.incTypeOn]}>
-                    <Text weight={on ? 'bold' : 'medium'} size={type.helper} color={on ? colors.white : colors.body}>
-                      {name}
-                    </Text>
-                  </Tap>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={styles.group2}>
-            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-              How serious?
-            </Text>
-            <View style={styles.tkChips} accessibilityRole="radiogroup">
-              {SEVERITIES.map((s) => {
-                const on = severity === s.key;
-                return (
-                  <Tap
-                    key={s.key}
-                    onPress={() => setSeverity(s.key)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={`${s.label}. ${s.line}`}
-                    style={[
-                      styles.tkChip,
-                      on && { backgroundColor: tones[s.tone].bg, borderColor: tones[s.tone].edge },
-                    ]}>
-                    <Text
-                      weight={on ? 'bold' : 'medium'}
-                      size={type.helper}
-                      color={on ? tones[s.tone].fg : colors.body}>
-                      {s.label}
-                    </Text>
-                  </Tap>
-                );
-              })}
-            </View>
-            {level ? (
-              <Text size={type.helper} color={tones[level.tone].fg}>
-                {level.line}
-              </Text>
-            ) : null}
-          </View>
-
-          <View style={styles.group2}>
-            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-              What happened?
-            </Text>
-            <Box
-              value={what}
-              onChangeText={setWhat}
-              multiline
-              placeholder="Write what you saw, not guesses…"
-              accessibilityLabel="What happened"
-              style={styles.note}
-            />
-            {hint ? (
-              <Text size={type.label} color={colors.secondary}>
-                {hint}
-              </Text>
-            ) : null}
-          </View>
-
-          <View style={styles.group2}>
-            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-              What did you do?
-            </Text>
-            <Box
-              value={did}
-              onChangeText={setDid}
-              multiline
-              placeholder="For example: helped him up, applied ice…"
-              accessibilityLabel="What you did"
-              style={styles.note}
-            />
-          </View>
-
-          <View style={styles.group2}>
-            <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-              Who did you tell? (optional)
-            </Text>
-            <Box
-              value={told}
-              onChangeText={setTold}
-              placeholder="For example: supervisor at 10:50 AM"
-              accessibilityLabel="Who you told"
-            />
-          </View>
-
-          <Tap
-            onPress={photo ? () => setPhoto(undefined) : addPhoto}
-            accessibilityLabel={photo ? 'Remove the photo' : 'Add a photo'}
-            style={styles.incPhoto}
-            pressedStyle={{ backgroundColor: colors.tealSoft }}>
-            <Camera size={17} color={colors.tealDark} />
-            <Text weight="semibold" size={type.helper} color={colors.tealDark} style={{ flex: 1 }}>
-              {photo ? 'Photo added. Tap to remove' : 'Add a photo (optional)'}
-            </Text>
-            <Text size={type.label} color={colors.secondary}>
-              If your agency allows
-            </Text>
-          </Tap>
-
-          <Button label="Send report" kind="danger" disabled={!ready} onPress={send} />
-          <Text size={type.label} color={colors.secondary} style={{ textAlign: 'center' }}>
-            {ready
-              ? 'Once sent, the report cannot be changed.'
-              : 'Choose the kind and how serious, then say what happened and what you did.'}
+          <Text size={type.helper} color={colors.body}>
+            Four short steps: what happened, when and where, the details, then who is told and what happens next.
           </Text>
+          {hint ? (
+            <Text size={type.label} color={colors.secondary}>
+              {hint}
+            </Text>
+          ) : null}
+          <Button
+            label="Start the report"
+            kind="danger"
+            go
+            onPress={() => router.navigate({ pathname: '/incident', params: { visit: v.id } })}
+          />
         </>
       )}
     </Section>

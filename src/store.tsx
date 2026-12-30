@@ -1,5 +1,8 @@
 import { useNetworkState } from 'expo-network';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import { reviewer, type NoteRecord } from '@/data/assistant';
+import type { IncidentReport } from '@/data/incident';
 
 import {
   addDays,
@@ -35,7 +38,9 @@ import {
   buildCourses,
   buildDocs,
   buildPay,
+  buildPayQueries,
   type Course,
+  type PayQuery,
   type NotifyTopic,
   type PayStub,
   type WorkDoc,
@@ -99,6 +104,15 @@ type Store = {
   trainingHours: number;
   /** Pay periods, newest first. The first one is still open. */
   pay: PayStub[];
+  /** Questions raised with payroll, newest first: pay discrepancies and hours corrections. */
+  payQueries: PayQuery[];
+  askPayroll: (ask: Omit<PayQuery, 'id' | 'status' | 'sentOn'>) => PayQuery;
+  /** Where each visit note is with the supervising nurse, and its audit trail, by visit id. */
+  noteRecords: Record<string, NoteRecord>;
+  /** Keeps the note without sending it. */
+  saveDraft: (id: string, text: string) => void;
+  /** Sends the note to the supervising nurse. A returned note is sent again the same way. */
+  submitNote: (id: string, text: string) => void;
   /** The caregiver's papers with the agency, with anything signed here marked signed. */
   documents: WorkDoc[];
   signDocument: (id: string) => void;
@@ -115,6 +129,9 @@ type Store = {
   sendChat: (to: ChatId, text: string) => void;
   openChat: (id: ChatId) => void;
   issues: Issue[];
+  /** Incident reports the caregiver has sent. Each is locked once sent. */
+  incidents: IncidentReport[];
+  reportIncident: (report: Omit<IncidentReport, 'id' | 'sentAt'>) => IncidentReport;
   reportIssue: (issue: Omit<Issue, 'id' | 'sentAt'>) => void;
   changeRequests: ChangeRequest[];
   askChange: (ask: Omit<ChangeRequest, 'id' | 'sentAt'>) => void;
@@ -164,13 +181,77 @@ type Store = {
   sendCorrection: (id: string, clockOut: string) => void;
 };
 
+const stamp = (d: Date) => `${formatShortDay(d)} · ${formatClock(d)}`;
+
+/**
+ * Demo only: gives two finished visits a note that has already been through review, so the notes
+ * screens show a returned note with the nurse's feedback and an approved one with its history.
+ */
+function seedNotes(visits: Visit[]): { visits: Visit[]; records: Record<string, NoteRecord> } {
+  const today = startOfDay(new Date());
+  const done = visits.filter(
+    (v) => v.day < today && !v.needsNote && (v.status === 'evv_verified' || v.status === 'logged'),
+  );
+  const [returned, approved] = [done[done.length - 1], done[done.length - 2]];
+  const records: Record<string, NoteRecord> = {};
+  const notes: Record<string, string> = {};
+  const first = (v: Visit) => v.client.split(' ')[0];
+  if (returned) {
+    const day = formatShortDay(returned.day);
+    notes[returned.id] =
+      `Care given: Helped ${first(returned)} with the morning routine.\nMeals and fluids: ${first(returned)} ate lunch.\nMood: ${first(returned)} was in a good mood.`;
+    records[returned.id] = {
+      status: 'returned',
+      feedback: {
+        from: reviewer,
+        text: `Please add how much of the lunch ${first(returned)} ate, and say which parts of the morning routine you helped with.`,
+        at: `${formatShortDay(addDays(returned.day, 1))} · 9:12 AM`,
+      },
+      history: [
+        {
+          at: `${day} · 4:02 PM`,
+          who: 'You',
+          action: 'Saved a draft',
+          text: `Helped ${first(returned)} with the morning routine.`,
+        },
+        { at: `${day} · 4:10 PM`, who: 'You', action: 'Submitted for review', text: notes[returned.id] },
+        {
+          at: `${formatShortDay(addDays(returned.day, 1))} · 9:12 AM`,
+          who: reviewer,
+          action: 'Returned with feedback',
+        },
+      ],
+    };
+  }
+  if (approved) {
+    const day = formatShortDay(approved.day);
+    notes[approved.id] =
+      `Care given: Helped ${first(approved)} with a shower and getting dressed, using the gait belt for each transfer.\nMeals and fluids: ${first(approved)} ate about three quarters of breakfast and drank two cups of water.\nMood: ${first(approved)} was alert and talkative.\nFollow-up: None needed.`;
+    records[approved.id] = {
+      status: 'approved',
+      feedback: {
+        from: reviewer,
+        text: 'Clear and complete. Thank you.',
+        at: `${formatShortDay(addDays(approved.day, 1))} · 8:40 AM`,
+      },
+      history: [
+        { at: `${day} · 12:06 PM`, who: 'You', action: 'Submitted for review', text: notes[approved.id] },
+        { at: `${formatShortDay(addDays(approved.day, 1))} · 8:40 AM`, who: reviewer, action: 'Reviewed and approved' },
+      ],
+    };
+  }
+  return { visits: visits.map((v) => (notes[v.id] ? { ...v, note: notes[v.id] } : v)), records };
+}
+
 const Ctx = createContext<Store | null>(null);
 
 /** In-memory demo state: it resets when the app restarts. */
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [today] = useState(() => startOfDay(new Date()));
   const [role, setRoleNow] = useState<ServiceLine>('CFC');
-  const [visits, setVisits] = useState(() => buildVisits(today));
+  const [seed] = useState(() => seedNotes(buildVisits(today)));
+  const [visits, setVisits] = useState(seed.visits);
+  const [noteRecords, setNoteRecords] = useState(seed.records);
 
   // Unknown counts as online, so the app does not flash "offline" while the phone is still answering.
   const online = useNetworkState().isConnected !== false;
@@ -264,6 +345,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const pay = useMemo(() => buildPay(today, role), [today, role]);
+  const [payQueries, setPayQueries] = useState<PayQuery[]>(() => buildPayQueries(today, buildPay(today, 'CFC')));
+  const payCount = useRef(0);
+  const askPayroll = useCallback(
+    (ask: Omit<PayQuery, 'id' | 'status' | 'sentOn'>) => {
+      payCount.current += 1;
+      const made: PayQuery = {
+        ...ask,
+        id: `PQ-${3107 + payCount.current}`,
+        status: 'sent',
+        sentOn: formatShortDay(today),
+      };
+      setPayQueries((list) => [made, ...list]);
+      return made;
+    },
+    [today],
+  );
+  // Demo only: nobody is in the payroll office, so a new question moves to "in review" by itself.
+  const justSent = payQueries.some((q) => q.status === 'sent');
+  useEffect(() => {
+    if (!justSent) return;
+    const timer = setTimeout(
+      () => setPayQueries((list) => list.map((q) => (q.status === 'sent' ? { ...q, status: 'review' } : q))),
+      5000,
+    );
+    return () => clearTimeout(timer);
+  }, [justSent]);
   const [signed, setSigned] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState<Record<string, string>>({});
   const documents = useMemo(
@@ -307,6 +414,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setIssues((list) => [{ ...issue, id: `ISS-${1042 + list.length}`, sentAt: formatClock(new Date()) }, ...list]),
     [],
   );
+  const [incidents, setIncidents] = useState<IncidentReport[]>([]);
+  const incidentCount = useRef(0);
+  const reportIncident = useCallback((report: Omit<IncidentReport, 'id' | 'sentAt'>) => {
+    incidentCount.current += 1;
+    const made = { ...report, id: `INC-${2050 + incidentCount.current}`, sentAt: formatClock(new Date()) };
+    setIncidents((list) => [made, ...list]);
+    return made;
+  }, []);
   const [changeRequests, setChangeRequests] = useState<ChangeRequest[]>([]);
   const askChange = useCallback(
     (ask: Omit<ChangeRequest, 'id' | 'sentAt'>) =>
@@ -340,7 +455,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setRole = useCallback(
     (next: ServiceLine) => {
       setRoleNow(next);
-      setVisits(buildVisits(today, new Date(), next));
+      const fresh = seedNotes(buildVisits(today, new Date(), next));
+      setVisits(fresh.visits);
+      setNoteRecords(fresh.records);
+      setPayQueries(buildPayQueries(today, buildPay(today, next)));
+      setIncidents([]);
+      setReadMessages([]);
       setAllOpen(buildOpenVisits(today, next));
       setRequested([]);
       setAssigned([]);
@@ -448,6 +568,60 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const saveNote = useCallback((id: string) => patch(id, { needsNote: false }), [patch]);
 
+  const logNote = useCallback(
+    (id: string, status: NoteRecord['status'], action: string, text: string) =>
+      setNoteRecords((all) => ({
+        ...all,
+        [id]: {
+          ...all[id],
+          status,
+          history: [...(all[id]?.history ?? []), { at: stamp(new Date()), who: 'You', action, text }],
+        },
+      })),
+    [],
+  );
+  const saveDraft = useCallback(
+    (id: string, text: string) => {
+      patch(id, { note: text });
+      // A returned note stays returned until it is sent again.
+      logNote(id, noteRecords[id]?.status === 'returned' ? 'returned' : 'draft', 'Saved a draft', text);
+    },
+    [patch, logNote, noteRecords],
+  );
+  const submitNote = useCallback(
+    (id: string, text: string) => {
+      const again = (noteRecords[id]?.history ?? []).some(
+        (e) => e.action.startsWith('Submitted') || e.action.startsWith('Resubmitted'),
+      );
+      patch(id, { note: text, needsNote: false });
+      logNote(id, 'submitted', again ? 'Resubmitted after changes' : 'Submitted for review', text);
+    },
+    [patch, logNote, noteRecords],
+  );
+  // Demo only: no nurse is on the other end, so a submitted note is approved after a moment.
+  const inNoteReview = Object.entries(noteRecords).find(([, r]) => r.status === 'submitted')?.[0];
+  useEffect(() => {
+    if (!inNoteReview) return;
+    const timer = setTimeout(
+      () =>
+        setNoteRecords((all) => {
+          const r = all[inNoteReview];
+          if (!r || r.status !== 'submitted') return all;
+          const at = stamp(new Date());
+          return {
+            ...all,
+            [inNoteReview]: {
+              status: 'approved',
+              feedback: { from: reviewer, text: 'Clear and complete. Thank you.', at },
+              history: [...r.history, { at, who: reviewer, action: 'Reviewed and approved' }],
+            },
+          };
+        }),
+      8000,
+    );
+    return () => clearTimeout(timer);
+  }, [inNoteReview]);
+
   const sendCorrection = useCallback(
     (id: string, time: string) => patch(id, { status: 'correction_pending', clockOut: time }),
     [patch],
@@ -494,6 +668,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       finishLesson,
       trainingHours,
       pay,
+      payQueries,
+      askPayroll,
+      noteRecords,
+      saveDraft,
+      submitNote,
       documents,
       signDocument,
       submitDocument,
@@ -505,6 +684,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       openChat,
       issues,
       reportIssue,
+      incidents,
+      reportIncident,
       changeRequests,
       askChange,
       notify,
@@ -556,6 +737,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     finishLesson,
     trainingHours,
     pay,
+    payQueries,
+    askPayroll,
+    noteRecords,
+    saveDraft,
+    submitNote,
     documents,
     signDocument,
     submitDocument,
@@ -567,6 +753,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     openChat,
     issues,
     reportIssue,
+    incidents,
+    reportIncident,
     changeRequests,
     askChange,
     notify,

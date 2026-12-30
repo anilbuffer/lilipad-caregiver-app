@@ -169,7 +169,8 @@ export const emergencyContacts: { name: string; line: string; phone: string; urg
 /** The alerts important enough to also send as a push notification or a text message. */
 export const criticalAlerts = [
   'A visit was added, moved or cancelled',
-  'You are late to clock in or out',
+  'You are late to clock in or out, or a clock time is missing',
+  'An incident report needs your answer',
   'A credential is about to expire',
   'An urgent message from your supervisor',
 ];

@@ -72,7 +72,20 @@ export type PayStub = {
   mileage: number;
   deductions: { label: string; amount: number }[];
   net: number;
+  /** Hours (or days) worked in each of the period's two weeks. */
+  weeks: [number, number];
+  /** Hours over 40 in a week, paid at time and a half. Always 0 for a daily rate. */
+  overtime: number;
+  overtimePay: number;
+  /** The statement's number, for example "PS-2612-03". */
+  statement: string;
+  /** How it is paid. */
+  method: string;
 };
+
+/** Hours over this many in one week are overtime. */
+export const OVERTIME_AFTER = 40;
+export const OVERTIME_RATE = 1.5;
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -81,12 +94,29 @@ export function buildPay(today: Date, line: ServiceLine): PayStub[] {
   const { rate, unit } = PAY[line];
   // Periods run Monday to Sunday, two weeks long; this one began last Monday.
   const start = addDays(startOfWeek(today), -7);
-  const worked = unit === 'day' ? [10, 14, 14, 14] : [34, 72, 76.5, 68];
+  const byWeek: [number, number][] =
+    unit === 'day'
+      ? [
+          [7, 3],
+          [7, 7],
+          [7, 7],
+          [7, 7],
+        ]
+      : [
+          [34, 0],
+          [38, 34],
+          [42.5, 34],
+          [36, 32],
+        ];
   const driven = [18, 42, 38, 51];
-  return worked.map((units, i) => {
+  return byWeek.map((weeks, i) => {
+    const units = weeks[0] + weeks[1];
     const from = addDays(start, -14 * i);
     const to = addDays(from, 13);
-    const gross = cents(units * rate);
+    // Hours over 40 in a week earn half as much again. A daily rate has no overtime.
+    const overtime = unit === 'day' ? 0 : weeks.reduce((sum, w) => sum + Math.max(0, w - OVERTIME_AFTER), 0);
+    const overtimePay = cents(overtime * rate * (OVERTIME_RATE - 1));
+    const gross = cents(units * rate + overtimePay);
     const mileage = cents(driven[i] * MILE_RATE);
     const deductions = TAXES.map((t) => ({ label: t.label, amount: cents(gross * t.share) }));
     const net = cents(gross + mileage - deductions.reduce((sum, d) => sum + d.amount, 0));
@@ -104,9 +134,81 @@ export function buildPay(today: Date, line: ServiceLine): PayStub[] {
       mileage,
       deductions,
       net,
+      weeks,
+      overtime,
+      overtimePay,
+      statement: `PS-${String(to.getFullYear()).slice(2)}${String(to.getMonth() + 1).padStart(2, '0')}-0${4 - i}`,
+      method: 'Direct deposit · account ending 4821',
     };
   });
 }
+
+/** sent: just sent. review: payroll is looking at it. answered: payroll wrote back. */
+export type PayQueryStatus = 'sent' | 'review' | 'answered';
+/** A question the caregiver raised with payroll: a wrong amount, or hours that need correcting. */
+export type PayQuery = {
+  /** For example "PQ-3108". */
+  id: string;
+  kind: 'Pay discrepancy' | 'Hours correction';
+  /** The pay period it is about, for example "Dec 14 – Dec 27". */
+  period: string;
+  /** What is wrong, as one of the set choices. */
+  about: string;
+  text: string;
+  /** For an hours correction: what was recorded and what was really worked. */
+  recorded?: number;
+  worked?: number;
+  day?: string;
+  status: PayQueryStatus;
+  sentOn: string;
+  answer?: string;
+};
+export const discrepancyKinds = [
+  'Missing hours',
+  'Wrong pay rate',
+  'Missing mileage',
+  'Overtime not paid',
+  'A deduction looks wrong',
+  'Other',
+];
+export const correctionReasons = [
+  'Forgot to clock out',
+  'Forgot to clock in',
+  'Stayed later than scheduled',
+  'The app had no signal',
+  'Other',
+];
+
+/** Two older questions, so the list shows how one moves from sent to answered. */
+export function buildPayQueries(today: Date, stubs: PayStub[]): PayQuery[] {
+  const label = (p: PayStub) => `${shortDay(p.from)} – ${shortDay(p.to)}`;
+  return [
+    {
+      id: 'PQ-3107',
+      kind: 'Hours correction',
+      period: label(stubs[0]),
+      about: 'Stayed later than scheduled',
+      text: 'The client needed help after a late lunch, so I stayed 30 minutes longer.',
+      recorded: 4,
+      worked: 4.5,
+      day: shortDay(addDays(today, -4)),
+      status: 'review',
+      sentOn: shortDay(addDays(today, -3)),
+    },
+    {
+      id: 'PQ-3094',
+      kind: 'Pay discrepancy',
+      period: label(stubs[1]),
+      about: 'Missing mileage',
+      text: 'The drive between my two visits on the second Tuesday is not on the statement.',
+      status: 'answered',
+      sentOn: shortDay(addDays(today, -12)),
+      answer: 'You are right. 12 miles were added and will be on your next statement.',
+    },
+  ];
+}
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shortDay = (d: Date) => `${MONTH[d.getMonth()]} ${d.getDate()}`;
 
 /**
  * to_sign: a form waiting for the caregiver's signature. requested: a paper the agency asked the
@@ -126,8 +228,12 @@ export function employment(line: ServiceLine) {
 /** The kinds of notification a caregiver may switch on or off. Critical alerts are separate. */
 export const notifyTopics = [
   { key: 'visits', title: 'Visit reminders', line: 'Before a visit starts and ends' },
-  { key: 'schedule', title: 'Schedule changes', line: 'A visit is added, moved or cancelled' },
+  { key: 'schedule', title: 'New shifts and schedule changes', line: 'A visit is assigned, moved or cancelled' },
+  { key: 'missed', title: 'Missed clock in or out', line: 'You are late, or a time is missing' },
+  { key: 'notes', title: 'Documentation reminders', line: 'A visit note or log is still to write' },
+  { key: 'incidents', title: 'Incident follow-ups', line: 'Someone answered or asked about a report' },
   { key: 'messages', title: 'Messages', line: 'From the office and your supervisor' },
+  { key: 'news', title: 'Company announcements', line: 'News for every caregiver' },
   { key: 'records', title: 'Credentials and documents', line: 'Something is due or about to expire' },
   { key: 'pay', title: 'Pay', line: 'A new pay stub is ready' },
 ] as const;

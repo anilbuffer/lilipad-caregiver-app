@@ -1,42 +1,62 @@
 import { useRouter } from 'expo-router';
-import { Award, BellRing, CalendarPlus, Clock, Mail, PartyPopper, type LucideIcon } from 'lucide-react-native';
+import {
+  Award,
+  BellRing,
+  CalendarClock,
+  CalendarPlus,
+  Clock,
+  Mail,
+  Megaphone,
+  MessageSquareText,
+  NotebookPen,
+  PartyPopper,
+  Siren,
+  Smartphone,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAlerts, type Alert, type AlertKind } from '@/alerts';
 import { Badge, FLOAT, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { FadeIn, GlassTile, Message, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
+import { Button, FadeIn, GlassTile, Message, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
 import { useStore } from '@/store';
 import { colors, noOutline, tones, type } from '@/theme';
 
 type Filter = 'all' | AlertKind;
 
 const kinds: { id: AlertKind; label: string; title: string; icon: LucideIcon }[] = [
-  { id: 'clock', label: 'Clock', title: 'Clock in and out', icon: Clock },
+  { id: 'clock', label: 'Reminders', title: 'Visit reminders and missed clock times', icon: Clock },
+  { id: 'schedule', label: 'Schedule', title: 'New shifts and schedule changes', icon: CalendarClock },
+  { id: 'notes', label: 'Notes', title: 'Documentation to finish', icon: NotebookPen },
   { id: 'cert', label: 'Credentials', title: 'Certifications and evaluations', icon: Award },
   { id: 'open', label: 'Open visits', title: 'Open visits', icon: CalendarPlus },
+  { id: 'incident', label: 'Incidents', title: 'Incident follow-ups', icon: Siren },
+  { id: 'news', label: 'News', title: 'Company announcements', icon: Megaphone },
   { id: 'message', label: 'Messages', title: 'Messages from the office', icon: Mail },
 ];
 
 /**
- * Everything that needs the caregiver's attention, in four kinds: late clock times, credentials and
- * evaluations to renew, open visits, and messages from the agency's office.
+ * Every notification, by kind: visit reminders and missed clock times, new shifts and schedule
+ * changes, documentation to finish, credentials to renew, open visits, incident follow-ups,
+ * company announcements and messages from the agency's office.
  */
 export default function Alerts() {
   const router = useRouter();
   const { alerts, badge } = useAlerts();
-  const { readMessage } = useStore();
+  const { readMessage, notify } = useStore();
+  // How a critical alert reaches the caregiver besides this list.
+  const sentBy = [notify.push ? 'push' : null, notify.sms ? 'text message' : null].filter(Boolean).join(' and ');
   const [filter, setFilter] = useState<Filter>('all');
   const [reading, setReading] = useState<Alert | null>(null);
 
   function open(a: Alert) {
-    if (a.kind === 'message') {
-      // Opening a message marks it as read.
-      readMessage(a.id);
-      return setReading(a);
-    }
+    // Opening an alert marks it as read. One with its own text is read in place.
+    if (a.unread) readMessage(a.id);
+    if (a.body) return setReading(a);
     if (!a.go) return;
-    if (a.go.to === 'visit') router.navigate({ pathname: '/visit/[id]', params: { id: a.go.id } });
+    if (a.go.to === 'note') router.navigate({ pathname: '/visit-notes/[id]', params: { id: a.go.id } });
+    else if (a.go.to === 'visit') router.navigate({ pathname: '/visit/[id]', params: { id: a.go.id } });
     else if (a.go.to === 'fix') router.navigate('/time-corrections');
     else if (a.go.to === 'training') router.navigate('/training');
     else if (a.go.to === 'documents') router.navigate('/documents');
@@ -115,7 +135,13 @@ export default function Alerts() {
             </Text>
           </View>
           {needs.map((a) => (
-            <NeedCard key={a.id} alert={a} icon={kinds.find((k) => k.id === a.kind)!.icon} onOpen={() => open(a)} />
+            <NeedCard
+              key={a.id}
+              alert={a}
+              icon={kinds.find((k) => k.id === a.kind)!.icon}
+              sentBy={a.critical ? sentBy : ''}
+              onOpen={() => open(a)}
+            />
           ))}
         </FadeIn>
       ) : null}
@@ -160,17 +186,27 @@ export default function Alerts() {
       })}
 
       <Text size={type.label} color={colors.empty} style={styles.foot}>
-        Demo: alerts show inside the app only. Push notifications and real office messages are not connected yet.
+        Demo: alerts show inside the app only. Push notifications, text messages and real office messages are not
+        connected yet.
       </Text>
 
-      <MessageSheet message={reading} onClose={() => setReading(null)} />
+      <MessageSheet
+        message={reading}
+        sentBy={reading?.critical ? sentBy : ''}
+        onClose={() => setReading(null)}
+        onReply={() => {
+          setReading(null);
+          router.navigate({ pathname: '/chat/[id]', params: { id: 'supervisor' } });
+        }}
+      />
     </Screen>
   );
 }
 
 /** What the button on an alert that needs doing says. */
 function actionFor(a: Alert) {
-  if (a.kind === 'message') return 'Read';
+  if (a.body) return 'Read';
+  if (a.go?.to === 'note') return a.title.startsWith('Note returned') ? 'Fix note' : 'Write note';
   if (a.go?.to === 'fix') return 'Fix time';
   if (a.go?.to === 'visit') return 'Open visit';
   if (a.go?.to === 'training') return 'Renew';
@@ -179,7 +215,17 @@ function actionFor(a: Alert) {
 }
 
 /** An alert that needs doing now: what it is, when, and the one thing to do about it. */
-function NeedCard({ alert: a, icon, onOpen }: { alert: Alert; icon: LucideIcon; onOpen: () => void }) {
+function NeedCard({
+  alert: a,
+  icon,
+  sentBy,
+  onOpen,
+}: {
+  alert: Alert;
+  icon: LucideIcon;
+  sentBy: string;
+  onOpen: () => void;
+}) {
   return (
     <Tap
       onPress={onOpen}
@@ -204,7 +250,16 @@ function NeedCard({ alert: a, icon, onOpen }: { alert: Alert; icon: LucideIcon; 
             </Text>
           </View>
         ) : null}
-        <View style={{ flex: 1 }} />
+        {sentBy ? (
+          <View style={styles.sent}>
+            <Smartphone size={12} color={colors.secondary} />
+            <Text size={type.label} color={colors.secondary} numberOfLines={1} style={{ flexShrink: 1 }}>
+              Also by {sentBy}
+            </Text>
+          </View>
+        ) : (
+          <View style={{ flex: 1 }} />
+        )}
         <LinkChip label={actionFor(a)} onPress={onOpen} />
       </View>
     </Tap>
@@ -212,7 +267,17 @@ function NeedCard({ alert: a, icon, onOpen }: { alert: Alert; icon: LucideIcon; 
 }
 
 /** One message from the office, opened in a sheet. */
-function MessageSheet({ message, onClose }: { message: Alert | null; onClose: () => void }) {
+function MessageSheet({
+  message,
+  sentBy,
+  onClose,
+  onReply,
+}: {
+  message: Alert | null;
+  sentBy: string;
+  onClose: () => void;
+  onReply: () => void;
+}) {
   return (
     <Sheet open={!!message} onClose={onClose} title={message?.title ?? 'Message'}>
       <View style={styles.from}>
@@ -227,9 +292,17 @@ function MessageSheet({ message, onClose }: { message: Alert | null; onClose: ()
       <Text size={type.body} color={colors.text} style={{ lineHeight: 21 }}>
         {message?.body}
       </Text>
-      <Text size={type.label} color={colors.empty}>
-        Replies are not connected in this demo. Call the office if you need to answer.
-      </Text>
+      {sentBy ? (
+        <View style={styles.sent}>
+          <Smartphone size={12} color={colors.secondary} />
+          <Text size={type.label} color={colors.secondary}>
+            Critical: also sent by {sentBy}
+          </Text>
+        </View>
+      ) : null}
+      {message?.kind === 'incident' || message?.kind === 'message' ? (
+        <Button label="Message my supervisor" kind="soft" icon={MessageSquareText} onPress={onReply} />
+      ) : null}
     </Sheet>
   );
 }
@@ -276,6 +349,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   when: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  sent: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
   chip: {
     ...noOutline,
     height: 44,

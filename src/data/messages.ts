@@ -34,3 +34,30 @@ export const officeMessages: OfficeMessage[] = [
     when: 'Mon',
   },
 ];
+
+/** News the agency sends to every caregiver. Made up for the demo. */
+export type Announcement = { id: string; title: string; body: string; when: string; from: string; pinned?: boolean };
+export const announcements: Announcement[] = [
+  {
+    id: 'news-1',
+    from: 'LiliPad OS demo agency · All staff',
+    title: 'Winter weather plan',
+    body: 'When roads are unsafe, call the office before you leave home. Visits for clients who cannot be left alone come first, and a coordinator will tell you which of yours those are. You are paid for a visit the agency cancels with less than two hours of notice.',
+    when: 'Today',
+    pinned: true,
+  },
+  {
+    id: 'news-2',
+    from: 'LiliPad OS demo agency · Payroll',
+    title: 'Holiday pay dates',
+    body: 'Because of the bank holiday, this period is paid one working day early. Timesheets close at the usual time on Sunday.',
+    when: 'Mon',
+  },
+  {
+    id: 'news-3',
+    from: 'LiliPad OS demo agency · All staff',
+    title: 'Thank you for a strong year',
+    body: 'Clients and families sent more thank-you notes this quarter than ever. The winter staff lunch is on the second Friday of next month. Details will follow in the app.',
+    when: 'Last week',
+  },
+];

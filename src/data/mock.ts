@@ -590,7 +590,7 @@ export function pastNotes(visit: Pick<Visit, 'client' | 'day' | 'daily'>, me: st
     {
       id: 'past-2',
       day: addDays(visit.day, -2),
-      by: 'Priya Shah',
+      by: 'Rosa Medina',
       hours: hours('8:00 AM – 12:00 PM'),
       text: `${first} said the left knee was sore and walked more slowly than usual. Used the walker for every transfer. Did not want a shower, so gave a sponge bath instead.`,
       flag: 'Sore left knee: go slowly on transfers',

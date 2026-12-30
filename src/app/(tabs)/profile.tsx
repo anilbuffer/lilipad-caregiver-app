@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import {
   Banknote,
+  NotebookPen,
   MessagesSquare,
   Bell,
   BookOpen,
@@ -68,6 +69,7 @@ export default function Profile() {
     unreadChats,
     mutedTopics,
     toggleTopic,
+    notesToWrite,
   } = useStore();
   // Hours are rounded to the half hour; a daily log counts as four.
   const weekHours = Math.round(thisWeek.reduce((sum, v) => sum + (v.daily ? 4 : (v.end - v.start) / 60), 0) * 2) / 2;
@@ -185,8 +187,14 @@ export default function Profile() {
           onPress={() => router.navigate('/availability')}
         />
         <ListRow
+          left={<Badge icon={NotebookPen} tone="purple" />}
+          title="Visit notes"
+          right={value(notesToWrite.length ? `${notesToWrite.length} to write` : 'Notes assistant')}
+          onPress={() => router.navigate('/notes')}
+        />
+        <ListRow
           left={<Badge icon={Banknote} tone="green" />}
-          title="Payroll"
+          title="Pay and earnings"
           right={value(`Pay day ${formatShortDay(pay[0].payDay)}`)}
           onPress={() => router.navigate('/payroll')}
         />

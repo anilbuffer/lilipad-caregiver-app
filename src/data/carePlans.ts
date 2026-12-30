@@ -34,8 +34,8 @@ export const carePlans: Record<string, CarePlan> = {
     ],
     preferences: ['Likes a shower in the morning, before breakfast', 'Tea, not coffee'],
     contacts: [
-      { role: 'Case manager', name: 'Dana Whitfield', phone: '(406) 555-0118' },
-      { role: 'Supervising nurse', name: 'Karen Holt, RN', phone: '(406) 555-0112' },
+      { role: 'Case manager', name: 'Priya Shah', phone: '(406) 555-0126' },
+      { role: 'Supervising nurse', name: 'Dana Whitfield, RN', phone: '(406) 555-0118' },
       { role: 'Emergency contact (daughter)', name: 'Lucia Rodriguez', phone: '(406) 555-0163' },
     ],
   },
@@ -47,7 +47,7 @@ export const carePlans: Record<string, CarePlan> = {
     precautions: ['Gets anxious in loud, crowded places: plan quiet routes', 'Peanut allergy: check food labels'],
     preferences: ['Likes to know the plan for the visit at the start', 'Enjoys the library and the climbing gym'],
     contacts: [
-      { role: 'Case manager', name: 'Priya Anand', phone: '(406) 555-0126' },
+      { role: 'Case manager', name: 'Priya Shah', phone: '(406) 555-0126' },
       { role: 'Emergency contact (mother)', name: 'Mai Tran', phone: '(406) 555-0185' },
     ],
   },
@@ -73,7 +73,7 @@ export const carePlans: Record<string, CarePlan> = {
     ],
     preferences: ['Calms with soft music', 'Parents like a short handover at the start and end of each shift'],
     contacts: [
-      { role: 'Supervising nurse', name: 'Karen Holt, RN', phone: '(406) 555-0112' },
+      { role: 'Supervising nurse', name: 'Dana Whitfield, RN', phone: '(406) 555-0118' },
       { role: 'Parent', name: 'Rachel Bennett', phone: '(406) 555-0171' },
     ],
   },
@@ -85,8 +85,8 @@ export const carePlans: Record<string, CarePlan> = {
     precautions: ['Uses a walker: keep walkways clear', 'Diabetic: meals at regular times'],
     preferences: ['Prefers to choose the order of tasks himself'],
     contacts: [
-      { role: 'Case manager', name: 'Dana Whitfield', phone: '(406) 555-0118' },
-      { role: 'Supervising nurse', name: 'Karen Holt, RN', phone: '(406) 555-0112' },
+      { role: 'Case manager', name: 'Priya Shah', phone: '(406) 555-0126' },
+      { role: 'Supervising nurse', name: 'Dana Whitfield, RN', phone: '(406) 555-0118' },
       { role: 'Authorized representative (son)', name: 'Marcus Brooks', phone: '(406) 555-0177' },
     ],
   },
@@ -99,7 +99,7 @@ export const carePlans: Record<string, CarePlan> = {
     medications: ['Seizure tablet · 8:00 AM', 'Vitamin D · 8:00 AM', 'Seizure tablet · 8:00 PM'],
     preferences: ['Likes a quiet morning routine', 'Enjoys music in the car'],
     contacts: [
-      { role: 'Case manager', name: 'Priya Anand', phone: '(406) 555-0126' },
+      { role: 'Case manager', name: 'Priya Shah', phone: '(406) 555-0126' },
       { role: 'Guardian', name: 'Helen Nolan', phone: '(406) 555-0191' },
     ],
   },

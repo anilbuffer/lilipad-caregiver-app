@@ -4,10 +4,11 @@ import {
   Bot,
   Building2,
   CalendarSync,
+  Megaphone,
   MessageSquareWarning,
+  Siren,
   MessageSquareText,
   Phone,
-  Siren,
   Stethoscope,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -18,6 +19,8 @@ import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/
 import { GlassTile, Screen, Stats, Tap, Text } from '@/components/ui';
 import { callNumber } from '@/components/visit';
 import { chatContacts, criticalAlerts, emergencyContacts, type ChatId } from '@/data/chat';
+import { announcements, type Announcement } from '@/data/messages';
+import { notifyTopics } from '@/data/work';
 import { useStore } from '@/store';
 import { colors, tones, type } from '@/theme';
 
@@ -30,8 +33,21 @@ const CHAT_ICON: Record<ChatId, LucideIcon> = { office: Building2, supervisor: S
  */
 export default function Communication() {
   const router = useRouter();
-  const { chats, unreadChats, issues, changeRequests, notify, setNotify } = useStore();
+  const {
+    chats,
+    unreadChats,
+    issues,
+    incidents,
+    changeRequests,
+    notify,
+    setNotify,
+    readMessages,
+    readMessage,
+    mutedTopics,
+    toggleTopic,
+  } = useStore();
   const [panel, setPanel] = useState<'emergency' | 'alerts' | null>(null);
+  const [news, setNews] = useState<Announcement | null>(null);
   const ways = [notify.push ? 'Push' : null, notify.sms ? 'Text' : null].filter(Boolean).join(' and ');
 
   const hero = (
@@ -106,8 +122,31 @@ export default function Communication() {
         );
       })}
 
+      <SectionLabel>Company announcements</SectionLabel>
+      <Group>
+        {announcements.map((n) => (
+          <ListRow
+            key={n.id}
+            left={<Badge icon={Megaphone} tone="purple" dot={!readMessages.includes(n.id)} />}
+            title={n.title}
+            line={`${n.pinned ? 'Pinned · ' : ''}${n.when}`}
+            label={`Announcement: ${n.title}${readMessages.includes(n.id) ? '' : '. Unread'}`}
+            onPress={() => {
+              readMessage(n.id);
+              setNews(n);
+            }}
+          />
+        ))}
+      </Group>
+
       <SectionLabel>Ask or tell your agency</SectionLabel>
       <Group>
+        <ListRow
+          left={<Badge icon={Siren} tone="red" />}
+          title="Report an incident"
+          line={incidents.length ? `${incidents.length} sent` : 'A fall, an injury, a medication error…'}
+          onPress={() => router.navigate('/incident')}
+        />
         <ListRow
           left={<Badge icon={MessageSquareWarning} tone="amber" />}
           title="Report an issue"
@@ -122,13 +161,21 @@ export default function Communication() {
         />
       </Group>
 
-      <SectionLabel>Critical alerts</SectionLabel>
-      <ListRow
-        left={<Badge icon={BellRing} tone="red" />}
-        title="How urgent alerts reach me"
-        line={ways ? `${ways}, as well as in the app` : 'In the app only'}
-        onPress={() => setPanel('alerts')}
-      />
+      <SectionLabel>Notifications</SectionLabel>
+      <Group>
+        <ListRow
+          left={<Badge icon={BellRing} tone="amber" />}
+          title="All my notifications"
+          line="Reminders, schedule changes, follow-ups"
+          onPress={() => router.navigate('/alerts')}
+        />
+        <ListRow
+          left={<Badge icon={BellRing} tone="red" />}
+          title="Push and text message settings"
+          line={ways ? `${ways}, as well as in the app` : 'In the app only'}
+          onPress={() => setPanel('alerts')}
+        />
+      </Group>
 
       <Text size={type.label} color={colors.empty} style={styles.center}>
         Demo: no agency is connected. Chats answer with set replies, and nothing is really sent.
@@ -170,8 +217,8 @@ export default function Communication() {
       <Sheet
         open={panel === 'alerts'}
         onClose={() => setPanel(null)}
-        title="Critical alerts"
-        line="Sent to you even when the app is closed"
+        title="Notifications"
+        line="How they reach you, and which ones"
         icon={BellRing}
         tone="red">
         <View style={styles.card}>
@@ -184,7 +231,7 @@ export default function Communication() {
           <View style={styles.rule} />
           <Toggle
             title="Text message (SMS)"
-            line="To the mobile number your agency has"
+            line="For critical updates, to your mobile number"
             on={notify.sms}
             onChange={(sms) => setNotify({ ...notify, sms })}
           />
@@ -202,8 +249,36 @@ export default function Communication() {
             </View>
           ))}
         </View>
+        <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+          What I am told about
+        </Text>
+        <View style={styles.card}>
+          {notifyTopics.map((t, i) => (
+            <View key={t.key}>
+              {i > 0 ? <View style={styles.rule} /> : null}
+              <Toggle
+                title={t.title}
+                line={t.line}
+                on={!mutedTopics.includes(t.key)}
+                onChange={() => toggleTopic(t.key)}
+              />
+            </View>
+          ))}
+        </View>
         <Text size={type.label} color={colors.empty} style={styles.center}>
-          Demo: your choice is kept, but no push notification or text message is sent yet.
+          Demo: your choices are kept, but no push notification or text message is sent yet.
+        </Text>
+      </Sheet>
+
+      <Sheet
+        open={!!news}
+        onClose={() => setNews(null)}
+        title={news?.title ?? ''}
+        line={news ? `${news.from} · ${news.when}` : undefined}
+        icon={Megaphone}
+        tone="purple">
+        <Text size={type.body} color={colors.text} style={{ lineHeight: 21 }}>
+          {news?.body}
         </Text>
       </Sheet>
     </Screen>

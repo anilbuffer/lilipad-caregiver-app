@@ -4,30 +4,59 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Camera,
   Check,
+  CircleAlert,
+  CircleCheck,
   FileText,
+  History,
   Images,
+  ListChecks,
+  ListTree,
+  Lock,
   NotebookPen,
   Paperclip,
   Plus,
+  ScrollText,
+  Send,
   Sparkles,
+  Stethoscope,
+  Undo2,
+  WandSparkles,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Image, StyleSheet, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Image, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Badge, FLOAT, ListRow } from '@/components/List';
-import { Button, FadeIn, Message, Screen, softWhite, Tap, Text } from '@/components/ui';
-import { Avatar } from '@/components/visit';
-import { formatDay, formatRange, type Attachment, type Visit } from '@/data/mock';
+import { Badge, FLOAT, SectionLabel } from '@/components/List';
+import { Button, FadeIn, Message, Screen, softWhite, StatusTag, Tap, Text } from '@/components/ui';
+import { Avatar, Rise } from '@/components/visit';
+import { MicButton, VoiceSheet } from '@/components/Voice';
+import {
+  checkNote,
+  noteStatusLabel,
+  noteStatusTone,
+  noteTemplates,
+  polishNote,
+  structureNote,
+  summarizeNote,
+  tasksHeard,
+  visitSpeech,
+} from '@/data/assistant';
+import { formatDay, formatRange, type Attachment, type TaskMark, type Visit } from '@/data/mock';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, space, type } from '@/theme';
+import { colors, fonts, noOutline, space, tones, type } from '@/theme';
 
-const NOTE_LIMIT = 500;
+const NOTE_LIMIT = 800;
 /** How many photos and files one note can carry. */
 const ATTACH_LIMIT = 6;
 
-/** The note for one visit: write it, add photos or a document if you like, and save. One screen, one button. */
+/**
+ * The note for one visit, written with the notes assistant. The caregiver types or speaks; the
+ * assistant can sort the words into the parts of a note, tidy the wording, sum them up, and point
+ * out what is missing or does not match the visit's checklist. The caregiver reads it, confirms
+ * it, and sends it to the supervising nurse, who approves it or returns it with feedback. Every
+ * save and every review is kept in the note's history.
+ */
 export default function VisitNotes() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { visits } = useStore();
@@ -45,26 +74,42 @@ export default function VisitNotes() {
 
 function Form({ visit: v }: { visit: Visit }) {
   const router = useRouter();
-  const { updateVisit, saveNote } = useStore();
+  const { updateVisit, saveDraft, submitNote, noteRecords } = useStore();
+  const record = noteRecords[v.id];
+  const status = record?.status;
+  // Sent or approved: the note can be read but not changed.
+  const locked = status === 'submitted' || status === 'approved';
+
   const [note, setNote] = useState(v.note ?? '');
   const [files, setFiles] = useState<Attachment[]>(v.attachments ?? []);
+  // What the assistant last did, and the text before it, so it can be undone.
+  const [ai, setAi] = useState<{ did: string; before: string } | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [heard, setHeard] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
-  const empty = !note.trim() && files.length === 0;
 
-  // After saving, the button says "Saved" for a moment and the screen goes back to the visit.
-  useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => {
-      if (router.canGoBack()) router.back();
-      else router.replace({ pathname: '/visit/[id]', params: { id: v.id } });
-    }, 700);
-    return () => clearTimeout(timer);
-  }, [saved, router, v.id]);
-
-  const addPhrase = (phrase: string) => {
-    const next = (note.trim() ? `${note.trim()} ${phrase}` : phrase).slice(0, NOTE_LIMIT);
-    setNote(next);
+  const change = (text: string) => {
+    setNote(text.slice(0, NOTE_LIMIT));
+    setConfirmed(false);
     setSaved(false);
+  };
+  // Anything the assistant writes can be taken back with one tap.
+  const assist = (did: string, text: string) => {
+    setAi({ did, before: note });
+    change(text);
+  };
+
+  const checks = note.trim() ? checkNote(v, note) : [];
+  const missing = checks.filter((c) => c.kind === 'missing');
+  const conflicts = checks.filter((c) => c.kind === 'conflict');
+  const empty = !note.trim();
+
+  const tick = () => {
+    const all: Record<string, TaskMark> = { ...(v.tasks ?? {}) };
+    for (const name of heard) all[name] = { status: 'done' };
+    updateVisit(v.id, { tasks: all, adls: Object.keys(all).filter((n) => all[n].status === 'done') });
+    setHeard([]);
   };
 
   // Who the note is about, on the header.
@@ -78,113 +123,463 @@ function Form({ visit: v }: { visit: Visit }) {
           {v.client}
         </Text>
         <Text size={type.helper} color={softWhite} numberOfLines={1}>
-          {formatRange(v)} · {v.service}
+          {v.daily ? 'Daily log' : formatRange(v)} · {v.service}
         </Text>
+      </View>
+      {status ? <StatusTag label={noteStatusLabel[status]} tone={noteStatusTone[status]} /> : null}
+    </View>
+  );
+
+  const footer = locked ? undefined : (
+    <View style={{ gap: 10 }}>
+      <Tap
+        onPress={() => setConfirmed((c) => !c)}
+        disabled={empty}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: confirmed, disabled: empty }}
+        accessibilityLabel="I have read this note. It is true and complete."
+        style={[styles.confirm, empty && { opacity: 0.5 }]}>
+        <View style={[styles.box, confirmed && styles.boxOn]}>
+          {confirmed ? <Check size={14} color={colors.white} strokeWidth={3.2} /> : null}
+        </View>
+        <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+          I have read this note. It is true and complete.
+        </Text>
+      </Tap>
+      <View style={styles.row}>
+        <Button
+          label={saved ? 'Saved' : 'Save draft'}
+          kind="soft"
+          icon={saved ? Check : undefined}
+          disabled={empty}
+          onPress={() => {
+            updateVisit(v.id, { attachments: files });
+            saveDraft(v.id, note);
+            setSaved(true);
+          }}
+          style={{ flex: 1 }}
+        />
+        <Button
+          label={status === 'returned' ? 'Send again' : 'Submit'}
+          icon={Send}
+          disabled={empty || !confirmed}
+          onPress={() => {
+            updateVisit(v.id, { attachments: files });
+            submitNote(v.id, note);
+            setAi(null);
+          }}
+          style={{ flex: 1.3 }}
+        />
       </View>
     </View>
   );
 
   return (
-    <Screen
-      back
-      art="bloom"
-      eyebrow={formatDay(v.day)}
-      title="Visit notes"
-      hero={hero}
-      footer={
-        <Button
-          label={saved ? 'Saved' : 'Save notes'}
-          icon={saved ? Check : undefined}
-          kind={saved ? 'soft' : 'main'}
-          disabled={empty && !v.note}
-          onPress={() => {
-            updateVisit(v.id, { note, attachments: files });
-            if (note.trim()) saveNote(v.id);
-            setSaved(true);
-          }}
+    <Screen back art="bloom" eyebrow={formatDay(v.day)} title="Visit notes" hero={hero} footer={footer}>
+      {/* What the supervising nurse said, first: it is the reason to be here. */}
+      {status === 'returned' && record?.feedback ? (
+        <Review
+          tone="amber"
+          title={`Returned by ${record.feedback.from}`}
+          text={record.feedback.text}
+          at={record.feedback.at}>
+          Change the note below and send it again.
+        </Review>
+      ) : null}
+      {status === 'approved' && record?.feedback ? (
+        <Review
+          tone="green"
+          title={`Approved by ${record.feedback.from}`}
+          text={record.feedback.text}
+          at={record.feedback.at}
         />
-      }>
-      <View style={styles.card}>
-        <View style={styles.head}>
-          <Badge icon={NotebookPen} tone="purple" />
-          <View style={{ flex: 1, gap: 1 }}>
-            <Text weight="bold" size={14} color={colors.text} style={styles.title}>
-              What happened today?
-            </Text>
-            <Text size={type.helper} color={colors.secondary}>
-              Your agency can read this note.
-            </Text>
+      ) : null}
+      {status === 'submitted' ? (
+        <Review
+          tone="blue"
+          title="Sent to your supervising nurse"
+          text="You will get an alert when it is approved or returned.">
+          Demo: nobody is reviewing, so it is approved by itself in a few seconds.
+        </Review>
+      ) : null}
+
+      {locked ? (
+        <View style={styles.card}>
+          <View style={styles.head}>
+            <Badge icon={Lock} tone="grey" />
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text weight="semibold" size={14} color={colors.text}>
+                The note as sent
+              </Text>
+              <Text size={type.helper} color={colors.secondary}>
+                {status === 'approved' ? 'Approved notes cannot be changed.' : 'It can be changed if it is returned.'}
+              </Text>
+            </View>
           </View>
-        </View>
-        <NoteBox
-          value={note}
-          onChangeText={(text) => {
-            setNote(text);
-            setSaved(false);
-          }}
-        />
-        {/* How much room is left, as a thin bar and a count. */}
-        <View style={styles.room}>
-          <View style={styles.roomTrack}>
-            <View
-              style={[
-                styles.roomFill,
-                { width: `${(note.length / NOTE_LIMIT) * 100}%` },
-                note.length >= NOTE_LIMIT && { backgroundColor: colors.danger },
-              ]}
-            />
-          </View>
-          <Text weight="medium" size={type.label} color={note.length >= NOTE_LIMIT ? colors.danger : colors.secondary}>
-            {note.length}/{NOTE_LIMIT}
+          <Text size={type.body} color={colors.text} style={{ lineHeight: 21 }}>
+            {v.note}
           </Text>
         </View>
-        {/* Common lines, added with one tap. */}
-        <Text weight="bold" size={12} color={colors.secondary} style={styles.caps}>
-          Quick add
-        </Text>
-        <View style={styles.phrases}>
-          {PHRASES.map((phrase) => (
-            <Tap
-              key={phrase}
-              onPress={() => addPhrase(phrase)}
-              disabled={note.length >= NOTE_LIMIT}
-              accessibilityLabel={`Add: ${phrase}`}
-              style={styles.phrase}
-              pressedStyle={{ backgroundColor: colors.tealSoft }}>
-              <Plus size={13} color={colors.tealDark} strokeWidth={2.6} />
-              <Text weight="medium" size={type.helper} color={colors.body}>
-                {phrase}
+      ) : (
+        <>
+          <View style={styles.card}>
+            <View style={styles.head}>
+              <Badge icon={NotebookPen} tone="purple" />
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text weight="semibold" size={14} color={colors.text} style={styles.title}>
+                  What happened today?
+                </Text>
+                <Text size={type.helper} color={colors.secondary}>
+                  Type it, or say it out loud.
+                </Text>
+              </View>
+              <MicButton onPress={() => setSpeaking(true)} label="Say the note out loud" />
+            </View>
+
+            {/* Templates: a ready-made outline with blanks to fill in. */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.templates}
+              style={styles.bleed}>
+              {noteTemplates.map((t) => (
+                <Tap
+                  key={t.key}
+                  onPress={() =>
+                    assist(
+                      `Added the “${t.title}” template`,
+                      note.trim() ? `${note.trim()}\n${t.text(v.client)}` : t.text(v.client),
+                    )
+                  }
+                  accessibilityLabel={`Use the template: ${t.title}. ${t.line}`}
+                  style={styles.template}
+                  pressedStyle={{ backgroundColor: colors.tealSoft }}>
+                  <ScrollText size={14} color={colors.tealDark} />
+                  <View>
+                    <Text weight="semibold" size={type.helper} color={colors.text}>
+                      {t.title}
+                    </Text>
+                    <Text size={type.label} color={colors.secondary}>
+                      {t.line}
+                    </Text>
+                  </View>
+                </Tap>
+              ))}
+            </ScrollView>
+
+            <NoteBox value={note} onChangeText={change} />
+            <View style={styles.room}>
+              <View style={styles.roomTrack}>
+                <View
+                  style={[
+                    styles.roomFill,
+                    { width: `${(note.length / NOTE_LIMIT) * 100}%` },
+                    note.length >= NOTE_LIMIT && { backgroundColor: colors.danger },
+                  ]}
+                />
+              </View>
+              <Text
+                weight="medium"
+                size={type.label}
+                color={note.length >= NOTE_LIMIT ? colors.danger : colors.secondary}>
+                {note.length}/{NOTE_LIMIT}
               </Text>
-            </Tap>
-          ))}
-        </View>
-      </View>
+            </View>
 
-      <Attachments
-        files={files}
-        onChange={(next) => {
-          setFiles(next);
-          setSaved(false);
+            {/* The assistant's three tools. Each one rewrites the note and can be undone. */}
+            <View style={styles.tools}>
+              <Tool
+                icon={ListTree}
+                label="Structure"
+                disabled={empty}
+                onPress={() => assist('Sorted your words into the parts of a note', structureNote(note))}
+              />
+              <Tool
+                icon={WandSparkles}
+                label="Polish"
+                disabled={empty}
+                onPress={() => {
+                  const done = polishNote(note);
+                  assist(
+                    done.changes
+                      ? `Tidied the wording in ${done.changes} ${done.changes === 1 ? 'place' : 'places'}`
+                      : 'The wording was already fine',
+                    done.text,
+                  );
+                }}
+              />
+              <Tool
+                icon={Sparkles}
+                label="Summarize"
+                disabled={empty}
+                onPress={() =>
+                  assist('Added a short summary at the top', `${summarizeNote(note, v.client)}\n${note.trim()}`)
+                }
+              />
+            </View>
+            {ai ? (
+              <FadeIn key={ai.did} style={styles.did}>
+                <Sparkles size={14} color={tones.purple.fg} />
+                <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+                  {ai.did}. Read it and change anything that is not right.
+                </Text>
+                <Tap
+                  onPress={() => {
+                    change(ai.before);
+                    setAi(null);
+                  }}
+                  accessibilityLabel="Undo what the assistant did"
+                  style={styles.undo}>
+                  <Undo2 size={13} color={tones.purple.fg} strokeWidth={2.4} />
+                  <Text weight="semibold" size={type.label} color={tones.purple.fg}>
+                    Undo
+                  </Text>
+                </Tap>
+              </FadeIn>
+            ) : null}
+          </View>
+
+          {/* Tasks the caregiver said out loud, offered as ticks for the visit's checklist. */}
+          {heard.length ? (
+            <Rise style={styles.card}>
+              <View style={styles.head}>
+                <Badge icon={ListChecks} tone="teal" />
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text weight="semibold" size={14} color={colors.text}>
+                    You mentioned {heard.length} {heard.length === 1 ? 'task' : 'tasks'}
+                  </Text>
+                  <Text size={type.helper} color={colors.secondary}>
+                    Tick them on the visit’s checklist? Take out any you did not do.
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.heard}>
+                {heard.map((name) => (
+                  <Tap
+                    key={name}
+                    onPress={() => setHeard((list) => list.filter((n) => n !== name))}
+                    accessibilityLabel={`${name}. Remove`}
+                    style={styles.heardChip}>
+                    <Check size={13} color={colors.tealDark} strokeWidth={3} />
+                    <Text weight="medium" size={type.helper} color={colors.text}>
+                      {name}
+                    </Text>
+                    <X size={13} color={colors.secondary} />
+                  </Tap>
+                ))}
+              </View>
+              <View style={styles.row}>
+                <Button label="Not now" kind="soft" onPress={() => setHeard([])} style={{ flex: 1 }} />
+                <Button label={`Tick ${heard.length}`} icon={Check} onPress={tick} style={{ flex: 1.3 }} />
+              </View>
+            </Rise>
+          ) : null}
+
+          {/* What is missing, and where the note and the checklist disagree. */}
+          {empty ? null : (
+            <View style={styles.card}>
+              <View style={styles.head}>
+                <Badge icon={Sparkles} tone={checks.length ? 'amber' : 'green'} />
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text weight="semibold" size={14} color={colors.text}>
+                    Assistant check
+                  </Text>
+                  <Text size={type.helper} color={colors.secondary}>
+                    {checks.length
+                      ? [
+                          missing.length ? `${missing.length} missing` : null,
+                          conflicts.length ? `${conflicts.length} to look at` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : 'Nothing missing. The note matches the visit.'}
+                  </Text>
+                </View>
+              </View>
+              {checks.map((c) => (
+                <View
+                  key={c.key}
+                  style={[styles.check, { backgroundColor: tones[c.kind === 'conflict' ? 'red' : 'amber'].bg }]}>
+                  <CircleAlert
+                    size={16}
+                    color={tones[c.kind === 'conflict' ? 'red' : 'amber'].fg}
+                    style={{ marginTop: 1 }}
+                  />
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text weight="semibold" size={type.helper} color={colors.text}>
+                      {c.title}
+                    </Text>
+                    <Text size={type.label} color={colors.body}>
+                      {c.line}
+                    </Text>
+                  </View>
+                  {c.add || c.go ? (
+                    <Tap
+                      onPress={() => {
+                        if (c.add) assist(`Added a line for “${c.title}”`, `${note.trim()}\n${c.add}`);
+                        else if (c.go === 'incident')
+                          router.navigate({ pathname: '/incident', params: { visit: v.id } });
+                        else router.navigate({ pathname: '/visit/[id]', params: { id: v.id } });
+                      }}
+                      accessibilityLabel={
+                        c.add
+                          ? `Add a line for ${c.title}`
+                          : c.go === 'incident'
+                            ? 'Report an incident'
+                            : 'Open the visit'
+                      }
+                      style={styles.fix}>
+                      {c.add ? <Plus size={13} color={colors.tealDark} strokeWidth={2.6} /> : null}
+                      <Text weight="semibold" size={type.label} color={colors.tealDark}>
+                        {c.add ? 'Add' : c.go === 'incident' ? 'Report' : 'Open'}
+                      </Text>
+                    </Tap>
+                  ) : null}
+                </View>
+              ))}
+              {checks.length === 0 ? (
+                <View style={[styles.check, { backgroundColor: tones.green.bg }]}>
+                  <CircleCheck size={16} color={tones.green.fg} />
+                  <Text weight="medium" size={type.helper} color={tones.green.fg} style={{ flex: 1 }}>
+                    Ready to read through and send.
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          )}
+
+          <Attachments
+            files={files}
+            onChange={(next) => {
+              setFiles(next);
+              setSaved(false);
+            }}
+          />
+        </>
+      )}
+
+      {record?.history.length ? (
+        <>
+          <SectionLabel>History</SectionLabel>
+          <View style={styles.card}>
+            {[...record.history].reverse().map((e, i) => (
+              <View key={`${e.at}-${i}`} style={styles.event}>
+                <View style={styles.eventMark}>
+                  {e.who === 'You' ? (
+                    <History size={13} color={colors.tealDark} />
+                  ) : (
+                    <Stethoscope size={13} color={colors.tealDark} />
+                  )}
+                </View>
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text weight="medium" size={type.helper} color={colors.text}>
+                    {e.action}
+                  </Text>
+                  <Text size={type.label} color={colors.secondary}>
+                    {e.who} · {e.at}
+                  </Text>
+                  {e.text ? (
+                    <Text size={type.label} color={colors.body} numberOfLines={2} style={styles.eventText}>
+                      {e.text.replace(/\n/g, ' ')}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </View>
+          <Text size={type.label} color={colors.empty} style={styles.center}>
+            Every save, send and review is kept and cannot be removed.
+          </Text>
+        </>
+      ) : null}
+
+      <Text size={type.label} color={colors.empty} style={styles.center}>
+        Demo: the assistant follows simple rules, not a real AI model. Always read what it writes.
+      </Text>
+
+      <VoiceSheet
+        open={speaking}
+        onClose={() => setSpeaking(false)}
+        title="Say the visit note"
+        hint="What you did, what was eaten, how they seemed"
+        sample={visitSpeech(v.client)}
+        onUse={(words) => {
+          // What was said is tidied and sorted into the parts of the note, and the tasks that
+          // were mentioned are offered as ticks. Nothing is sent until the caregiver confirms.
+          const all = note.trim() ? `${note.trim()} ${words}` : words;
+          assist('Turned what you said into a note', structureNote(polishNote(all).text));
+          setHeard(tasksHeard(v, words));
         }}
-      />
-
-      <ListRow
-        left={<Badge icon={Sparkles} tone="amber" />}
-        title="Write it with the AI coach"
-        line="Get help with the wording"
-        onPress={() => router.navigate({ pathname: '/notes', params: { visit: v.id } })}
       />
     </Screen>
   );
 }
 
-/** Short lines a caregiver often writes, offered as one-tap starts. Examples for the demo. */
-const PHRASES = [
-  'In good spirits today.',
-  'Ate and drank well.',
-  'Took medications as reminded.',
-  'No changes to report.',
-];
+/** What the supervising nurse wrote back, or where the note is. */
+function Review({
+  tone,
+  title,
+  text,
+  at,
+  children,
+}: {
+  tone: 'amber' | 'green' | 'blue';
+  title: string;
+  text: string;
+  at?: string;
+  children?: string;
+}) {
+  return (
+    <Rise style={[styles.review, { backgroundColor: tones[tone].bg }]}>
+      <View style={styles.head}>
+        <Stethoscope size={17} color={tones[tone].fg} />
+        <Text weight="semibold" size={type.body} color={tones[tone].fg} style={{ flex: 1 }}>
+          {title}
+        </Text>
+        {at ? (
+          <Text size={type.label} color={colors.secondary}>
+            {at.split(' · ')[0]}
+          </Text>
+        ) : null}
+      </View>
+      <Text size={type.body} color={colors.text} style={{ lineHeight: 21 }}>
+        {text}
+      </Text>
+      {children ? (
+        <Text size={type.helper} color={colors.secondary}>
+          {children}
+        </Text>
+      ) : null}
+    </Rise>
+  );
+}
+
+function Tool({
+  icon: Icon,
+  label,
+  onPress,
+  disabled,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Tap
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={`Assistant: ${label}`}
+      accessibilityState={{ disabled: !!disabled }}
+      style={[styles.tool, disabled && { opacity: 0.45 }]}
+      pressedStyle={{ backgroundColor: '#E9E3FF' }}>
+      <Icon size={15} color={tones.purple.fg} strokeWidth={2.2} />
+      <Text weight="semibold" size={type.helper} color={tones.purple.fg} numberOfLines={1}>
+        {label}
+      </Text>
+    </Tap>
+  );
+}
 
 /**
  * Photos and files for the note: take a photo, choose from the gallery, or add a document. What is
@@ -352,7 +747,91 @@ function NoteBox({ value, onChangeText }: { value: string; onChangeText: (text: 
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: space.gap },
+  row: { flexDirection: 'row', gap: 10 },
+  bleed: { marginHorizontal: -space.card, flexGrow: 0 },
+  templates: { gap: 8, paddingHorizontal: space.card },
+  template: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 14,
+    backgroundColor: colors.fill,
+  },
+  tools: { flexDirection: 'row', gap: 8 },
+  tool: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    minHeight: 42,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    backgroundColor: tones.purple.bg,
+  },
+  did: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: tones.purple.bg,
+  },
+  undo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    minHeight: 32,
+    borderRadius: 16,
+    backgroundColor: colors.white,
+  },
+  heard: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  heardChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    backgroundColor: colors.tealSoft,
+  },
+  check: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 14 },
+  fix: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    alignSelf: 'center',
+    minHeight: 32,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: colors.white,
+  },
+  review: { padding: 16, gap: 8, borderRadius: 20 },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
+  box: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: colors.empty,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  boxOn: { backgroundColor: colors.teal, borderColor: colors.teal },
+  event: { flexDirection: 'row', gap: 10 },
+  eventMark: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.tealSoft,
+  },
+  eventText: { marginTop: 3, padding: 8, borderRadius: 10, backgroundColor: colors.fill },
   center: { textAlign: 'center' },
   caps: { textTransform: 'uppercase', letterSpacing: 1.2, marginTop: 2 },
   who: {
@@ -370,10 +849,8 @@ const styles = StyleSheet.create({
   card: {
     padding: space.card,
     gap: 12,
-    borderRadius: 24,
+    borderRadius: 20,
     backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: FLOAT,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },

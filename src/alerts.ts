@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 
 import { asHours, useNowMinutes } from '@/components/visit';
-import { officeMessages } from '@/data/messages';
+import { caseManager } from '@/data/incident';
+import { announcements, officeMessages } from '@/data/messages';
 import { formatDay, formatRange, formatShortDay, formatTime, statusLabel } from '@/data/mock';
 import { useStore } from '@/store';
 import type { Tone } from '@/theme';
 import { agencyRules } from '@/visitRules';
 
-export type AlertKind = 'clock' | 'cert' | 'open' | 'message';
+export type AlertKind = 'clock' | 'schedule' | 'notes' | 'cert' | 'open' | 'incident' | 'news' | 'message';
 
 export type Alert = {
   id: string;
@@ -18,9 +19,17 @@ export type Alert = {
   /** A short word on the right of the row, for example "Now" or "2h ago". */
   when?: string;
   /** Where tapping the alert leads. A message opens in place instead. */
-  go?: { to: 'visit'; id: string } | { to: 'fix' } | { to: 'training' } | { to: 'documents' } | { to: 'schedule' };
-  /** The full text of a message from the office. */
+  go?:
+    | { to: 'visit'; id: string }
+    | { to: 'note'; id: string }
+    | { to: 'fix' }
+    | { to: 'training' }
+    | { to: 'documents' }
+    | { to: 'schedule' };
+  /** The full text, for an alert that is read in place: a message, an announcement, a follow-up. */
   body?: string;
+  /** Critical: it is also sent as a push notification and a text message when those are on. */
+  critical?: boolean;
   /** A message that has not been opened yet. */
   unread?: boolean;
   /** Needs doing now: it counts toward the number on the Alerts tab. */
@@ -31,11 +40,27 @@ export type Alert = {
 const OPEN_SHOWN = 3;
 
 /**
- * Everything the Alerts tab shows, worked out from what the app already knows: late clock times,
- * credentials and evaluations that need renewing, open visits, and messages from the office.
+ * Everything the Alerts screen shows, worked out from what the app already knows: visit reminders
+ * and missed clock times, new shifts and schedule changes, documentation still to do, credentials
+ * to renew, open visits, incident follow-ups, company announcements and messages from the office.
  */
 export function useAlerts(): { alerts: Alert[]; badge: number } {
-  const { documents, credentials, todayVisits, timesToFix, openVisits, requested, readMessages } = useStore();
+  const {
+    documents,
+    credentials,
+    todayVisits,
+    timesToFix,
+    openVisits,
+    requested,
+    assigned,
+    readMessages,
+    upcoming,
+    visits,
+    notesToWrite,
+    noteRecords,
+    incidents,
+    recent,
+  } = useStore();
   const now = useNowMinutes();
 
   return useMemo(() => {
@@ -67,6 +92,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
           when: 'Now',
           go,
           urgent: true,
+          critical: true,
         });
       } else if (v.status === 'scheduled' && v.start - now <= soon) {
         alerts.push({
@@ -78,6 +104,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
           when: 'Soon',
           go,
           urgent: true,
+          critical: true,
         });
       } else if (v.status === 'in_progress' && now > v.end) {
         alerts.push({
@@ -89,6 +116,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
           when: 'Now',
           go,
           urgent: true,
+          critical: true,
         });
       } else if (v.status === 'in_progress' && v.end - now <= soon) {
         alerts.push({
@@ -100,6 +128,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
           when: 'Soon',
           go,
           urgent: true,
+          critical: true,
         });
       }
     }
@@ -113,6 +142,109 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
         when: formatShortDay(v.day),
         go: { to: 'fix' },
         urgent: true,
+        critical: true,
+      });
+    }
+
+    // New shifts and changes to the schedule. A visit taken from the open list counts as newly
+    // assigned. Demo only: the next two visits stand in for one the office just assigned and one
+    // it just moved, since no scheduler is connected.
+    for (const id of assigned) {
+      const v = visits.find((x) => x.id === id);
+      if (!v) continue;
+      alerts.push({
+        id: `new-${id}`,
+        kind: 'schedule',
+        tone: 'teal',
+        title: `New visit assigned: ${v.client}`,
+        line: `${formatShortDay(v.day)} · ${formatRange(v)}. It is on your calendar`,
+        when: 'Now',
+        go: { to: 'visit', id },
+        unread: !readMessages.includes(`new-${id}`),
+        critical: true,
+      });
+    }
+    const [added, moved] = [upcoming[1], upcoming[0]];
+    if (added) {
+      alerts.push({
+        id: `new-${added.id}`,
+        kind: 'schedule',
+        tone: 'teal',
+        title: `New shift assigned: ${added.client}`,
+        line: `${formatShortDay(added.day)} · ${added.daily ? 'All day' : formatRange(added)} · ${added.service}`,
+        when: 'Today',
+        go: { to: 'visit', id: added.id },
+        unread: !readMessages.includes(`new-${added.id}`),
+        critical: true,
+      });
+    }
+    if (moved && !moved.daily) {
+      alerts.push({
+        id: `moved-${moved.id}`,
+        kind: 'schedule',
+        tone: 'blue',
+        title: `Visit time changed: ${moved.client}`,
+        line: `${formatShortDay(moved.day)} now starts at ${formatTime(moved.start)}, not ${formatTime(Math.max(0, moved.start - 30))}`,
+        when: 'Yesterday',
+        go: { to: 'visit', id: moved.id },
+        unread: !readMessages.includes(`moved-${moved.id}`),
+        critical: true,
+      });
+    }
+
+    // Documentation still to do: a note sent back by the nurse, then notes not written yet.
+    for (const v of visits) {
+      const r = noteRecords[v.id];
+      if (r?.status !== 'returned') continue;
+      alerts.push({
+        id: `returned-${v.id}`,
+        kind: 'notes',
+        tone: 'amber',
+        title: `Note returned: ${v.client}`,
+        line: `${r.feedback?.from ?? 'Your supervisor'} asked for changes · ${formatShortDay(v.day)}`,
+        when: 'Fix',
+        go: { to: 'note', id: v.id },
+        urgent: true,
+      });
+    }
+    for (const v of notesToWrite) {
+      alerts.push({
+        id: `note-${v.id}`,
+        kind: 'notes',
+        tone: 'purple',
+        title: `Visit note to write: ${v.client}`,
+        line: `${formatDay(v.day)} · ${v.daily ? 'Daily log' : formatRange(v)}`,
+        when: formatShortDay(v.day),
+        go: { to: 'note', id: v.id },
+      });
+    }
+
+    // Incident follow-ups: each report the caregiver sent, and one older report the nurse has a
+    // question about (demo only).
+    for (const i of incidents) {
+      alerts.push({
+        id: `inc-${i.id}`,
+        kind: 'incident',
+        tone: 'blue',
+        title: `${i.id} received`,
+        line: `${i.kind} · ${i.client}. ${i.toCaseManager ? caseManager.name : 'The office'} is reviewing it`,
+        when: i.sentAt,
+        body: `Your report about ${i.client} (${i.kind.toLowerCase()}, ${i.when}) has been received. ${i.next ? `Next action: ${i.next}${i.doer ? `, by ${i.doer.toLowerCase()}` : ''}${i.due ? `, ${i.due.toLowerCase()}` : ''}. ` : ''}You will get an alert here if anyone needs more from you.`,
+        unread: !readMessages.includes(`inc-${i.id}`),
+      });
+    }
+    const earlier = recent[recent.length - 1];
+    if (earlier) {
+      alerts.push({
+        id: 'inc-follow',
+        kind: 'incident',
+        tone: 'red',
+        title: 'Follow-up needed: INC-2038',
+        line: `${earlier.client} · your supervisor has a question`,
+        when: 'Today',
+        body: `About the report you sent on ${formatDay(earlier.day)} for ${earlier.client}: was anyone else in the home at the time? Please answer in a message to your supervisor today, so the report can be closed.`,
+        unread: !readMessages.includes('inc-follow'),
+        critical: true,
       });
     }
 
@@ -166,6 +298,19 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
       });
     }
 
+    for (const n of announcements) {
+      alerts.push({
+        id: n.id,
+        kind: 'news',
+        tone: 'purple',
+        title: n.title,
+        line: n.from,
+        when: n.when,
+        body: n.body,
+        unread: !readMessages.includes(n.id),
+      });
+    }
+
     for (const m of officeMessages) {
       alerts.push({
         id: m.id,
@@ -179,6 +324,22 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
       });
     }
 
-    return { alerts, badge: alerts.filter((a) => a.urgent || a.unread).length };
-  }, [documents, credentials, todayVisits, timesToFix, openVisits, requested, readMessages, now]);
+    return { alerts, badge: alerts.filter((a) => a.urgent || (a.unread && a.kind !== 'news')).length };
+  }, [
+    documents,
+    credentials,
+    todayVisits,
+    timesToFix,
+    openVisits,
+    requested,
+    assigned,
+    readMessages,
+    upcoming,
+    visits,
+    notesToWrite,
+    noteRecords,
+    incidents,
+    recent,
+    now,
+  ]);
 }
