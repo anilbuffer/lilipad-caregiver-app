@@ -241,7 +241,7 @@ export function Sheet({
 
   return (
     <Modal visible={open} transparent animationType="fade" onShow={rise} onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetRoot}>
+      <KeyboardAvoidingView behavior="padding" style={styles.sheetRoot}>
         <Pressable onPress={onClose} accessibilityLabel="Close" style={styles.backdrop} />
         <Animated.View
           style={[

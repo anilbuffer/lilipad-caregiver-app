@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bot, ChevronLeft, Phone, SendHorizontal } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Tap, Text } from '@/components/ui';
@@ -40,7 +40,7 @@ export default function Chat() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
+    <KeyboardAvoidingView behavior="padding" style={styles.root}>
       <LinearGradient {...headerGradient} style={[styles.head, { paddingTop: insets.top + 8 }]}>
         <Tap onPress={back} accessibilityLabel="Back" style={styles.headButton}>
           <ChevronLeft size={26} color={colors.white} strokeWidth={2.4} />

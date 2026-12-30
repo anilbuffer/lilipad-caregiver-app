@@ -24,6 +24,7 @@ import {
   Easing,
   Platform,
   Pressable,
+  KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   Text as RNText,
@@ -294,6 +295,9 @@ export function Text({
   const lineHeight = size <= 16 ? Math.round(size * 1.4) : undefined;
   return (
     <RNText
+      // A phone set to very large text may grow ours by a third, not more: past that the compact
+      // rows and tiles would be cut off.
+      maxFontSizeMultiplier={1.3}
       {...rest}
       // Android pads every line of text top and bottom by default, which makes rows look loose.
       style={[
@@ -365,6 +369,9 @@ export function Screen({
   const Root = back ? SlideIn : View;
   return (
     <Root style={styles.root}>
+      {/* Android apps draw edge to edge, so the window no longer shrinks for the keyboard: this
+          lifts the page (and its footer) above it on both phones. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{ flexGrow: 1 }}
@@ -558,6 +565,7 @@ export function Screen({
           </View>
         </View>
       ) : null}
+      </KeyboardAvoidingView>
     </Root>
   );
 }
@@ -993,6 +1001,7 @@ export function Label({
 
 export const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.header },
+  keyboard: { flex: 1 },
   headerTitle: { flex: 1 },
   heroHeader: {
     paddingHorizontal: space.page,

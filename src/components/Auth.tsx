@@ -266,7 +266,7 @@ export function AuthShell({
   return (
     <SlideIn style={[styles.root, light && styles.rootLight]}>
       <StatusBar style={light ? 'dark' : 'light'} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
