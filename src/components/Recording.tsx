@@ -12,18 +12,31 @@ const native = Platform.OS !== 'web';
  * The camera picture. In this demo no camera is opened: the caregiver's own picture stands in for
  * it, and the label says so.
  */
-export function CameraPreview({ name, height = 150, off }: { name: string; height?: number; off?: boolean }) {
+export function CameraPreview({
+  name,
+  height = 150,
+  off,
+  bare,
+}: {
+  name: string;
+  height?: number;
+  off?: boolean;
+  /** A saved still: no "preview" label on it. */
+  bare?: boolean;
+}) {
   return (
     <View style={[styles.camera, { height }]} accessibilityLabel="Camera preview">
       <View style={[styles.face, off && { opacity: 0.45 }]}>
-        <Avatar name={name} size={Math.min(96, height - 54)} />
+        <Avatar name={name} size={Math.min(96, height - (bare ? 30 : 54))} />
       </View>
-      <View style={styles.cameraTag}>
-        <Video size={12} color={colors.white} />
-        <Text weight="semibold" size={type.label} color={colors.white}>
-          {off ? 'Paused' : 'Camera preview · demo'}
-        </Text>
-      </View>
+      {bare ? null : (
+        <View style={styles.cameraTag}>
+          <Video size={12} color={colors.white} />
+          <Text weight="semibold" size={type.label} color={colors.white}>
+            {off ? 'Paused' : 'Camera preview · demo'}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

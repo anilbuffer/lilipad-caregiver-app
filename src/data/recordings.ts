@@ -33,6 +33,9 @@ export type Suggestion = {
   state: 'suggested' | 'given' | 'dismissed';
 };
 
+/** A still picture taken while recording: when, and what was being said. */
+export type Shot = { at: number; caption: string; sharedWith?: string[] };
+
 export type Recording = {
   id: string;
   name: string;
@@ -42,6 +45,7 @@ export type Recording = {
   seconds: number;
   people: string[];
   lines: Line[];
+  shots: Shot[];
   summary: string;
   points: string[];
   suggestions: Suggestion[];
@@ -127,6 +131,12 @@ export function suggest(lines: Line[], idStart: string): Suggestion[] {
   return out;
 }
 
+/** The words being said when a screenshot was taken, for its caption. */
+export function captionAt(lines: Line[], at: number) {
+  const said = [...lines].reverse().find((l) => l.at <= at);
+  return said ? `${firstName(said.who)}: ${said.text}` : 'Before anyone spoke';
+}
+
 /** A short summary and the main points, made from the lines. Rule-based demo. */
 export function summarize(name: string, lines: Line[], people: string[], me: string) {
   if (!lines.length)
@@ -166,6 +176,10 @@ export function seedRecordings(me: string): { recordings: Recording[]; folders: 
         seconds: 14 * 60 + 20,
         people: ['Jessica Moore', 'Sarah Kim'],
         lines: meeting,
+        shots: [
+          { at: 7, caption: captionAt(meeting, 7) },
+          { at: 19, caption: captionAt(meeting, 19) },
+        ],
         ...sum,
         suggestions: suggest(meeting, 'REC-1041'),
         sharedWith: ['Jessica Moore'],
@@ -179,6 +193,7 @@ export function seedRecordings(me: string): { recordings: Recording[]; folders: 
         seconds: 22 * 60 + 5,
         people: ['Rosa Medina', me],
         lines: training,
+        shots: [{ at: 13, caption: captionAt(training, 13) }],
         summary:
           'Dana showed safe transfers from bed to chair and answered questions about the gait belt. A checklist will follow.',
         points: [

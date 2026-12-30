@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from 'expo-router';
-import { Pause, Play, Square, Trash2 } from 'lucide-react-native';
+import { Camera, Pause, Play, Square, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,7 @@ import { colors, type } from '@/theme';
  * app and still pause, stop or throw the recording away. Tapping the time opens the recording.
  */
 export function RecordingBar() {
-  const { live, elapsed, togglePause, stop, discard } = useRecordings();
+  const { live, elapsed, togglePause, snap, stop, discard } = useRecordings();
   const router = useRouter();
   const path = usePathname();
   const insets = useSafeAreaInsets();
@@ -44,6 +44,14 @@ export function RecordingBar() {
         <Text size={type.helper} color="rgba(255,255,255,0.78)" numberOfLines={1} style={{ flex: 1 }}>
           {paused ? 'Paused' : live.name}
         </Text>
+      </Tap>
+      <Tap
+        onPress={snap}
+        disabled={paused}
+        accessibilityLabel={`Take screenshot. ${live.shots.length} taken`}
+        hitSlop={6}
+        style={[styles.button, paused && { opacity: 0.45 }]}>
+        <Camera size={15} color={colors.white} />
       </Tap>
       <Tap
         onPress={togglePause}

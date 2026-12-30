@@ -108,6 +108,7 @@ export function evvExceptions(visit: Visit): string[] {
   if (visit.unscheduled) list.push('Unscheduled visit');
   if (visit.status === 'missing_clock_out') list.push('Missing clock-out');
   if (visit.status === 'no_clock_in') list.push('No clock-in');
+  if (visit.confirmation?.by === 'nobody') list.push('Not confirmed by client');
   if (visit.status === 'correction_pending') list.push('Clock time correction sent');
   return list;
 }
@@ -193,6 +194,13 @@ export function conflictFor(open: OpenVisit, visits: Visit[]): Visit | undefined
 
 /** "your visit with Emma, 8:00 AM – 12:00 PM" */
 export const conflictLine = (v: Visit) => `your visit with ${v.client.split(' ')[0]}, ${formatRange(v)}`;
+
+/**
+ * Whether a visit's clock-out time has been missed. Until then the caregiver stays signed in; after
+ * it they can no longer clock out themselves, so they must be able to log out.
+ */
+export const clockOutMissed = (visit: Visit, today: Date, now: number) =>
+  visit.day < today || (sameDay(visit.day, today) && now > visit.end + agencyRules.windowMinutes);
 
 /** Whether the clock-in (or clock-out) button may be used right now, and a sentence saying why. */
 export function callWindow(kind: 'in' | 'out', visit: Visit, today: Date, now: number): Gate {

@@ -99,7 +99,7 @@ export function accessFor(line: ServiceLine): Access[] {
     { label: 'Record vital signs', allowed: !!s.vitals },
     { label: 'Record medications given', allowed: !!s.meds },
     { label: 'Track service plan goals', allowed: !!s.goals },
-    { label: 'Collect the client’s sign-off', allowed: !!s.signOff },
+    { label: 'Collect the client’s signature at clock-out', allowed: !s.daily },
     { label: 'Report an incident', allowed: true },
     { label: 'Breaks and travel time', allowed: !s.daily },
     { label: 'Pick up open visits', allowed: !s.daily },

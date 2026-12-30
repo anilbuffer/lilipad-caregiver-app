@@ -34,8 +34,6 @@ export type ServiceInfo = {
   meds?: boolean;
   /** The visit works toward goals from the person's service plan. */
   goals?: boolean;
-  /** The client or their authorized representative signs off the visit. */
-  signOff?: boolean;
   /** A report that can be sent during the visit, and what it is called. */
   report?: { title: string; hint: string };
   /** A day's log instead of a visit with clock in and out. */
@@ -123,7 +121,6 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     name: 'In-Home Support Services',
     role: 'Attendant',
     groups: [PERSONAL_CARE, HOMEMAKER, HEALTH_MAINTENANCE],
-    signOff: true,
   },
   HCBS: {
     short: 'HCBS',

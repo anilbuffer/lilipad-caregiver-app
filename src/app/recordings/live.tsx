@@ -1,5 +1,5 @@
 import { Redirect, useRouter } from 'expo-router';
-import { Pause, Play, Square, Trash2 } from 'lucide-react-native';
+import { Camera, Pause, Play, Square, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -19,7 +19,7 @@ import { colors, type } from '@/theme';
 export default function LiveRecording() {
   const router = useRouter();
   const { me } = useStore();
-  const { live, elapsed, liveLines, togglePause, stop, discard } = useRecordings();
+  const { live, elapsed, liveLines, togglePause, snap, stop, discard } = useRecordings();
   const [asking, setAsking] = useState(false);
 
   // Stopped, thrown away, or it reached one hour and saved itself.
@@ -74,6 +74,24 @@ export default function LiveRecording() {
         </View>
       }>
       <CameraPreview name={me.name} height={150} off={paused} />
+      <View style={styles.snapRow}>
+        <Button
+          label="Take screenshot"
+          kind="soft"
+          icon={Camera}
+          style={{ flex: 1 }}
+          disabled={paused}
+          onPress={snap}
+        />
+        <View style={styles.snapCount} accessibilityLabel={`${live.shots.length} screenshots taken`}>
+          <Text weight="bold" size={type.body} color={colors.tealDark}>
+            {live.shots.length}
+          </Text>
+          <Text size={type.label} color={colors.secondary}>
+            {live.shots.length ? `last ${asClock(live.shots[live.shots.length - 1])}` : 'taken'}
+          </Text>
+        </View>
+      </View>
 
       <SectionLabel>Words as they are said</SectionLabel>
       <View style={styles.words}>
@@ -132,6 +150,18 @@ const styles = StyleSheet.create({
   time: { fontVariant: ['tabular-nums'], letterSpacing: -0.8, lineHeight: 36 },
   pausedDot: { width: 8, height: 8, borderRadius: 2, backgroundColor: '#FCD34D' },
   controls: { flexDirection: 'row', gap: 8 },
+  snapRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  snapCount: {
+    minWidth: 76,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   words: {
     gap: 8,
     minHeight: 76,

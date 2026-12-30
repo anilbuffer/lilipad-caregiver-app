@@ -1,11 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useRouter, useIsFocused } from 'expo-router';
 import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
   GraduationCap,
-  HandHeart,
   TriangleAlert,
   Car,
   CalendarX2,
@@ -92,7 +91,9 @@ export default function Today() {
   // yet sent in, then assigned courses that are not finished. Shown once after signing in.
   const dueCreds = credentials.filter((c) => c.tone !== 'green' && !c.sent);
   const dueCourses = courses.filter((c) => (lessonsDone[c.id] ?? 0) < c.lessons.length);
-  const remind = !trainingReminded && dueCreds.length + dueCourses.length > 0;
+  // Only while Home is the screen in front: it must never pop up over another screen.
+  const focused = useIsFocused();
+  const remind = focused && !trainingReminded && dueCreds.length + dueCourses.length > 0;
   const openTraining = (params: { cred?: string; course?: string }) => {
     setTrainingReminded(true);
     router.navigate({ pathname: '/training', params });
@@ -474,9 +475,6 @@ function NowCard({
             </Tap>
           ) : null}
         </View>
-
-        {/* The care to give, without the program code in front ("CFC – Personal Care"). */}
-        <Fact icon={HandHeart} text={careName(v.service)} />
 
         {live ? (
           <View style={styles.track}>

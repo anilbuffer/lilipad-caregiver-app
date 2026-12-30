@@ -93,6 +93,27 @@ export type Incident = {
   sentAt: string;
 };
 
+/** A signature as the lines drawn, with the size of the box they were drawn in. */
+export type Signature = {
+  path: string;
+  width: number;
+  height: number;
+  /** How much line was drawn, to tell a signature from a stray touch. */
+  ink: number;
+};
+
+/** The check made at clock-out: the client, or their representative, agrees the visit took place. */
+export type VisitConfirmation = {
+  by: 'client' | 'representative' | 'nobody';
+  /** Who confirmed. */
+  name?: string;
+  signature?: Signature;
+  /** Why nobody could confirm. */
+  reason?: string;
+  /** The time it was given, for example "3:21 PM". */
+  at: string;
+};
+
 export type Visit = {
   id: string;
   client: string;
@@ -152,8 +173,8 @@ export type Visit = {
   /** A change-in-condition or incident report, and whether it was sent. */
   report?: string;
   reportSent?: boolean;
-  /** Who signed off the visit: the client or their authorized representative. */
-  signedBy?: string;
+  /** Who confirmed the visit at clock-out, or why nobody could. */
+  confirmation?: VisitConfirmation;
   /** Things ticked on the checklist before clocking in. */
   preChecks?: string[];
   /** Photos and files added to the visit note. */

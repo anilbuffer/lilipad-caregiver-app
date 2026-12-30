@@ -33,8 +33,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { CardArt } from '@/components/OnboardingArt';
 import { Button, GlassTile, GoChevrons, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
-import { Avatar, callNumber } from '@/components/visit';
-import { formatShortDay, inService, officePhone } from '@/data/mock';
+import { Avatar, callNumber, useNowMinutes } from '@/components/visit';
+import { formatShortDay, formatTime, inService, officePhone } from '@/data/mock';
 import { services } from '@/data/services';
 import { notifyTopics } from '@/data/work';
 import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/language';
@@ -42,6 +42,7 @@ import { askForLocation, locationAllowed } from '@/location';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
 import { colors, headerGradient, shadow, tones, type } from '@/theme';
+import { callWindow, clockOutMissed } from '@/visitRules';
 
 const OFFICE_PHONE = officePhone;
 
@@ -54,6 +55,7 @@ type Panel = 'appearance' | 'language' | 'privacy' | 'sync' | 'location' | 'help
 export default function Profile() {
   const router = useRouter();
   const {
+    today,
     timesToFix,
     me,
     role,
@@ -73,6 +75,11 @@ export default function Profile() {
     toggleTopic,
     notesToWrite,
   } = useStore();
+  const now = useNowMinutes();
+  // Visits that must be confirmed and clocked out of before logging out.
+  const mustClose = drafts.filter((v) => !clockOutMissed(v, today, now));
+  const gate = mustClose.length ? callWindow('out', mustClose[0], today, now) : undefined;
+  const closeLine = gate?.ok ? gate.line.replace('Open', 'Clock out is open') : gate?.line;
   const { live, myTodos, recordings } = useRecordings();
   // Hours are rounded to the half hour; a daily log counts as four.
   const weekHours = Math.round(thisWeek.reduce((sum, v) => sum + (v.daily ? 4 : (v.end - v.start) / 60), 0) * 2) / 2;
@@ -441,21 +448,61 @@ export default function Profile() {
         </Note>
       </Sheet>
 
-      <Sheet open={panel === 'logout'} onClose={close} title="Log out?" line={`Signed in as ${me.email}`}>
+      {/* No logging out during a visit: the client confirms and signs at clock-out first. A caregiver who
+          has to leave early calls the office. */}
+      <Sheet
+        open={panel === 'logout'}
+        onClose={close}
+        title={mustClose.length ? 'Clock out before you log out' : 'Log out?'}
+        line={`Signed in as ${me.email}`}
+        icon={mustClose.length ? Clock : undefined}
+        tone="amber">
+        {mustClose.length ? (
+          <Group>
+            {mustClose.map((v) => (
+              <ListRow
+                key={v.id}
+                left={<Avatar name={v.client} size={34} />}
+                title={v.client}
+                line={`Clocked in at ${v.clockIn} · ends ${formatTime(v.end)}`}
+              />
+            ))}
+          </Group>
+        ) : null}
         <Note>
-          {drafts.length || pendingSync.length
-            ? 'You have a visit in progress or changes not sent yet. They stay on this phone and are there when you sign in again.'
-            : 'You will need your email, password and a new code to sign in again.'}
+          {mustClose.length
+            ? `The client needs to confirm and sign before you leave. ${closeLine} If you must leave early, call the office.`
+            : drafts.length
+              ? 'The time to clock out of your visit has passed. You can log out, but call the office to have the visit closed.'
+              : pendingSync.length
+                ? 'You have changes not sent yet. They stay on this phone and are there when you sign in again.'
+                : 'You will need your email, password and a new code to sign in again.'}
         </Note>
-        <Button
-          label="Log out"
-          kind="danger"
-          icon={LogOut}
-          onPress={() => {
-            close();
-            router.replace('/login');
-          }}
-        />
+        {mustClose.map((v) => (
+          <Button
+            key={v.id}
+            label={mustClose.length > 1 ? `Clock out: ${v.client}` : 'Go to clock out'}
+            go
+            onPress={() => {
+              close();
+              router.navigate({ pathname: '/clock-out/[id]', params: { id: v.id, then: 'logout' } });
+            }}
+          />
+        ))}
+        {drafts.length ? (
+          <Button label="Call the office" kind="outline" icon={Phone} onPress={() => callNumber(OFFICE_PHONE)} />
+        ) : null}
+        {mustClose.length ? null : (
+          <Button
+            label="Log out"
+            kind="danger"
+            icon={LogOut}
+            onPress={() => {
+              close();
+              router.replace('/login');
+            }}
+          />
+        )}
         <Button label="Stay signed in" kind="soft" onPress={close} />
       </Sheet>
 

@@ -14,6 +14,7 @@ import {
   ClipboardCheck,
   FileWarning,
   PenLine,
+  Wallet,
   Pill,
   Target,
   Clock,
@@ -44,6 +45,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { SignatureImage } from '@/components/SignaturePad';
 import {
   Button,
   FadeIn,
@@ -90,7 +92,7 @@ import {
   type TaskStatus,
   type Visit,
 } from '@/data/mock';
-import { services, vitalFields, type ServiceInfo, type VitalKey } from '@/data/services';
+import { careName, services, vitalFields, type ServiceInfo, type VitalKey } from '@/data/services';
 import { goalsFor, medsFor } from '@/data/carePlans';
 import { doseLines } from '@/data/medications';
 import { askForLocation, locationAllowed } from '@/location';
@@ -282,24 +284,6 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
           numberOfLines={1}>
           {v.client}
         </Text>
-        <Text size={type.helper} color={softWhite} numberOfLines={1}>
-          {v.service}
-        </Text>
-        {/* Which service line this is, and which waiver or benefit pays for it. */}
-        <View style={styles.lineRow}>
-          <View style={styles.lineTag}>
-            <Text weight="bold" size={type.label} color={colors.header}>
-              {info.short}
-            </Text>
-          </View>
-          {v.waiver ? (
-            <View style={styles.waiverTag}>
-              <Text weight="semibold" size={type.label} color={colors.white}>
-                {v.waiver === 'CFC' ? 'CFC benefit' : `${v.waiver} waiver`}
-              </Text>
-            </View>
-          ) : null}
-        </View>
       </View>
       <HeroTabs value={tab} onChange={setTab} />
     </View>
@@ -343,9 +327,19 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
         </View>
       ) : null}
 
-      {/* Where it is and how to reach them. */}
+      {/* The care to give, who pays for it, where it is and how to reach them. */}
       {tab === 'details' ? (
         <View key="facts" style={styles.facts}>
+          <FactRow icon={HandHeart} label="Service" value={careName(v.service)} />
+          <View style={styles.factRule} />
+          <FactRow
+            icon={Wallet}
+            label="Program"
+            value={
+              v.waiver === info.short ? `${info.name} (${info.short})` : v.waiver ? `${info.short} · ${v.waiver} waiver` : info.short
+            }
+          />
+          <View style={styles.factRule} />
           <FactRow icon={MapPin} label="Address" value={v.address}>
             <Tap
               onPress={() => openInMaps(v.address)}
@@ -449,11 +443,7 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
               />
             </>
           ) : null}
-          {info.signOff ? (
-            <>
-              <SignOffCard key={`sign-${v.id}`} fold={fold('sign')} visit={v} onSave={save} />
-            </>
-          ) : null}
+          {v.confirmation || (v.clockIn && !v.clockOut) ? <ConfirmationCard fold={fold('sign')} visit={v} /> : null}
           <NoteCard visit={v} />
           {v.daily ? null : (
             <>
@@ -1758,35 +1748,34 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The client or their authorized representative confirms the visit by typing their name. */
-function SignOffCard({
-  visit: v,
-  onSave,
-  fold,
-}: {
-  visit: Visit;
-  onSave: (change: Partial<Visit>) => void;
-  fold: Fold;
-}) {
-  const [name, setName] = useState(v.signedBy ?? '');
+/** Who confirmed the visit at clock-out. It is given there, once, and only shown here. */
+function ConfirmationCard({ visit: v, fold }: { visit: Visit; fold: Fold }) {
+  const c = v.confirmation;
+  const nobody = c?.by === 'nobody';
   return (
     <Section
       icon={PenLine}
-      tone="teal"
-      title="Sign-off"
+      tone={nobody ? 'amber' : 'teal'}
+      title="Client confirmation"
       fold={fold}
-      done={!!v.signedBy}
-      summary={v.signedBy ? 'Signed' : undefined}>
-      <Text size={type.label} color={colors.secondary}>
-        The client, or their authorized representative, types their name to confirm this visit took place.
-      </Text>
-      <Box
-        value={name}
-        onChangeText={setName}
-        placeholder="Full name"
-        accessibilityLabel="Name of the person signing"
-      />
-      <SaveButton label="Confirm sign-off" onSave={() => onSave({ signedBy: name.trim() })} disabled={!name.trim()} />
+      done={!!c && !nobody}
+      empty="Asked for when you clock out"
+      summary={c ? (nobody ? 'Not confirmed' : c.signature ? 'Signed' : 'Confirmed') : undefined}>
+      {c ? (
+        <>
+          {nobody ? (
+            <Fact label="Why nobody confirmed" value={c.reason ?? ''} />
+          ) : (
+            <Fact label={c.by === 'client' ? 'Client' : 'Representative'} value={c.name ?? ''} />
+          )}
+          <Fact label="Time" value={c.at} />
+          {c.signature ? <SignatureImage value={c.signature} /> : null}
+        </>
+      ) : (
+        <Text size={type.helper} color={colors.secondary}>
+          The client, or their representative, checks the times and care and signs when you clock out.
+        </Text>
+      )}
     </Section>
   );
 }
@@ -2224,16 +2213,6 @@ const styles = StyleSheet.create({
   },
 
   card: { padding: space.card, gap: 10 },
-  lineRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 10 },
-  lineTag: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.mint },
-  waiverTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.26)',
-  },
   group2: { gap: 8 },
   // One care task: a white card whose edge takes the colour of its answer.
   tk: {

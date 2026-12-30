@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import {
+  captionAt,
   heard,
   MAX_SECONDS,
   seedRecordings,
@@ -24,6 +25,8 @@ export type LiveRecording = {
   pausedAt?: number;
   /** Milliseconds spent paused before now. */
   pausedMs: number;
+  /** Seconds at which a screenshot was taken. */
+  shots: number[];
 };
 
 type Value = {
@@ -39,6 +42,8 @@ type Value = {
   liveLines: Line[];
   start: (r: { name: string; source: RecSource; people: string[] }) => void;
   togglePause: () => void;
+  /** Takes a screenshot of this moment. It is saved with the recording. */
+  snap: () => void;
   /** Saves the recording with its transcript, summary and to-do suggestions. Returns its id. */
   stop: () => string | null;
   discard: () => void;
@@ -95,6 +100,7 @@ export function RecordingsProvider({ children }: { children: ReactNode }) {
         seconds,
         people: l.people,
         lines,
+        shots: l.shots.map((at) => ({ at, caption: captionAt(lines, at) })),
         ...summarize(l.name, lines, l.people, myName),
         suggestions: suggest(lines, id),
         sharedWith: [],
@@ -120,7 +126,7 @@ export function RecordingsProvider({ children }: { children: ReactNode }) {
 
   const start = useCallback((r: { name: string; source: RecSource; people: string[] }) => {
     setElapsed(0);
-    setLive({ ...r, startedAt: Date.now(), pausedMs: 0 });
+    setLive({ ...r, startedAt: Date.now(), pausedMs: 0, shots: [] });
   }, []);
 
   const togglePause = useCallback(
@@ -132,6 +138,16 @@ export function RecordingsProvider({ children }: { children: ReactNode }) {
             ? { ...l, pausedAt: undefined, pausedMs: l.pausedMs + (Date.now() - l.pausedAt) }
             : { ...l, pausedAt: Date.now() },
       ),
+    [],
+  );
+
+  const snap = useCallback(
+    () =>
+      setLive((l) => {
+        if (!l) return l;
+        const at = secondsOf(l, Date.now());
+        return l.shots.includes(at) ? l : { ...l, shots: [...l.shots, at] };
+      }),
     [],
   );
 
@@ -212,6 +228,7 @@ export function RecordingsProvider({ children }: { children: ReactNode }) {
       liveLines: live ? heard(elapsed, myName, live.people) : [],
       start,
       togglePause,
+      snap,
       stop,
       discard,
       change,
@@ -230,6 +247,7 @@ export function RecordingsProvider({ children }: { children: ReactNode }) {
       elapsed,
       start,
       togglePause,
+      snap,
       stop,
       discard,
       change,

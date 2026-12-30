@@ -2,6 +2,8 @@ import { useLocalSearchParams } from 'expo-router';
 import {
   Check,
   FileText,
+  Image as ImageIcon,
+  Trash2,
   Folder as FolderIcon,
   Link2,
   ListTodo,
@@ -16,15 +18,15 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { DoneMark, Group, ListRow, Sheet } from '@/components/List';
-import { Chips } from '@/components/Recording';
+import { CameraPreview, Chips } from '@/components/Recording';
 import { Tabs } from '@/components/Tabs';
 import { Button, Screen, StatusTag, Tap, Text } from '@/components/ui';
-import { asClock, asLength, dueChoices, teammates, type Line, type Suggestion } from '@/data/recordings';
+import { asClock, asLength, dueChoices, teammates, type Line, type Shot, type Suggestion } from '@/data/recordings';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, type } from '@/theme';
 
-type Tab = 'words' | 'summary' | 'todos';
+type Tab = 'words' | 'summary' | 'todos' | 'shots';
 
 /**
  * A saved recording: its transcript (search it, correct it), its summary and main points (change
@@ -46,6 +48,8 @@ export default function RecordingDetail() {
   const [sharing, setSharing] = useState(false);
   const [filing, setFiling] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shotAt, setShotAt] = useState<number | null>(null);
+  const setShot = (s: Shot | null) => setShotAt(s ? s.at : null);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 2500);
@@ -62,6 +66,8 @@ export default function RecordingDetail() {
     );
 
   const own = rec.by === me.name;
+  const shot = rec.shots.find((s) => s.at === shotAt) ?? null;
+  const shotShared = shot?.sharedWith ?? [];
   const folder = folders.find((f) => f.id === rec.folder);
   const waiting = rec.suggestions.filter((s) => s.state === 'suggested');
   const q = find.trim().toLowerCase();
@@ -100,6 +106,7 @@ export default function RecordingDetail() {
           { key: 'summary', label: 'Summary', icon: Sparkles },
           { key: 'words', label: 'Transcript', icon: FileText, count: rec.lines.length },
           { key: 'todos', label: 'To-dos', icon: ListTodo, count: waiting.length },
+          { key: 'shots', label: 'Screenshots', icon: ImageIcon, count: rec.shots.length },
         ]}
       />
 
@@ -256,6 +263,97 @@ export default function RecordingDetail() {
           </Text>
         )
       ) : null}
+
+      {tab === 'shots' ? (
+        rec.shots.length ? (
+          <View style={styles.grid}>
+            {rec.shots.map((s) => (
+              <Tap
+                key={s.at}
+                onPress={() => setShot(s)}
+                accessibilityLabel={`Screenshot at ${asClock(s.at)}. ${s.caption}`}
+                style={styles.thumb}>
+                <CameraPreview name={rec.by} height={92} bare />
+                <View style={styles.thumbFoot}>
+                  <Text weight="semibold" size={type.label} color={colors.tealDark}>
+                    {asClock(s.at)}
+                  </Text>
+                  <Text size={type.label} color={colors.secondary} numberOfLines={2}>
+                    {s.caption}
+                  </Text>
+                </View>
+              </Tap>
+            ))}
+          </View>
+        ) : (
+          <Text size={type.helper} color={colors.secondary} style={styles.center}>
+            No screenshots were taken. Use “Take screenshot” while a recording runs.
+          </Text>
+        )
+      ) : null}
+
+      {/* One screenshot, larger, with what was being said. */}
+      <Sheet
+        open={!!shot}
+        onClose={() => setShot(null)}
+        title={shot ? `Screenshot at ${asClock(shot.at)}` : ''}
+        line={rec.name}
+        icon={ImageIcon}>
+        {shot ? (
+          <>
+            <CameraPreview name={rec.by} height={180} bare />
+            <Text size={type.body} color={colors.body} style={{ lineHeight: 18 }}>
+              {shot.caption}
+            </Text>
+            <Text size={type.label} color={colors.secondary}>
+              Demo: the picture is a stand-in. A real build saves the camera picture of this moment.
+            </Text>
+            {own ? (
+              <>
+                <Text weight="semibold" size={type.label} color={colors.secondary} style={styles.caps}>
+                  {shotShared.length ? `Shared with ${shotShared.length}` : 'Share this screenshot'}
+                </Text>
+                <Chips
+                  label="Share screenshot with"
+                  options={teammates.map((t) => t.name)}
+                  chosen={shotShared}
+                  onToggle={(p) =>
+                    change(rec.id, {
+                      shots: rec.shots.map((x) =>
+                        x.at === shot.at
+                          ? {
+                              ...x,
+                              sharedWith: shotShared.includes(p)
+                                ? shotShared.filter((n) => n !== p)
+                                : [...shotShared, p],
+                            }
+                          : x,
+                      ),
+                    })
+                  }
+                />
+                <Button
+                  label={copied ? 'Link copied' : 'Copy link'}
+                  kind="soft"
+                  icon={copied ? Check : Link2}
+                  onPress={() => setCopied(true)}
+                />
+              </>
+            ) : null}
+            {own ? (
+              <Button
+                label="Delete screenshot"
+                kind="outline"
+                icon={Trash2}
+                onPress={() => {
+                  change(rec.id, { shots: rec.shots.filter((x) => x.at !== shot.at) });
+                  setShot(null);
+                }}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </Sheet>
 
       {/* Correct one line of the transcript. */}
       <Sheet
@@ -473,6 +571,16 @@ function SuggestionCard({
 
 const styles = StyleSheet.create({
   center: { textAlign: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  thumb: {
+    width: '48.5%',
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.06)',
+  },
+  thumbFoot: { padding: 8, gap: 1 },
   caps: { textTransform: 'uppercase', letterSpacing: 0.8 },
   actions: { flexDirection: 'row', gap: 6, marginTop: 12 },
   action: {

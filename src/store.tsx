@@ -22,6 +22,7 @@ import {
   type OpenVisit,
   type TimeOff,
   type Visit,
+  type VisitConfirmation,
 } from '@/data/mock';
 import {
   assistantAnswer,
@@ -168,7 +169,8 @@ type Store = {
   /** Visits that are started but not finished: clocked in, not clocked out. */
   drafts: Visit[];
   clockIn: (id: string) => string;
-  clockOut: (id: string) => string;
+  /** Closes the visit, with who confirmed it or why nobody could. */
+  clockOut: (id: string, confirmation: Omit<VisitConfirmation, 'at'>) => string;
   /**
    * Adds a visit that was not on the schedule, starting now, and tells the agency. Returns its id.
    */
@@ -538,10 +540,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [patch],
   );
 
-  const clockOut = useCallback(
-    (id: string) => {
+  const clockOut = useCallback<Store['clockOut']>(
+    (id, confirmation) => {
       const at = formatClock(new Date());
-      patch(id, { status: 'evv_verified', clockOut: at });
+      patch(id, { status: 'evv_verified', clockOut: at, confirmation: { ...confirmation, at } });
       return at;
     },
     [patch],
