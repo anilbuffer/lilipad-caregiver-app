@@ -133,8 +133,10 @@ const WORDING: [RegExp, string][] = [
 ];
 
 /** Tidies grammar and swaps casual words for professional ones. Says how many things it changed. */
-export function polishNote(raw: string): { text: string; changes: number } {
+export function polishNote(raw: string, client = ''): { text: string; changes: number } {
   let changes = 0;
+  // People's names get their capital letter back.
+  const names = client.split(' ').filter((n) => n.length > 1);
   const lines = raw.split('\n').map((line) => {
     let out = line.replace(/[ \t]+/g, ' ').trim();
     for (const [from, to] of WORDING) {
@@ -142,6 +144,13 @@ export function polishNote(raw: string): { text: string; changes: number } {
         if (found === to) return found;
         changes += 1;
         return to;
+      });
+    }
+    for (const name of names) {
+      out = out.replace(new RegExp(`\\b${name}\\b`, 'gi'), (found) => {
+        if (found === name) return found;
+        changes += 1;
+        return name;
       });
     }
     // Each sentence starts with a capital and the line ends with a full stop.
@@ -314,10 +323,13 @@ export function tasksHeard(visit: Visit, raw: string): string[] {
 /** Stand-ins for what a caregiver might say. The microphone is not connected in the demo. */
 export const visitSpeech = (client: string) =>
   `helped ${first(client)} with a bath and getting dressed. made breakfast and ${first(client)} ate most of it and drank two cups of water. gave a reminder about the morning pills. ${first(client)} was fine today`;
-export const incidentSpeech = (client: string) =>
-  `${first(client)} slipped in the bathroom around two fifteen while getting out of the shower. She has a small bruise on the left knee. I helped her to a chair, put an ice pack on it and called the nurse. Her daughter was told. The nurse should check the knee tomorrow`;
+export const incidentSpeech = (client: string) => {
+  const who = client ? first(client) : 'The client';
+  return `${who} slipped in the bathroom around two fifteen while getting out of the shower. There is a small bruise on the left knee. I helped ${client ? who : 'them'} to a chair, put an ice pack on it and called the nurse. The family was told. The nurse should check the knee tomorrow`;
+};
 
 export type HeardIncident = {
+  client?: string;
   kind?: IncidentKind;
   serious?: Seriousness;
   where?: string;
@@ -359,7 +371,7 @@ const NUMBERS: Record<string, number> = {
 const PAST: Record<string, number> = { fifteen: 15, thirty: 30, 'forty five': 45, 'forty-five': 45 };
 
 /** Sorts a spoken account of an incident into the fields of the report. */
-export function hearIncident(raw: string, nowMinutes: number): HeardIncident {
+export function hearIncident(raw: string, nowMinutes: number, clients: string[] = []): HeardIncident {
   const text = raw.toLowerCase();
   const all = sentences(raw);
   const pick = (words: RegExp) => all.find((s) => words.test(s.toLowerCase()));
@@ -369,6 +381,9 @@ export function hearIncident(raw: string, nowMinutes: number): HeardIncident {
   if (/\b(911|ambulance|unconscious|not breathing|broken|bleeding a lot|hospital)/.test(text)) out.serious = 'serious';
   else if (/\b(bruise|cut|ice pack|first aid|nurse|sore|pain)/.test(text)) out.serious = 'moderate';
   else if (/\b(not hurt|no injury|nobody was hurt)/.test(text)) out.serious = 'minor';
+
+  // A client named out loud, by first or full name.
+  out.client = clients.find((c) => new RegExp(`\\b${first(c)}\\b`, 'i').test(raw));
 
   out.where = incidentPlaces.find((p) => text.includes(p.toLowerCase()));
 
@@ -395,7 +410,7 @@ export function hearIncident(raw: string, nowMinutes: number): HeardIncident {
   const injury = pick(/\b(bruise|cut|burn|bleed|swell|pain|hurt|no injury|not hurt)/);
   const did = pick(/\b(i (helped|put|called|cleaned|gave|stayed|checked)|ice pack|first aid)/);
   const next = pick(/\b(should|needs? to|will (check|call|visit)|tomorrow)/);
-  out.injury = injury?.replace(/^(she|he|they) (has|have) /i, '').replace(/\.$/, '');
+  out.injury = injury?.replace(/^((she|he|they) (has|have)|there is) /i, '').replace(/\.$/, '');
   out.did = did?.replace(/\.$/, '');
   out.next = next && next !== did ? next.replace(/\.$/, '') : undefined;
   out.what =

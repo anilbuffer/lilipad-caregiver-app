@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
@@ -10,6 +10,8 @@ import { LogoMark } from '@/components/Logo';
 import { Text } from '@/components/ui';
 import { hasSeenOnboarding } from '@/onboardingSeen';
 import { colors, headerGradient, shadow, type } from '@/theme';
+
+const native = Platform.OS !== 'web';
 
 const SHOW_FOR_MS = 2600;
 const RINGS = [190, 270, 350];
@@ -25,18 +27,18 @@ export default function Splash() {
 
   useEffect(() => {
     Animated.sequence([
-      Animated.spring(logo, { toValue: 1, friction: 7, tension: 60, useNativeDriver: true }),
-      Animated.timing(words, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.spring(logo, { toValue: 1, friction: 7, tension: 60, useNativeDriver: native }),
+      Animated.timing(words, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
     ]).start();
     Animated.timing(bar, {
       toValue: 1,
       duration: SHOW_FOR_MS - 200,
       easing: Easing.inOut(Easing.quad),
-      useNativeDriver: true,
+      useNativeDriver: native,
     }).start();
     // The rings around the logo breathe out and fade, again and again.
     const breathe = Animated.loop(
-      Animated.timing(pulse, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: native }),
     );
     breathe.start();
 

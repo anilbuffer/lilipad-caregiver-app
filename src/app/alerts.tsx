@@ -80,9 +80,9 @@ export default function Alerts() {
         <GlassTile
           label="Unread"
           value={String(unread)}
-          line="Messages"
+          line="Not opened"
           icon={Mail}
-          onPress={() => setFilter('message')}
+          onPress={() => setFilter('all')}
         />
         <GlassTile
           label="To renew"

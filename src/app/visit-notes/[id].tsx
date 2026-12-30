@@ -104,6 +104,8 @@ function Form({ visit: v }: { visit: Visit }) {
   const missing = checks.filter((c) => c.kind === 'missing');
   const conflicts = checks.filter((c) => c.kind === 'conflict');
   const empty = !note.trim();
+  // A template's blanks must be filled in before the note can be confirmed and sent.
+  const blanks = /_{2,}/.test(note);
 
   const tick = () => {
     const all: Record<string, TaskMark> = { ...(v.tasks ?? {}) };
@@ -134,16 +136,16 @@ function Form({ visit: v }: { visit: Visit }) {
     <View style={{ gap: 10 }}>
       <Tap
         onPress={() => setConfirmed((c) => !c)}
-        disabled={empty}
+        disabled={empty || blanks}
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: confirmed, disabled: empty }}
+        accessibilityState={{ checked: confirmed, disabled: empty || blanks }}
         accessibilityLabel="I have read this note. It is true and complete."
-        style={[styles.confirm, empty && { opacity: 0.5 }]}>
+        style={[styles.confirm, (empty || blanks) && { opacity: 0.5 }]}>
         <View style={[styles.box, confirmed && styles.boxOn]}>
           {confirmed ? <Check size={14} color={colors.white} strokeWidth={3.2} /> : null}
         </View>
         <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-          I have read this note. It is true and complete.
+          {blanks ? 'Fill in every ___ in the note first.' : 'I have read this note. It is true and complete.'}
         </Text>
       </Tap>
       <View style={styles.row}>
@@ -162,7 +164,7 @@ function Form({ visit: v }: { visit: Visit }) {
         <Button
           label={status === 'returned' ? 'Send again' : 'Submit'}
           icon={Send}
-          disabled={empty || !confirmed}
+          disabled={empty || blanks || !confirmed}
           onPress={() => {
             updateVisit(v.id, { attachments: files });
             submitNote(v.id, note);
@@ -299,7 +301,7 @@ function Form({ visit: v }: { visit: Visit }) {
                 label="Polish"
                 disabled={empty}
                 onPress={() => {
-                  const done = polishNote(note);
+                  const done = polishNote(note, v.client);
                   assist(
                     done.changes
                       ? `Tidied the wording in ${done.changes} ${done.changes === 1 ? 'place' : 'places'}`
@@ -479,9 +481,11 @@ function Form({ visit: v }: { visit: Visit }) {
                     {e.who} · {e.at}
                   </Text>
                   {e.text ? (
-                    <Text size={type.label} color={colors.body} numberOfLines={2} style={styles.eventText}>
-                      {e.text.replace(/\n/g, ' ')}
-                    </Text>
+                    <View style={styles.eventText}>
+                      <Text size={type.label} color={colors.body} numberOfLines={2}>
+                        {e.text.replace(/\n/g, ' ')}
+                      </Text>
+                    </View>
                   ) : null}
                 </View>
               </View>
@@ -507,7 +511,7 @@ function Form({ visit: v }: { visit: Visit }) {
           // What was said is tidied and sorted into the parts of the note, and the tasks that
           // were mentioned are offered as ticks. Nothing is sent until the caregiver confirms.
           const all = note.trim() ? `${note.trim()} ${words}` : words;
-          assist('Turned what you said into a note', structureNote(polishNote(all).text));
+          assist('Turned what you said into a note', structureNote(polishNote(all, v.client).text));
           setHeard(tasksHeard(v, words));
         }}
       />

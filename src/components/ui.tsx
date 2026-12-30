@@ -191,20 +191,21 @@ export function SlideIn({
   }, [x]);
 
   if (native) return <View style={style}>{children}</View>;
+  // The outer view clips the slide, so the page never grows wider than the screen while it moves.
   return (
-    <Animated.View
-      style={[
-        style,
-        {
+    <View style={[style, { overflow: "hidden" }]}>
+      <Animated.View
+        style={{
+          flex: 1,
           opacity: x.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }),
           transform: [
             { translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 56] }) },
           ],
-        },
-      ]}
-    >
-      {children}
-    </Animated.View>
+        }}
+      >
+        {children}
+      </Animated.View>
+    </View>
   );
 }
 

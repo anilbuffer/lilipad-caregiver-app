@@ -451,6 +451,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const cancelTimeOff = useCallback((id: string) => setTimeOff((list) => list.filter((t) => t.id !== id)), []);
 
+  const [readMessages, setReadMessages] = useState<string[]>([]);
+  const readMessage = useCallback(
+    (id: string) => setReadMessages((list) => (list.includes(id) ? list : [...list, id])),
+    [],
+  );
+
   // Another role is another person: their own visits, their own open visits, nothing carried over.
   const setRole = useCallback(
     (next: ServiceLine) => {
@@ -509,11 +515,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       );
     },
     [allOpen, requested],
-  );
-  const [readMessages, setReadMessages] = useState<string[]>([]);
-  const readMessage = useCallback(
-    (id: string) => setReadMessages((list) => (list.includes(id) ? list : [...list, id])),
-    [],
   );
   const declineOpenVisit = useCallback((id: string) => setDeclined((list) => [...list, id]), []);
   const hideOpenVisit = useCallback((id: string) => setHidden((list) => [...list, id]), []);

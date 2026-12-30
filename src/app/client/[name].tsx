@@ -20,10 +20,11 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Badge, FLOAT, Group, ListRow, SectionLabel } from '@/components/List';
 import { PlanBody } from '@/components/PlanBody';
+import { Tabs } from '@/components/Tabs';
 import { Message, Screen, softWhite, Tap, Text } from '@/components/ui';
 import { Avatar, callNumber, openInMaps, Rise } from '@/components/visit';
 import { carePlans } from '@/data/carePlans';
@@ -119,25 +120,7 @@ export default function ClientRecordScreen() {
 
   return (
     <Screen back eyebrow="My clients" art="bloom" hero={hero}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.parts}>
-        {parts.map((p) => {
-          const on = p.key === part;
-          return (
-            <Tap
-              key={p.key}
-              onPress={() => setPart(p.key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={p.label}
-              style={[styles.part, on && styles.partOn]}>
-              <p.icon size={15} color={on ? colors.white : colors.tealDark} strokeWidth={2.2} />
-              <Text weight="semibold" size={type.helper} color={on ? colors.white : colors.body}>
-                {p.label}
-              </Text>
-            </Tap>
-          );
-        })}
-      </ScrollView>
+      <Tabs tabs={parts} value={part} onChange={setPart} />
 
       {part === 'about' ? (
         <Rise key="about" style={styles.stack}>

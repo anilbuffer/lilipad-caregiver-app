@@ -112,13 +112,14 @@ export default function IncidentScreen() {
   const hear = (words: string) => {
     if (speaking === 'what') return setWhat((t) => (t.trim() ? `${t.trim()} ${words}` : words));
     const now = new Date();
-    const h = hearIncident(words, now.getHours() * 60 + now.getMinutes());
+    const h = hearIncident(words, now.getHours() * 60 + now.getMinutes(), clients);
     const got: string[] = [];
     const put = (key: string, ok: unknown, set: () => void) => {
       if (!ok) return;
       set();
       got.push(key);
     };
+    put('client', h.client && !client, () => setClient(h.client!));
     put('kind', h.kind && !kind, () => setKind(h.kind!));
     put('serious', h.serious, () => setSerious(h.serious!));
     put('time', h.minutes !== undefined, () => setMinutes(h.minutes!));
@@ -427,7 +428,7 @@ export default function IncidentScreen() {
 
       {step === 1 ? (
         <>
-          <SectionLabel>Who did it happen to?</SectionLabel>
+          <SectionLabel right={ai('client') ? <AiMark /> : undefined}>Who did it happen to?</SectionLabel>
           <Chips options={clients} value={client} onPick={setClient} name="Client" />
 
           <SectionLabel>Which day?</SectionLabel>
@@ -631,7 +632,7 @@ export default function IncidentScreen() {
         onClose={() => setSpeaking(null)}
         title={speaking === 'what' ? 'Say what happened' : 'Tell it out loud'}
         hint={speaking === 'what' ? 'What you saw, step by step' : 'What happened, where, any injury, what you did'}
-        sample={incidentSpeech(client || 'The client')}
+        sample={incidentSpeech(client || (clients.length ? clients[0] : ''))}
         onUse={hear}
       />
     </Screen>
