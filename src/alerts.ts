@@ -23,7 +23,7 @@ export type Alert = {
     | { to: 'visit'; id: string }
     | { to: 'note'; id: string }
     | { to: 'fix' }
-    | { to: 'training'; cred?: string; course?: string }
+    | { to: 'training'; cred?: string; course?: string; supervisory?: string }
     | { to: 'documents' }
     | { to: 'schedule' };
   /** The full text, for an alert that is read in place: a message, an announcement, a follow-up. */
@@ -62,6 +62,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     recent,
     courses,
     lessonsDone,
+    compliance,
   } = useStore();
   const now = useNowMinutes();
 
@@ -264,10 +265,27 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
       });
     }
 
-    // Assigned courses that are not finished, with the day they are due.
+    // Training and the supervisory visit that warn or stop work, as the one compliance list has them.
+    const flagged = new Set<string>();
+    for (const i of compliance) {
+      if (i.key.startsWith('cred-')) continue;
+      if (i.go.course) flagged.add(i.go.course);
+      alerts.push({
+        id: `comp-${i.key}`,
+        kind: 'cert',
+        tone: i.level === 'block' ? 'red' : 'amber',
+        title: i.title,
+        line: i.line,
+        go: { to: 'training', course: i.go.course, supervisory: i.go.supervisory ? '1' : undefined },
+        urgent: i.level === 'block',
+        critical: i.level === 'block',
+      });
+    }
+
+    // Other assigned courses that are not finished, with the day they are due.
     for (const c of courses) {
       const done = lessonsDone[c.id] ?? 0;
-      if (done >= c.lessons.length) continue;
+      if (flagged.has(c.id) || c.completedOn || done >= c.lessons.length) continue;
       alerts.push({
         id: `course-${c.id}`,
         kind: 'cert',
@@ -358,6 +376,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     recent,
     courses,
     lessonsDone,
+    compliance,
     now,
   ]);
 }

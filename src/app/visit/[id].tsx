@@ -29,6 +29,7 @@ import {
   Play,
   Plus,
   Send,
+  ShieldCheck,
   Smartphone,
   Square,
   X,
@@ -69,7 +70,6 @@ import {
   LiveBadge,
   LiveDot,
   minutesSince,
-  openInMaps,
   useNowMinutes,
   useSeconds,
 } from '@/components/visit';
@@ -97,6 +97,8 @@ import {
 import { careName, services, vitalFields, type VitalKey } from '@/data/services';
 import { goalsFor } from '@/data/carePlans';
 import { askForLocation, locationAllowed } from '@/location';
+import { AddressReveal, useAddressGate } from '@/components/AddressGate';
+import { evvRecord, isConfidential, listAddress, type AddressOverride } from '@/data/confidential';
 import { useStore } from '@/store';
 import { colors, fonts, headerGradient, noOutline, space, tones, type, type Tone } from '@/theme';
 import { agencyRules, callWindow, evvExceptions, taskMarks } from '@/visitRules';
@@ -238,7 +240,9 @@ export default function VisitScreen() {
 }
 
 function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }) {
-  const { today, updateVisit, me } = useStore();
+  const { today, updateVisit, me, addressOverrides, chartingBlock } = useStore();
+  // The address goes through the gate: masked for a confidential client until it is revealed.
+  const place = useAddressGate(v.client, v.address);
   const now = useNowMinutes();
   const router = useRouter();
   const save = (change: Partial<Visit>) => updateVisit(v.id, change);
@@ -298,7 +302,7 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
   );
 
   return (
-    <Screen back art="bloom" hero={hero} footer={visitFooter(v, router, save, t, pending)}>
+    <Screen back art="bloom" hero={hero} footer={visitFooter(v, router, save, t, pending, chartingBlock?.title)}>
       {tab === 'plan' ? <PlanBody key="plan" summary name={v.client} lines={[v.line]} /> : null}
 
       {/* How the visit stands, in one sentence, like the Schedule tab says the day. */}
@@ -352,16 +356,22 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
             }
           />
           <View style={styles.factRule} />
-          <FactRow icon={MapPin} label="Address" value={v.address}>
+          <FactRow icon={MapPin} label="Address" value={place.text}>
             <Tap
-              onPress={() => openInMaps(v.address)}
+              onPress={place.directions}
+              disabled={!place.allow.ok}
               accessibilityLabel="Open in Maps"
               hitSlop={6}
               style={styles.factButton}
               pressedStyle={{ backgroundColor: colors.tealSoft }}>
-              <Navigation size={17} color={colors.tealDark} strokeWidth={2.2} />
+              <Navigation size={17} color={place.allow.ok ? colors.tealDark : colors.empty} strokeWidth={2.2} />
             </Tap>
           </FactRow>
+          {place.confidential ? (
+            <View style={styles.factGate}>
+              <AddressReveal gate={place} />
+            </View>
+          ) : null}
           {v.phone ? (
             <>
               <View style={styles.factRule} />
@@ -450,6 +460,10 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
           {t.notes ? <NoteCard visit={v} due={t.notes} required={owes('note')} /> : null}
           {t.signOff && (v.confirmation || (v.clockIn && !v.clockOut)) ? (
             <ConfirmationCard fold={fold('sign')} visit={v} template={t} onSave={save} />
+          ) : null}
+          {/* What the state is sent for a client whose address is confidential: never the real location. */}
+          {isConfidential(v.client) && !v.daily ? (
+            <EvvCard fold={fold('evv')} visit={v} override={addressOverrides[v.client]} />
           ) : null}
           {/* Breaks and mileage are switched on per service by office staff. */}
           {t.breaks ? <BreakCard fold={fold('breaks')} visit={v} onSave={save} /> : null}
@@ -925,10 +939,24 @@ function visitFooter(
   save: (change: Partial<Visit>) => void,
   t: VisitTemplate,
   pending: Pending[],
+  hold?: string,
 ): ReactNode {
   if (v.daily) {
     if (v.status === 'logged') return null;
     // The log is handed in once, so everything it requires has to be there first.
+    // Overdue required training holds charting: the log can be filled in, but not handed in.
+    if (hold && !pending.length) {
+      return (
+        <Dock
+          icon={ClipboardCheck}
+          warn
+          label="Charting is on hold"
+          value={hold}
+          action="Open training"
+          onPress={() => router.navigate('/training')}
+        />
+      );
+    }
     return (
       <Dock
         icon={ClipboardCheck}
@@ -1902,7 +1930,7 @@ function IncidentCard({
           {sent ? ` · ${sent.sentAt}` : ''}
         </Text>
         <Text size={type.helper} color={colors.body}>
-          {v.address}
+          {listAddress(v.client, v.address)}
         </Text>
       </View>
 
@@ -2063,6 +2091,50 @@ function ConfirmationCard({
             ? ` If they are not there, the request can go to ${t.remote.name} (${t.remote.relation.toLowerCase()}), who signs from their own phone.`
             : ''}
         </Text>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * The visit as the state EVV system receives it, for a client with a confidential address. The
+ * real address and the phone's GPS readings are swapped for the designated substitute before
+ * anything is sent; without the office's override nothing is sent at all.
+ */
+function EvvCard({ visit: v, fold, override }: { visit: Visit; fold: Fold; override?: AddressOverride }) {
+  const result = evvRecord(v, override, formatDay(v.day));
+  const held = result.state === 'held';
+  const sent = !held && !!v.clockOut;
+  return (
+    <Section
+      icon={ShieldCheck}
+      tone={held ? 'amber' : 'teal'}
+      title="State record (EVV)"
+      fold={fold}
+      done={sent}
+      empty={held ? 'On hold: nothing is sent' : 'Goes out with the substitute address'}
+      summary={sent ? 'Sent with the substitute address' : undefined}>
+      <Text size={type.helper} color={colors.secondary}>
+        {v.client.split(' ')[0]}’s address is confidential. The state receives the designated substitute address and its
+        coordinates, never the real ones. The real address and your location readings stay protected inside LiliPad OS.
+      </Text>
+      {result.state === 'held' ? (
+        <Fact label="Why it is on hold" value={result.why} />
+      ) : (
+        <>
+          <Fact label="Address sent" value={result.record.address} />
+          <Fact
+            label="Coordinates sent"
+            value={`${result.record.latitude?.toFixed(4)}, ${result.record.longitude?.toFixed(4)} · substitute, not your phone’s`}
+          />
+          <Fact
+            label="Times sent"
+            value={`${result.record.clockIn ?? '—'} – ${result.record.clockOut ?? 'not clocked out yet'}`}
+          />
+          <Fact label="Left out" value="Real address, entry instructions, GPS readings, notes" />
+          <Fact label="Last check before sending" value="Passed: no real location in the record" />
+          {override ? <Fact label="Substitute switched on by" value={`${override.by} · ${override.at}`} /> : null}
+        </>
       )}
     </Section>
   );
@@ -2597,6 +2669,7 @@ const styles = StyleSheet.create({
   vitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   vital: { width: '47%', flexGrow: 1, gap: 4 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  factGate: { paddingTop: 8 },
   must: {
     height: 20,
     paddingHorizontal: 7,

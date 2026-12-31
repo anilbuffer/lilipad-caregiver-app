@@ -6,6 +6,7 @@ import {
   CalendarSync,
   Megaphone,
   MessageSquareWarning,
+  FileClock,
   Siren,
   MessageSquareText,
   Phone,
@@ -21,6 +22,7 @@ import { callNumber } from '@/components/visit';
 import { chatContacts, criticalAlerts, emergencyContacts, type ChatId } from '@/data/chat';
 import { announcements, type Announcement } from '@/data/messages';
 import { notifyTopics } from '@/data/work';
+import { incidentStatusLabel, incidentStatusTone } from '@/data/incident';
 import { useStore } from '@/store';
 import { colors, tones, type } from '@/theme';
 
@@ -147,6 +149,16 @@ export default function Communication() {
           line={incidents.length ? `${incidents.length} sent` : 'A fall, an injury, a medication error…'}
           onPress={() => router.navigate('/incident')}
         />
+        {/* Each report sent, with where it stands in the office's review. */}
+        {incidents.map((r) => (
+          <ListRow
+            key={r.id}
+            left={<Badge icon={FileClock} tone={incidentStatusTone[r.status]} />}
+            title={`${r.id} · ${r.kind}, ${r.client.split(' ')[0]}`}
+            line={incidentStatusLabel[r.status]}
+            onPress={() => router.navigate({ pathname: '/incident-report/[id]', params: { id: r.id } })}
+          />
+        ))}
         <ListRow
           left={<Badge icon={MessageSquareWarning} tone="amber" />}
           title="Report an issue"

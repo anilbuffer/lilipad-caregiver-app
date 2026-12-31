@@ -9,6 +9,7 @@ import { carePlans } from '@/data/carePlans';
 import { recordFor } from '@/data/clients';
 import { formatDay, formatRange, sameDay, type Visit } from '@/data/mock';
 import { services, type ServiceLine } from '@/data/services';
+import { listAddress } from '@/data/confidential';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, tones, type } from '@/theme';
 
@@ -118,7 +119,7 @@ export default function Clients() {
                   <View style={styles.where}>
                     <MapPin size={12} color={colors.secondary} strokeWidth={2.2} />
                     <Text size={type.helper} color={colors.secondary} numberOfLines={1} style={{ flex: 1 }}>
-                      {c.address.split(',')[0]}
+                      {listAddress(c.name, c.address).split(',')[0]}
                     </Text>
                   </View>
                 </View>

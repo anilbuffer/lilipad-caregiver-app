@@ -10,7 +10,6 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { RecordingBar } from '@/components/RecordingBar';
 import { RecordingsProvider } from '@/recordings';
 import { StoreProvider } from '@/store';
 import { colors } from '@/theme';
@@ -26,8 +25,6 @@ export default function RootLayout() {
       <StoreProvider>
         <RecordingsProvider>
           <StatusBar style="light" />
-          {/* Shown on every screen while a recording runs. */}
-          <RecordingBar />
           <Stack
             screenOptions={{
               headerShown: false,

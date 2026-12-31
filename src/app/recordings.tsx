@@ -9,6 +9,7 @@ import {
   Lock,
   Users,
   Video,
+  Monitor,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
@@ -16,9 +17,8 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { Chips } from '@/components/Recording';
 import { Tabs } from '@/components/Tabs';
-import { Button, GlassTile, Screen, Stats, StatusTag, Tap, Text, Swap } from '@/components/ui';
-import { LiveDot } from '@/components/visit';
-import { asClock, asLength, teammates, type Folder, type Recording } from '@/data/recordings';
+import { Button, GlassTile, Screen, Stats, StatusTag, Text, Swap } from '@/components/ui';
+import { asLength, teammates, type Folder, type Recording } from '@/data/recordings';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, type } from '@/theme';
@@ -35,7 +35,7 @@ const accessLine = (f: Folder) =>
 export default function Recordings() {
   const router = useRouter();
   const { me } = useStore();
-  const { recordings, folders, todos, myTodos, live, elapsed, toggleTodo, addFolder, setAccess } = useRecordings();
+  const { recordings, folders, todos, myTodos, toggleTodo, addFolder, setAccess } = useRecordings();
   const [tab, setTab] = useState<Tab>('all');
   const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -89,25 +89,19 @@ export default function Recordings() {
 
   return (
     <Screen back eyebrow="My record" title="Recordings" art="bloom" hero={hero}>
-      {live ? (
-        <Tap
-          onPress={() => router.navigate('/recordings/live')}
-          accessibilityLabel={`Recording now: ${live.name}. Open it`}
-          style={styles.live}>
-          <LiveDot color="#DC2626" />
-          <View style={{ flex: 1 }}>
-            <Text weight="semibold" size={type.body} color={colors.text} numberOfLines={1}>
-              {live.name}
-            </Text>
-            <Text size={type.helper} color={colors.secondary}>
-              {live.pausedAt ? 'Paused' : 'Recording now'} · {asClock(elapsed)}
-            </Text>
-          </View>
-          <StatusTag label="Open" tone="red" />
-        </Tap>
-      ) : (
-        <Button label="New recording" icon={Video} onPress={() => router.navigate('/recordings/new')} />
-      )}
+      {/* Recordings are made on a computer. The phone is for watching, reading and the to-dos. */}
+      <View style={styles.desktop}>
+        <Monitor size={18} color={colors.tealDark} strokeWidth={2.2} />
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight="semibold" size={type.body} color={colors.text}>
+            Made with the desktop extension
+          </Text>
+          <Text size={type.helper} color={colors.secondary}>
+            Record on a computer with the LiliPad OS extension. Each recording shows here with its transcript and
+            to-dos.
+          </Text>
+        </View>
+      </View>
 
       <Tabs<Tab>
         value={tab}
@@ -307,15 +301,13 @@ export default function Recordings() {
 
 const styles = StyleSheet.create({
   empty: { textAlign: 'center', paddingVertical: 6 },
-  live: {
+  desktop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     padding: 12,
     borderRadius: 16,
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: 'rgba(220,38,38,0.35)',
+    backgroundColor: '#E6F6F1',
   },
   locked: {
     flexDirection: 'row',

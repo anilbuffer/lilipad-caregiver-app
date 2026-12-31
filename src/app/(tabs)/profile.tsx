@@ -80,7 +80,7 @@ export default function Profile() {
   const mustClose = drafts.filter((v) => !clockOutMissed(v, today, now));
   const gate = mustClose.length ? callWindow('out', mustClose[0], today, now) : undefined;
   const closeLine = gate?.ok ? gate.line.replace('Open', 'Clock out is open') : gate?.line;
-  const { live, myTodos, recordings } = useRecordings();
+  const { myTodos, recordings } = useRecordings();
   // Hours are rounded to the half hour; a daily log counts as four.
   const weekHours = Math.round(thisWeek.reduce((sum, v) => sum + (v.daily ? 4 : (v.end - v.start) / 60), 0) * 2) / 2;
   const toRenew = credentials.filter((c) => c.tone !== 'green').length;
@@ -208,9 +208,7 @@ export default function Profile() {
         <ListRow
           left={<Badge icon={Video} tone="red" />}
           title="Recordings"
-          right={value(
-            live ? 'Recording now' : myTodos.length ? `${myTodos.length} to-do` : `${recordings.length} saved`,
-          )}
+          right={value(myTodos.length ? `${myTodos.length} to-do` : `${recordings.length} saved`)}
           onPress={() => router.navigate('/recordings')}
         />
         <ListRow

@@ -59,7 +59,10 @@ export default function Alerts() {
     else if (a.go.to === 'visit') router.navigate({ pathname: '/visit/[id]', params: { id: a.go.id } });
     else if (a.go.to === 'fix') router.navigate('/time-corrections');
     else if (a.go.to === 'training')
-      router.navigate({ pathname: '/training', params: { cred: a.go.cred, course: a.go.course } });
+      router.navigate({
+        pathname: '/training',
+        params: { cred: a.go.cred, course: a.go.course, supervisory: a.go.supervisory },
+      });
     else if (a.go.to === 'documents') router.navigate('/documents');
     else router.navigate('/schedule');
   }

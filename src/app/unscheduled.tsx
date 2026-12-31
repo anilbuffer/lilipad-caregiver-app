@@ -7,6 +7,7 @@ import { FLOAT, SectionLabel } from '@/components/List';
 import { Button, Screen, Tap, Text } from '@/components/ui';
 import { Avatar, useNowMinutes } from '@/components/visit';
 import { unscheduledReasons, type Visit } from '@/data/mock';
+import { listAddress } from '@/data/confidential';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, tones, type } from '@/theme';
 import { agencyRules, conflictLine, limitProblem } from '@/visitRules';
@@ -102,7 +103,7 @@ export default function Unscheduled() {
                   {c.client}
                 </Text>
                 <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-                  {c.address}
+                  {listAddress(c.client, c.address)}
                 </Text>
               </View>
               <View style={[styles.dot, on && styles.dotOn]}>

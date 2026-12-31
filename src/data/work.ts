@@ -12,9 +12,24 @@ export type Course = {
   hours: number;
   due: Date;
   lessons: string[];
+  /** The agency requires it: left undone or expired, it limits what the caregiver may do. */
+  required: boolean;
+  /** How long a completion counts before the course has to be taken again. */
+  validMonths: number;
+  /** When it was last finished, for a course completed before it came into LiliPad OS. */
+  completedOn?: Date;
+  /** Brought over from the agency's earlier learning system, with its progress and dates. */
+  migrated?: boolean;
 };
 
-export const buildCourses = (today: Date): Course[] => [
+/** Where the courses came from. Shown once, so nobody wonders where their old courses went. */
+export const lmsMigration = { from: 'LearnWorlds', moved: 'Dec 15' };
+
+/**
+ * The courses assigned to the caregiver. Demo: `overdue` makes one required course late, to show
+ * what that blocks.
+ */
+export const buildCourses = (today: Date, overdue = false): Course[] => [
   {
     id: 'infection',
     title: 'Infection control',
@@ -22,6 +37,9 @@ export const buildCourses = (today: Date): Course[] => [
     hours: 1,
     due: addDays(today, 9),
     lessons: ['Hand washing', 'Gloves and masks', 'Cleaning shared surfaces', 'Short quiz'],
+    required: true,
+    validMonths: 12,
+    migrated: true,
   },
   {
     id: 'falls',
@@ -30,14 +48,44 @@ export const buildCourses = (today: Date): Course[] => [
     hours: 1,
     due: addDays(today, 24),
     lessons: ['Why falls happen', 'Safe transfers', 'Making the home safer', 'What to do after a fall', 'Short quiz'],
+    required: true,
+    validMonths: 12,
   },
   {
     id: 'privacy',
     title: 'Privacy and HIPAA basics',
     minutes: 30,
     hours: 1,
-    due: addDays(today, 40),
+    due: addDays(today, overdue ? -3 : 40),
     lessons: ['What is private', 'Talking and texting safely', 'Short quiz'],
+    required: true,
+    validMonths: 12,
+    migrated: true,
+  },
+  // Finished in the earlier system: the dates came over, so the expiry is still counted from then.
+  {
+    id: 'abuse',
+    title: 'Reporting abuse, neglect and exploitation',
+    minutes: 40,
+    hours: 1,
+    due: addDays(today, -345),
+    lessons: ['What must be reported', 'Who you report to', 'Short quiz'],
+    required: true,
+    validMonths: 12,
+    completedOn: addDays(today, -345),
+    migrated: true,
+  },
+  {
+    id: 'bloodborne',
+    title: 'Bloodborne pathogens',
+    minutes: 35,
+    hours: 1,
+    due: addDays(today, -120),
+    lessons: ['How infection spreads', 'Sharps and spills', 'Short quiz'],
+    required: true,
+    validMonths: 12,
+    completedOn: addDays(today, -120),
+    migrated: true,
   },
 ];
 

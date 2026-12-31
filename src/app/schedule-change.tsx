@@ -1,4 +1,4 @@
-import { CalendarSync, Check, Send, ShieldCheck } from 'lucide-react-native';
+import { CalendarSync, Check, FileSearch, Send, ShieldCheck, Stethoscope } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { Badge, FLOAT, SectionLabel } from '@/components/List';
 import { Button, Screen, StatusTag, Tap, Text } from '@/components/ui';
 import { changeKinds } from '@/data/chat';
 import { formatDay, formatRange } from '@/data/mock';
+import { changeApprovers, parCheck } from '@/data/scheduleRules';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, type } from '@/theme';
 
@@ -23,6 +24,10 @@ export default function ScheduleChange() {
   const picked = upcoming.find((v) => v.id === visitId);
   const asked = (id: string) => changeRequests.some((c) => c.visitId === id);
   const ready = !!picked && !!kind;
+  // Who decides, and whether the change touches the authorization. Shown before anything is sent.
+  const approvers = picked ? changeApprovers(picked) : [];
+  const nurse = approvers.includes('Supervising nurse');
+  const par = picked && kind ? parCheck(kind, picked) : null;
 
   return (
     <Screen
@@ -103,6 +108,32 @@ export default function ScheduleChange() {
         style={styles.box}
       />
 
+      {picked && nurse ? (
+        <View style={styles.rule}>
+          <Stethoscope size={18} color={colors.tealDark} />
+          <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+            This is a skilled shift. The supervising nurse approves the change first, then your Caregiver Administrator.
+          </Text>
+        </View>
+      ) : null}
+      {par ? (
+        <View style={[styles.rule, par.need !== 'no' && styles.ruleWarn]}>
+          <FileSearch size={18} color={par.need === 'no' ? colors.tealDark : '#B45309'} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="semibold" size={type.helper} color={colors.text}>
+              {par.need === 'no'
+                ? 'PAR check: no new authorization needed'
+                : par.need === 'likely'
+                  ? 'PAR check: a new authorization is likely needed'
+                  : 'PAR check: the office has to look'}
+            </Text>
+            <Text size={type.helper} color={colors.body}>
+              {par.line}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
       <Button
         label={sent ? 'Sent' : 'Send request'}
         icon={sent ? Check : Send}
@@ -115,6 +146,8 @@ export default function ScheduleChange() {
             visitLine: `${picked.client} · ${formatDay(picked.day)} · ${formatRange(picked)}`,
             kind,
             note: note.trim() || undefined,
+            approvers,
+            par: par ?? { need: 'no', line: '' },
           });
           setVisitId(null);
           setKind('');
@@ -139,8 +172,12 @@ export default function ScheduleChange() {
                 {c.visitLine}
               </Text>
             </View>
-            <StatusTag label="Waiting" tone="amber" />
+            <StatusTag label={c.approvers[0] === 'Supervising nurse' ? 'Waiting for nurse' : 'Waiting'} tone="amber" />
           </View>
+          <Text size={type.label} color={colors.secondary}>
+            Approval: {c.approvers.join(', then ')}
+            {c.par.need !== 'no' ? ' · PAR check flagged for the office' : ''}
+          </Text>
           {c.note ? (
             <Text size={type.helper} color={colors.body}>
               “{c.note}”
@@ -150,13 +187,15 @@ export default function ScheduleChange() {
       ))}
 
       <Text size={type.label} color={colors.empty} style={styles.center}>
-        Demo: no agency is connected, so a request stays on “Waiting”.
+        The exact rules for shift changes are still being set. Demo: no agency is connected, so a request stays on
+        “Waiting”.
       </Text>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  ruleWarn: { backgroundColor: '#FFF4DE' },
   center: { textAlign: 'center' },
   rule: {
     flexDirection: 'row',

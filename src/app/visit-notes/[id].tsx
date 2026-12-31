@@ -89,7 +89,7 @@ export default function VisitNotes() {
 
 function Form({ visit: v }: { visit: Visit }) {
   const router = useRouter();
-  const { updateVisit, saveDraft, submitNote, noteRecords } = useStore();
+  const { updateVisit, saveDraft, submitNote, noteRecords, chartingBlock } = useStore();
   const record = noteRecords[v.id];
   const status = record?.status;
   // Sent or approved: the note can be read but not changed.
@@ -149,6 +149,20 @@ function Form({ visit: v }: { visit: Visit }) {
 
   const footer = locked ? undefined : (
     <View style={{ gap: 8 }}>
+      {chartingBlock ? (
+        <Tap
+          onPress={() => router.navigate({ pathname: '/training', params: { course: chartingBlock.go.course ?? '' } })}
+          accessibilityLabel={`Charting is on hold. ${chartingBlock.title}. Open training`}
+          style={styles.hold}>
+          <Lock size={16} color={tones.red.fg} strokeWidth={2.3} />
+          <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+            <Text weight="bold" size={type.helper} color={tones.red.fg}>
+              Charting is on hold.{' '}
+            </Text>
+            {chartingBlock.title}. You can save a draft, and submit once the course is finished. Tap to open it.
+          </Text>
+        </Tap>
+      ) : null}
       <Tap
         onPress={() => setConfirmed((c) => !c)}
         disabled={empty || blanks}
@@ -179,7 +193,7 @@ function Form({ visit: v }: { visit: Visit }) {
         <Button
           label={status === 'returned' ? 'Send again' : 'Submit'}
           icon={Send}
-          disabled={empty || blanks || !confirmed}
+          disabled={empty || blanks || !confirmed || !!chartingBlock}
           onPress={() => {
             updateVisit(v.id, { attachments: files });
             submitNote(v.id, note);
@@ -766,6 +780,16 @@ function NoteBox({ value, onChangeText }: { value: string; onChangeText: (text: 
 }
 
 const styles = StyleSheet.create({
+  hold: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: tones.red.bg,
+    borderWidth: 1,
+    borderColor: tones.red.edge,
+  },
   row: { flexDirection: 'row', gap: 8 },
   bleed: { marginHorizontal: -space.card, flexGrow: 0 },
   templates: { gap: 8, paddingHorizontal: space.card },

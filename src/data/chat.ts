@@ -147,7 +147,13 @@ export function assistantAnswer(question: string) {
 export const issueKinds = ['App problem', 'Clock in or out', 'Schedule', 'Pay', 'Client concern', 'Other'];
 export type Issue = { id: string; kind: string; text: string; callBack: boolean; sentAt: string };
 
-export const changeKinds = ['A different time', 'A different day', 'Someone else should take it', 'Fewer hours'];
+export const changeKinds = [
+  'A different time',
+  'A different day',
+  'Someone else should take it',
+  'Fewer hours',
+  'More hours',
+];
 export type ChangeRequest = {
   id: string;
   visitId: string;
@@ -156,6 +162,10 @@ export type ChangeRequest = {
   kind: string;
   note?: string;
   sentAt: string;
+  /** Who has to approve it, in order. A skilled shift starts with the supervising nurse. */
+  approvers: string[];
+  /** Whether the office has to look at a new prior authorization request, and why. */
+  par: { need: 'no' | 'check' | 'likely'; line: string };
 };
 
 /** Who to call when something is wrong, most urgent first. */

@@ -14,6 +14,7 @@ import {
   Phone,
   Pill,
   ShieldAlert,
+  ShieldCheck,
   Siren,
   Stethoscope,
   TriangleAlert,
@@ -27,12 +28,13 @@ import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/
 import { PlanBody } from '@/components/PlanBody';
 import { Tabs } from '@/components/Tabs';
 import { Message, Screen, softWhite, Tap, Text, Swap } from '@/components/ui';
-import { Avatar, callNumber, openInMaps, Rise } from '@/components/visit';
+import { Avatar, callNumber, Rise } from '@/components/visit';
 import { carePlans } from '@/data/carePlans';
 import { readsMedical, recordFor, type Person } from '@/data/clients';
 import { medList, medRole, type Medication } from '@/data/medications';
 import { formatDay, formatRange } from '@/data/mock';
 import { services, type ServiceLine, type Waiver } from '@/data/services';
+import { AddressReveal, useAddressGate } from '@/components/AddressGate';
 import { useStore } from '@/store';
 import { colors, tones, type } from '@/theme';
 
@@ -58,6 +60,8 @@ export default function ClientRecordScreen() {
   const [med, setMed] = useState<Medication | null>(null);
 
   const mine = visits.filter((v) => v.client === name);
+  // Masked for a client with a confidential address, until the caregiver reveals it near a visit.
+  const place = useAddressGate(name ?? '', mine[0]?.address ?? '');
   if (!name || mine.length === 0) {
     return (
       <Screen back eyebrow="My clients" title="Not your client">
@@ -75,7 +79,6 @@ export default function ClientRecordScreen() {
   const plan = carePlans[name];
   const lines = [...new Set(mine.map((v) => v.line))] as ServiceLine[];
   const waivers = [...new Set(mine.map((v) => v.waiver).filter(Boolean))] as Waiver[];
-  const address = mine[0].address;
   const phone = mine.find((v) => v.phone)?.phone;
   const next = mine.find((v) => v.day >= today && (v.status === 'scheduled' || v.status === 'in_progress'));
   const medical = readsMedical(role);
@@ -116,7 +119,7 @@ export default function ClientRecordScreen() {
       {/* The three things done most: call, get there, write to the office about them. */}
       <View style={styles.actions}>
         <Action icon={Phone} label="Call" off={!phone} onPress={() => phone && callNumber(phone)} />
-        <Action icon={Navigation} label="Directions" onPress={() => openInMaps(address)} />
+        <Action icon={Navigation} label="Directions" off={!place.allow.ok} onPress={place.directions} />
         <Action icon={MessageCircle} label="Office" onPress={() => router.navigate('/chat/office')} />
         <Action icon={Siren} label="Incident" onPress={() => router.navigate('/incident')} />
       </View>
@@ -169,17 +172,31 @@ export default function ClientRecordScreen() {
               <View style={styles.line}>
                 <Badge icon={MapPin} tone="green" />
                 <Text weight="medium" size={type.body} color={colors.text} style={{ flex: 1 }}>
-                  {address}
+                  {place.text}
                 </Text>
               </View>
               <View style={styles.note}>
                 <DoorOpen size={15} color={colors.tealDark} />
                 <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-                  {record.entry}
+                  {place.confidential && !place.shown ? 'How to get in is shown with the address.' : record.entry}
                 </Text>
               </View>
+              <AddressReveal gate={place} />
+              {place.confidential ? (
+                <Tap
+                  onPress={() => router.navigate({ pathname: '/address-override/[name]', params: { name } })}
+                  accessibilityRole="link"
+                  accessibilityLabel="Demo: open the office view of this address"
+                  style={styles.note}>
+                  <ShieldCheck size={15} color={colors.tealDark} />
+                  <Text weight="semibold" size={type.helper} color={colors.tealDark} style={{ flex: 1 }}>
+                    Demo: open the office view (override and audit log)
+                  </Text>
+                </Tap>
+              ) : null}
               <Tap
-                onPress={() => openInMaps(address)}
+                onPress={place.directions}
+                disabled={!place.allow.ok}
                 accessibilityLabel="Get directions"
                 style={styles.wide}
                 pressedStyle={{ backgroundColor: '#CDEEE3' }}>

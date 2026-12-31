@@ -71,6 +71,8 @@ import { recordFor } from '@/data/clients';
 import { dashboards } from '@/data/roles';
 import { locationAllowed } from '@/location';
 import { useRecordings } from '@/recordings';
+import { isConfidential } from '@/data/confidential';
+import { courseStatus } from '@/compliance';
 import { useStore } from '@/store';
 import { docsMissing, hoursWorked } from '@/visitRules';
 import { colors, headerGradient, shadow, type } from '@/theme';
@@ -94,6 +96,9 @@ export default function Today() {
     openVisits,
     updateVisit,
     restricted,
+    compliance,
+    serviceBlock,
+    chartingBlock,
     visits,
     credentials,
     courses,
@@ -109,12 +114,15 @@ export default function Today() {
   // Training that needs the caregiver: credentials that are out of date or running out and not
   // yet sent in, then assigned courses that are not finished. Shown once after signing in.
   const dueCreds = credentials.filter((c) => c.tone !== 'green' && !c.sent);
-  const dueCourses = courses.filter((c) => (lessonsDone[c.id] ?? 0) < c.lessons.length);
+  const dueCourses = courses.filter((c) => courseStatus(c, lessonsDone[c.id] ?? 0, today).state !== 'valid');
+  // What stops work besides a credential: required training or the nurse's quarterly visit.
+  const stop = restricted ? undefined : (serviceBlock ?? chartingBlock);
+  const supervisoryDue = compliance.find((i) => i.key === 'supervisory');
   // Only while Home is the screen in front: it must never pop up over another screen.
   const focused = useIsFocused();
   // Forms to sign and papers the agency asked for come up in the same reminder.
   const dueDocs = documents.filter((d) => d.status === 'to_sign' || d.status === 'requested');
-  const dueCount = dueCreds.length + dueCourses.length + dueDocs.length;
+  const dueCount = dueCreds.length + dueCourses.length + dueDocs.length + (supervisoryDue ? 1 : 0);
   const remind = focused && !trainingReminded && dueCount > 0;
   // What was uploaded from the reminder itself, so the caregiver sees it went.
   const [sentNow, setSentNow] = useState<string[]>([]);
@@ -144,7 +152,7 @@ export default function Today() {
       };
     }, []),
   );
-  const openTraining = (params: { cred?: string; course?: string }) => {
+  const openTraining = (params: { cred?: string; course?: string; supervisory?: string }) => {
     setTrainingReminded(true);
     router.navigate({ pathname: '/training', params });
   };
@@ -228,6 +236,28 @@ export default function Today() {
               {restricted.sent
                 ? `Your agency is checking your new ${restricted.name} certificate.`
                 : `Your ${restricted.name} certificate is out of date. Tap to renew it.`}
+            </Text>
+          </View>
+          <ChevronRight size={18} color="#B91C1C" />
+        </Tap>
+      ) : null}
+      {stop ? (
+        <Tap
+          onPress={() =>
+            router.navigate({
+              pathname: '/training',
+              params: stop.go.course ? { course: stop.go.course } : stop.go.supervisory ? { supervisory: '1' } : {},
+            })
+          }
+          accessibilityLabel={`${stop.blocks === 'services' ? 'Visits are on hold' : 'Care notes are on hold'}. ${stop.title}. Fix it`}
+          style={styles.restricted}>
+          <ShieldAlert size={20} color="#B91C1C" strokeWidth={2.2} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="bold" size={type.body} color="#B91C1C">
+              {stop.blocks === 'services' ? 'Visits are on hold' : 'Care notes are on hold'}
+            </Text>
+            <Text size={type.helper} color={colors.body}>
+              {stop.title}. Tap to fix it.
             </Text>
           </View>
           <ChevronRight size={18} color="#B91C1C" />
@@ -467,11 +497,22 @@ export default function Today() {
                 key={c.id}
                 left={<Badge icon={BookOpen} tone="purple" />}
                 title={c.title}
-                line={`${lessonsDone[c.id] ?? 0} of ${c.lessons.length} lessons · due ${formatShortDay(c.due)}`}
+                line={courseStatus(c, lessonsDone[c.id] ?? 0, today).line}
                 label={`${c.title}, pending. Open it`}
                 onPress={() => openTraining({ course: c.id })}
               />
             ))}
+          </Group>
+        ) : null}
+        {supervisoryDue ? (
+          <Group>
+            <ListRow
+              left={<Badge icon={Stethoscope} tone={supervisoryDue.level === 'block' ? 'red' : 'teal'} />}
+              title={supervisoryDue.title}
+              line={supervisoryDue.line}
+              label={`${supervisoryDue.title}. Ask for a time`}
+              onPress={() => openTraining({ supervisory: '1' })}
+            />
           </Group>
         ) : null}
         {dueDocs.length ? (
@@ -586,7 +627,12 @@ function NowCard({
               </Text>
             </View>
           </Tap>
-          <Round icon={Navigation} label="Open in Maps" onPress={() => openInMaps(v.address)} />
+          {/* A confidential address is only shown on the visit itself, where looking at it is recorded. */}
+          <Round
+            icon={Navigation}
+            label="Open in Maps"
+            onPress={() => (isConfidential(v.client) ? onOpen() : openInMaps(v.address))}
+          />
           {v.phone ? <Round icon={Phone} label={`Call ${v.client}`} onPress={() => callNumber(v.phone!)} /> : null}
         </View>
 

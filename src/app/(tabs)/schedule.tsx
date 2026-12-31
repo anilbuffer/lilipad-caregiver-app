@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Switch as Toggle, View } from 'react-native';
 
 import { CareArt } from '@/components/Art';
 import { SyncTag } from '@/components/Sync';
@@ -35,7 +35,9 @@ import {
   type OpenVisit,
   type Visit,
 } from '@/data/mock';
-import { FLOAT, SectionLabel, TextBadge } from '@/components/List';
+import { FLOAT, SectionLabel, Sheet, TextBadge } from '@/components/List';
+import { openLabel, openRule, openRuleBlock } from '@/data/scheduleRules';
+import { listAddress } from '@/data/confidential';
 import { useStore } from '@/store';
 import { colors, shadow, space, tones, type } from '@/theme';
 import { conflictFor, conflictLine, limitProblem, weekHours, weeklyLimitOn } from '@/visitRules';
@@ -80,6 +82,9 @@ export default function Schedule() {
     thisWeek,
     nextWeek,
     openVisits,
+    extraHours,
+    setExtraHours,
+    extraMatchCount,
     requested,
     assigned,
     hiddenOpenVisits,
@@ -89,19 +94,22 @@ export default function Schedule() {
     showHiddenOpenVisits,
     visits: allVisits,
     restricted,
+    serviceBlock,
     me,
     selfDirected,
   } = useStore();
   // Why an open visit cannot be accepted: an out-of-date credential, or a visit at the same time.
   const blockFor = (o: OpenVisit) => {
     if (restricted) return `Your ${restricted.name} certificate is out of date. Renew it to accept visits.`;
+    if (serviceBlock) return `${serviceBlock.title}. Fix it in Training to accept visits.`;
     const clash = conflictFor(o, allVisits);
     if (clash) return `It overlaps ${conflictLine(clash)}.`;
     // Visits already accepted but not confirmed yet count toward the limits too.
     const waitingOnAgency = openVisits.filter(
       (x) => x.id !== o.id && requested.includes(x.id) && !assigned.includes(x.id),
     );
-    return limitProblem(o, allVisits, today, waitingOnAgency);
+    // Then the client's own rule: training the office requires before a caregiver is matched.
+    return limitProblem(o, allVisits, today, waitingOnAgency) ?? openRuleBlock(o);
   };
   const [view, setView] = useState<View_>('calendar');
   const [week, setWeek] = useState<Week>('this');
@@ -218,6 +226,32 @@ export default function Schedule() {
             </View>
           </View>
 
+          {/* Being matched with clients new to you is your choice, and you can change it at any time. */}
+          <View style={styles.optIn}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text weight="bold" size={13} color={colors.text}>
+                Extra hours with new clients
+              </Text>
+              <Text size={type.helper} color={colors.secondary}>
+                {extraHours
+                  ? 'On. You are offered visits with clients you have not worked with. You read each client’s protocols before you accept.'
+                  : extraMatchCount
+                    ? `Off. ${extraMatchCount} more ${extraMatchCount === 1 ? 'visit is' : 'visits are'} available if you turn this on. You only see clients you already know.`
+                    : 'Off. You only see clients you already know.'}
+              </Text>
+            </View>
+            <Toggle
+              value={extraHours}
+              onValueChange={setExtraHours}
+              accessibilityLabel="Offer me extra hours with new clients"
+              trackColor={{ false: colors.empty, true: colors.teal }}
+              thumbColor={colors.white}
+            />
+          </View>
+          <Text size={type.label} color={colors.secondary}>
+            Your office decides which clients have open visits and which caregivers are offered them.
+          </Text>
+
           {openVisits.length === 0 ? (
             <Message icon={Sparkles} tone="grey" title="No open visits" line="Nothing is waiting for you right now." />
           ) : null}
@@ -235,7 +269,7 @@ export default function Schedule() {
               <OpenRow
                 visit={o}
                 block={blockFor(o)}
-                renew={restricted ? () => router.navigate('/training') : undefined}
+                renew={restricted || serviceBlock ? () => router.navigate('/training') : undefined}
                 state={assigned.includes(o.id) ? 'assigned' : requested.includes(o.id) ? 'requested' : 'open'}
                 onRequest={() => requestOpenVisit(o.id)}
                 onDecline={() => declineOpenVisit(o.id)}
@@ -363,6 +397,13 @@ function OpenRow({
   };
   const hours = (o.end - o.start) / 60;
   const blocked = state === 'open' && !!block;
+  // The client's own rules: a new match shows masked until the office confirms, and its protocols
+  // are read and accepted before the caregiver can take the visit.
+  const rule = openRule(o.client);
+  const label = openLabel(o, state === 'assigned');
+  const isNew = !rule.known;
+  const [protocols, setProtocols] = useState(false);
+  const [read, setRead] = useState(false);
   return (
     <Card style={styles.open}>
       {state === 'open' && !busy ? (
@@ -375,16 +416,17 @@ function OpenRow({
         <TextBadge top={String(o.day.getDate())} bottom={WEEKDAYS[(o.day.getDay() + 6) % 7]} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text weight="bold" size={13} color={colors.text} numberOfLines={1}>
-            {o.client}
+            {label.name}
           </Text>
           <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
             {o.service}
+            {isNew ? ' · extra hours match' : ''}
           </Text>
         </View>
         {state === 'open' && !busy ? (
           <Tap
             onPress={onHide}
-            accessibilityLabel={`Hide the visit with ${o.client}`}
+            accessibilityLabel={`Hide the visit with ${label.name}`}
             hitSlop={8}
             style={styles.hide}
             pressedStyle={{ backgroundColor: colors.tealSoft }}>
@@ -404,7 +446,7 @@ function OpenRow({
         <View style={styles.line}>
           <MapPin size={15} color={colors.secondary} strokeWidth={2.1} />
           <Text size={type.helper} color={colors.body} style={{ flex: 1 }} numberOfLines={2}>
-            {o.address}
+            {label.masked ? label.address : listAddress(o.client, o.address)}
           </Text>
         </View>
       </View>
@@ -465,11 +507,67 @@ function OpenRow({
         <View style={styles.ask}>
           <View style={styles.answers}>
             <Button label="Decline" kind="soft" style={styles.answerSide} onPress={() => answer('decline')} />
-            <Button label="Accept" icon={Check} style={styles.answerMain} onPress={() => answer('accept')} />
+            <Button
+              label="Accept"
+              icon={Check}
+              style={styles.answerMain}
+              onPress={() => (isNew ? setProtocols(true) : answer('accept'))}
+            />
           </View>
           <Text size={type.label} color={colors.secondary} style={styles.center}>
-            Accepting sends it to your agency to confirm.
+            {isNew
+              ? label.masked
+                ? 'New client: you read their protocols first. Name and address show once the office confirms.'
+                : 'New client: you read their protocols before you accept.'
+              : 'Accepting sends it to your agency to confirm.'}
           </Text>
+          <Sheet
+            open={protocols}
+            onClose={() => setProtocols(false)}
+            title="Before you accept"
+            line={`${label.name} · protocols set by the office`}>
+            <Text size={type.helper} color={colors.secondary}>
+              You have not worked with this client. Read how their care is done. If anything is outside your training,
+              decline and tell your office.
+            </Text>
+            {(rule.protocols.length ? rule.protocols : ['Follow the care plan. No special protocols are on file.']).map(
+              (p) => (
+                <View key={p} style={styles.line}>
+                  <Check size={14} color={colors.teal} strokeWidth={3} />
+                  <Text size={type.body} color={colors.text} style={{ flex: 1 }}>
+                    {p}
+                  </Text>
+                </View>
+              ),
+            )}
+            {rule.training ? (
+              <Text size={type.helper} color={colors.tealDark}>
+                Training required: “{rule.training.name}”. It is on your record.
+              </Text>
+            ) : null}
+            <Tap
+              onPress={() => setRead((r) => !r)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: read }}
+              accessibilityLabel="I have read these protocols and will follow them"
+              style={styles.line}>
+              <View style={[styles.readBox, read && styles.readOn]}>
+                {read ? <Check size={13} color={colors.white} strokeWidth={3.4} /> : null}
+              </View>
+              <Text weight="medium" size={type.body} color={colors.text} style={{ flex: 1 }}>
+                I have read these protocols and will follow them.
+              </Text>
+            </Tap>
+            <Button
+              label="Accept this visit"
+              icon={Check}
+              disabled={!read}
+              onPress={() => {
+                setProtocols(false);
+                answer('accept');
+              }}
+            />
+          </Sheet>
         </View>
       ) : (
         // After accepting: where the visit is on its way to the calendar.
@@ -485,7 +583,7 @@ function OpenRow({
             <Mark state={state === 'assigned' ? 'done' : 'todo'} label="On your calendar" />
           </View>
           {state === 'assigned' ? (
-            <Tap onPress={onView} accessibilityLabel={`View visit with ${o.client}`} style={styles.result}>
+            <Tap onPress={onView} accessibilityLabel={`View visit with ${label.name}`} style={styles.result}>
               <CalendarCheck size={16} color={colors.tealDark} />
               <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
                 <Text weight="semibold" size={type.helper} color={colors.tealDark}>
@@ -779,6 +877,27 @@ function Switch<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  optIn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 13,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  readBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  readOn: { backgroundColor: colors.teal, borderColor: colors.teal },
   // A two-part switch on the dark picture: a raised frosted track, like the tiles on the other
   // headers, with a white pill for the chosen side. It lifts off the picture instead of lying flat.
   tabs: {

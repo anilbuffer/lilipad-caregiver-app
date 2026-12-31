@@ -28,6 +28,8 @@ import {
   type Slot,
   type TimeOff,
 } from '@/data/mock';
+import { availabilityScope } from '@/data/scheduleRules';
+import { services } from '@/data/services';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, tones, type } from '@/theme';
 
@@ -51,9 +53,11 @@ const countText = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
  */
 export default function AvailabilityScreen() {
   const router = useRouter();
-  const { availability, saveAvailability, timeOff, hourWish, setHourWish, changeRequests } = useStore();
+  const { availability, saveAvailability, timeOff, hourWish, setHourWish, changeRequests, role } = useStore();
+  // What applies depends on the kind of caregiver and the service: set by the office.
+  const scope = availabilityScope(role);
   const [wish, setWish] = useState(hourWish);
-  const [tab, setTab] = useState<Tab>('week');
+  const [tab, setTab] = useState<Tab>(scope.weekly ? 'week' : 'off');
   const [draft, setDraft] = useState<Availability>(availability);
   const [saved, setSaved] = useState(false);
 
@@ -100,7 +104,7 @@ export default function AvailabilityScreen() {
               accessibilityState={{ selected: on }}
               style={[styles.tab, on && styles.tabOn]}>
               <Text weight="semibold" size={type.body} color={on ? colors.header : 'rgba(255,255,255,0.86)'}>
-                {t.label}
+                {t.key === 'off' ? scope.offTitle : t.label}
               </Text>
             </Tap>
           );
@@ -110,14 +114,10 @@ export default function AvailabilityScreen() {
   );
 
   const footer =
-    tab === 'week' ? (
+    tab === 'week' && scope.weekly ? (
       <>
         <Text size={type.helper} color={saved ? colors.tealDark : colors.secondary} style={styles.center}>
-          {saved
-            ? 'Saved. Your agency sees your new hours.'
-            : changed
-              ? 'Not saved yet.'
-              : 'Your agency offers you visits inside these hours.'}
+          {saved ? 'Saved. Your agency sees your new hours.' : changed ? 'Not saved yet.' : scope.weeklyLine}
         </Text>
         <Button
           label="Save my hours"
@@ -134,14 +134,21 @@ export default function AvailabilityScreen() {
 
   return (
     <Screen back eyebrow="My record" title="Availability & time off" art="bloom" hero={hero} footer={footer}>
-      {tab === 'week' ? (
+      {tab === 'week' && !scope.weekly ? (
+        <View key="none" style={styles.admin}>
+          <ShieldCheck size={18} color={colors.tealDark} />
+          <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+            {scope.weeklyLine} Use “{scope.offTitle}” for days you need cover.
+          </Text>
+        </View>
+      ) : tab === 'week' ? (
         <FadeIn key="week" style={styles.stack}>
           <View style={styles.say}>
             <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
               {freeDays ? `You are free ${countText(freeDays)} a week.` : 'You are not free on any day.'}
             </Text>
             <Text size={type.helper} color={colors.secondary}>
-              Tap the parts of each day you can work.
+              Tap the parts of each day you can work. {scope.weeklyLine}
             </Text>
           </View>
 
@@ -228,19 +235,35 @@ export default function AvailabilityScreen() {
         </FadeIn>
       ) : (
         <FadeIn key="off" style={styles.stack}>
+          {/* What time away means for this kind of caregiver, and who decides. */}
+          <View style={styles.admin}>
+            <ShieldCheck size={18} color={colors.tealDark} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text weight="semibold" size={type.helper} color={colors.text}>
+                {scope.offTitle} · decided by: {scope.approver}
+              </Text>
+              <Text size={type.helper} color={colors.body}>
+                {scope.offLine}
+              </Text>
+            </View>
+          </View>
           <AskOff />
           <Requests list={timeOff} />
-          <SectionLabel>A visit you already have</SectionLabel>
-          <ListRow
-            left={<Badge icon={CalendarSync} tone="blue" />}
-            title="Ask for a shift change or a replacement"
-            line={
-              changeRequests.length
-                ? `${changeRequests.length} waiting for your agency`
-                : 'Move a visit or have it covered'
-            }
-            onPress={() => router.navigate('/schedule-change')}
-          />
+          {services[role].daily ? null : (
+            <>
+              <SectionLabel>A visit you already have</SectionLabel>
+              <ListRow
+                left={<Badge icon={CalendarSync} tone="blue" />}
+                title="Ask for a shift change or a replacement"
+                line={
+                  changeRequests.length
+                    ? `${changeRequests.length} waiting for your agency`
+                    : 'Move a visit or have it covered'
+                }
+                onPress={() => router.navigate('/schedule-change')}
+              />
+            </>
+          )}
         </FadeIn>
       )}
     </Screen>

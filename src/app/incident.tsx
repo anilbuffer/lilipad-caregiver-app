@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Image, StyleSheet, Switch, TextInput, View, type TextInputProps } from 'react-native';
+import { Image, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { FLOAT, SectionLabel } from '@/components/List';
 import { Button, Screen, StatusTag, Tap, Text, type ScrollRef } from '@/components/ui';
@@ -32,7 +32,9 @@ import { MicButton, VoiceSheet } from '@/components/Voice';
 import { hearIncident, incidentSpeech } from '@/data/assistant';
 import {
   asVisitSeverity,
+  asWindow,
   caseManager,
+  incidentConfigFor,
   doerChoices,
   dueChoices,
   incidentKinds,
@@ -44,7 +46,7 @@ import {
   type IncidentReport,
   type Seriousness,
 } from '@/data/incident';
-import { formatDay, formatTime, type Attachment } from '@/data/mock';
+import { formatClock, formatDay, formatTime, type Attachment } from '@/data/mock';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, tones, type } from '@/theme';
 
@@ -67,6 +69,11 @@ const steps = ['What happened', 'When and where', 'The details', 'Who knows, wha
  * Reporting an incident with a client, in four short steps so each screen asks for one thing:
  * what kind and how serious, when and where, the details, then who is told and what happens next.
  * It can be opened from a visit, which fills in the client, or on its own.
+ *
+ * Which fields are required, and whether voice, photos, the follow-up and the case manager notice
+ * apply, is set per client by the office (see incidentConfigFor). The report goes to the office
+ * only: the office reviews it by hand and submits it to the case manager, who must be told within
+ * the notice window counted from when the caregiver found out.
  */
 export default function IncidentScreen() {
   const router = useRouter();
@@ -90,13 +97,16 @@ export default function IncidentScreen() {
     return Math.floor((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
   });
   const [where, setWhere] = useState('');
+  // When the caregiver found out, if that was later than when it happened. The notice window starts here.
+  const [foundLater, setFoundLater] = useState(false);
+  const [foundDaysAgo, setFoundDaysAgo] = useState(0);
+  const [foundMinutes, setFoundMinutes] = useState(minutes);
   // 3. Details
   const [what, setWhat] = useState('');
   const [injury, setInjury] = useState('');
   const [did, setDid] = useState('');
   const [photos, setPhotos] = useState<Attachment[]>([]);
   // 4. Who and next
-  const [toCaseManager, setToCaseManager] = useState(true);
   const [office, setOffice] = useState(officeChoices[0]);
   const [told, setTold] = useState<string[]>([]);
   const [next, setNext] = useState('');
@@ -149,13 +159,57 @@ export default function IncidentScreen() {
 
   const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo);
   const level = seriousness.find((s) => s.key === serious)!;
-  const ready = [!!kind, !!client, what.trim().length >= 5, next.trim().length >= 3 && confirmed][step];
-  const missing = [
-    'Choose what kind of incident it was.',
-    'Choose who it happened to.',
-    'Write what happened, in a few words.',
-    next.trim().length >= 3 ? 'Read the report, then tick the box to confirm it.' : 'Write what needs to happen next.',
-  ][step];
+
+  // What this client's reports ask for, as the office set it.
+  const cfg = incidentConfigFor(client);
+  const need = (field: (typeof cfg.required)[number]) => cfg.required.includes(field);
+  const mark = (field: (typeof cfg.required)[number]) => (need(field) ? ' · required' : ' · optional');
+  const noticed = cfg.features.caseManager;
+
+  // The notice window runs from discovery, not from when the incident happened.
+  const at = (ago: number, mins: number) =>
+    new Date(today.getFullYear(), today.getMonth(), today.getDate() - ago, Math.floor(mins / 60), mins % 60);
+  const happenedAt = at(daysAgo, minutes);
+  const discoveredAt = foundLater ? at(foundDaysAgo, foundMinutes) : happenedAt;
+  const [clockNow] = useState(() => Date.now());
+  const whenProblem =
+    happenedAt.getTime() > clockNow + 60000
+      ? 'That time has not come yet. Check the day and time.'
+      : foundLater && discoveredAt.getTime() < happenedAt.getTime()
+        ? 'You cannot have found out before it happened.'
+        : foundLater && discoveredAt.getTime() > clockNow + 60000
+          ? 'The time you found out has not come yet.'
+          : '';
+  const notifyBy = noticed ? discoveredAt.getTime() + cfg.noticeHours * 3600000 : undefined;
+  const left = notifyBy === undefined ? 0 : notifyBy - clockNow;
+  const deadline =
+    notifyBy === undefined ? '' : `${formatDay(new Date(notifyBy))} · ${formatClock(new Date(notifyBy))}`;
+
+  // The first thing still missing on each step, or nothing when the step is complete.
+  const gaps = [
+    !kind ? 'Choose what kind of incident it was.' : '',
+    !client
+      ? 'Choose who it happened to.'
+      : whenProblem || (need('where') && !where.trim() ? 'Say where it happened.' : ''),
+    what.trim().length < 5
+      ? 'Write what happened, in a few words.'
+      : need('injury') && !injury.trim()
+        ? 'Say whether there was an injury. Write “None” if not.'
+        : need('did') && !did.trim()
+          ? 'Write what was done right away.'
+          : need('photos') && cfg.features.photos && !photos.length
+            ? 'Add at least one photo.'
+            : '',
+    need('told') && !told.length
+      ? 'Choose who else was told.'
+      : cfg.features.followUp && need('next') && next.trim().length < 3
+        ? 'Write what needs to happen next.'
+        : !confirmed
+          ? 'Read the report, then tick the box to confirm it.'
+          : '',
+  ];
+  const missing = gaps[step];
+  const ready = !missing;
 
   const go = (to: number) => {
     setStep(to);
@@ -186,13 +240,15 @@ export default function IncidentScreen() {
       what: what.trim(),
       injury: injury.trim(),
       did: did.trim(),
-      toCaseManager,
+      toCaseManager: noticed,
+      discovered: `${formatDay(discoveredAt)} · ${formatClock(discoveredAt)}`,
+      notifyBy,
       office,
       told,
       next: next.trim(),
       doer,
       due,
-      photos,
+      photos: cfg.features.photos ? photos : [],
       by: me.name,
       role: me.title,
     });
@@ -214,28 +270,36 @@ export default function IncidentScreen() {
   };
 
   if (sent) {
-    const notified = [
-      sent.toCaseManager ? `${caseManager.name}, case manager` : null,
-      sent.office !== 'No one' ? sent.office : null,
-      'Your agency office',
-    ].filter(Boolean) as string[];
+    const notified = ['Your agency office, for review', sent.office !== 'No one' ? sent.office : null].filter(
+      Boolean,
+    ) as string[];
+    const by = sent.notifyBy ? `${formatDay(new Date(sent.notifyBy))} · ${formatClock(new Date(sent.notifyBy))}` : '';
     return (
       <Screen
         back
         eyebrow={sent.id}
-        title="Report sent"
+        title="Sent to your office"
         art="bloom"
-        footer={<Button label="Done" onPress={() => router.back()} />}>
+        footer={
+          <View style={{ gap: 8 }}>
+            <Button
+              label="Track this report"
+              go
+              onPress={() => router.replace({ pathname: '/incident-report/[id]', params: { id: sent.id } })}
+            />
+            <Button label="Done" kind="soft" onPress={() => router.back()} />
+          </View>
+        }>
         <Rise>
           <View style={styles.done}>
             <View style={styles.doneMark}>
               <Check size={26} color={colors.white} strokeWidth={3} />
             </View>
             <Text weight="bold" size={17} color={colors.text}>
-              Thank you. It is on its way.
+              Thank you. Your office has it.
             </Text>
             <Text size={type.body} color={colors.secondary} style={styles.center}>
-              Sent at {sent.sentAt}. The report is locked and cannot be changed.
+              Sent at {sent.sentAt}. Your office reviews it before anything goes outside the agency.
             </Text>
           </View>
         </Rise>
@@ -250,25 +314,40 @@ export default function IncidentScreen() {
             </View>
           ))}
         </View>
+        <SectionLabel>What happens next</SectionLabel>
+        <View style={styles.card}>
+          <Text size={type.body} color={colors.text}>
+            {sent.toCaseManager
+              ? `After the office approves it, ${caseManager.name} (case manager) is notified by email. That must happen by ${by}: ${cfg.noticeHours} hours after you found out.`
+              : 'This client has no case manager on file. The office reviews and files the report.'}
+          </Text>
+          <Text size={type.helper} color={colors.secondary}>
+            Nothing is sent automatically. If the office needs more from you, the report comes back to you.
+          </Text>
+        </View>
         <SectionLabel>What you reported</SectionLabel>
         <View style={styles.card}>
           <Fact label="Who" value={sent.client} />
           <Fact label="What kind" value={`${sent.kind} · ${seriousness.find((s) => s.key === sent.serious)?.label}`} />
           <Fact label="When and where" value={sent.where ? `${sent.when} · ${sent.where}` : sent.when} />
+          <Fact label="You found out" value={sent.discovered} />
           <Fact label="What happened" value={sent.what} />
           {sent.injury ? <Fact label="Injury" value={sent.injury} /> : null}
           {sent.did ? <Fact label="Done right away" value={sent.did} /> : null}
           {sent.told.length ? <Fact label="Also told" value={sent.told.join(', ')} /> : null}
-          <Fact
-            label="Next action"
-            value={[sent.next, sent.doer && `by ${sent.doer.toLowerCase()}`, sent.due.toLowerCase()]
-              .filter(Boolean)
-              .join(' · ')}
-          />
+          {sent.next ? (
+            <Fact
+              label="Next action"
+              value={[sent.next, sent.doer && `by ${sent.doer.toLowerCase()}`, sent.due.toLowerCase()]
+                .filter(Boolean)
+                .join(' · ')}
+            />
+          ) : null}
           {sent.photos.length ? <Fact label="Photos" value={`${sent.photos.length} added`} /> : null}
         </View>
         <Text size={type.label} color={colors.empty} style={styles.center}>
-          Demo: no server is connected, so nobody has really received it. Tell your supervisor by phone.
+          Demo: no server is connected, so nobody has really received it. Open “Track this report” to play the office’s
+          part.
         </Text>
       </Screen>
     );
@@ -284,7 +363,7 @@ export default function IncidentScreen() {
       {step < 3 ? (
         <Button label="Next" go disabled={!ready} onPress={() => go(step + 1)} />
       ) : (
-        <Button label="Send report" kind="danger" icon={Siren} disabled={!ready} onPress={send} />
+        <Button label="Send to office for review" kind="danger" icon={Siren} disabled={!ready} onPress={send} />
       )}
     </View>
   );
@@ -334,24 +413,26 @@ export default function IncidentScreen() {
             </Tap>
           </View>
 
-          {/* Say it once, out loud: the assistant sorts it into the report's fields. */}
-          <Tap
-            onPress={() => setSpeaking('all')}
-            accessibilityLabel="Tell it out loud. The assistant fills in the report for you to check"
-            style={styles.voice}
-            pressedStyle={{ backgroundColor: '#D6F1E8' }}>
-            <View style={styles.voiceMic}>
-              <Mic size={20} color={colors.white} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text weight="semibold" size={type.body} color={colors.text}>
-                Tell it out loud
-              </Text>
-              <Text size={type.helper} color={colors.body}>
-                Say what happened. The assistant fills in the report, and you check it.
-              </Text>
-            </View>
-          </Tap>
+          {/* Say it once, out loud: the assistant sorts it into the report's fields. Off where the client's setup says so. */}
+          {!cfg.features.voice ? null : (
+            <Tap
+              onPress={() => setSpeaking('all')}
+              accessibilityLabel="Tell it out loud. The assistant fills in the report for you to check"
+              style={styles.voice}
+              pressedStyle={{ backgroundColor: '#D6F1E8' }}>
+              <View style={styles.voiceMic}>
+                <Mic size={20} color={colors.white} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text weight="semibold" size={type.body} color={colors.text}>
+                  Tell it out loud
+                </Text>
+                <Text size={type.helper} color={colors.body}>
+                  Say what happened. The assistant fills in the report, and you check it.
+                </Text>
+              </View>
+            </Tap>
+          )}
           {filled.length ? (
             <Rise style={styles.heard}>
               <View style={styles.line}>
@@ -461,7 +542,7 @@ export default function IncidentScreen() {
             </Tap>
           </View>
 
-          <SectionLabel right={ai('where') ? <AiMark /> : undefined}>Where?</SectionLabel>
+          <SectionLabel right={ai('where') ? <AiMark /> : undefined}>{`Where?${mark('where')}`}</SectionLabel>
           <Chips options={incidentPlaces} value={where} onPick={(p) => setWhere(p === where ? '' : p)} name="Place" />
           <Field
             value={incidentPlaces.includes(where) ? '' : where}
@@ -469,6 +550,59 @@ export default function IncidentScreen() {
             placeholder="Or write the place"
             accessibilityLabel="Where it happened"
           />
+
+          {/* The notice window is counted from here. */}
+          <SectionLabel>When did you find out?</SectionLabel>
+          <Chips
+            options={['I saw it happen', 'I found out later']}
+            value={foundLater ? 'I found out later' : 'I saw it happen'}
+            onPick={(p) => {
+              const later = p === 'I found out later';
+              setFoundLater(later);
+              if (later) {
+                const now = new Date();
+                setFoundDaysAgo(0);
+                setFoundMinutes(Math.floor((now.getHours() * 60 + now.getMinutes()) / 5) * 5);
+              }
+            }}
+            name="Found out"
+          />
+          {foundLater ? (
+            <>
+              <Chips
+                options={['Today', 'Yesterday', '2 days ago', '3 days ago']}
+                value={['Today', 'Yesterday', '2 days ago', '3 days ago'][foundDaysAgo]}
+                onPick={(d) => setFoundDaysAgo(['Today', 'Yesterday', '2 days ago', '3 days ago'].indexOf(d))}
+                name="Day you found out"
+              />
+              <View style={styles.time}>
+                <Tap
+                  onPress={() => setFoundMinutes((m) => (m + 1440 - 15) % 1440)}
+                  accessibilityLabel="Found out 15 minutes earlier"
+                  style={styles.step}>
+                  <Minus size={18} color={colors.tealDark} strokeWidth={2.4} />
+                </Tap>
+                <Text weight="bold" size={20} color={colors.header} style={styles.clock}>
+                  {formatTime(foundMinutes)}
+                </Text>
+                <Tap
+                  onPress={() => setFoundMinutes((m) => (m + 15) % 1440)}
+                  accessibilityLabel="Found out 15 minutes later"
+                  style={styles.step}>
+                  <Plus size={18} color={colors.tealDark} strokeWidth={2.4} />
+                </Tap>
+              </View>
+            </>
+          ) : null}
+          {client && !whenProblem ? (
+            <Text size={type.helper} color={noticed && left < 4 * 3600000 ? tones.amber.fg : colors.secondary}>
+              {noticed
+                ? left > 0
+                  ? `The case manager must be told within ${cfg.noticeHours} hours of when you found out: by ${deadline} (${asWindow(left)} left).`
+                  : `The ${cfg.noticeHours}-hour window to tell the case manager ended ${asWindow(left)} ago. Send this now; the office is alerted.`
+                : 'This client has no case manager on file, so no outside notice is needed.'}
+            </Text>
+          ) : null}
         </>
       ) : null}
 
@@ -478,7 +612,9 @@ export default function IncidentScreen() {
             right={
               <View style={styles.line}>
                 {ai('what') ? <AiMark /> : null}
-                <MicButton onPress={() => setSpeaking('what')} label="Say what happened" />
+                {cfg.features.voice ? (
+                  <MicButton onPress={() => setSpeaking('what')} label="Say what happened" />
+                ) : null}
               </View>
             }>
             What happened?
@@ -490,14 +626,16 @@ export default function IncidentScreen() {
             placeholder="What you saw, step by step"
             accessibilityLabel="What happened"
           />
-          <SectionLabel right={ai('injury') ? <AiMark /> : undefined}>Any injury?</SectionLabel>
+          <SectionLabel right={ai('injury') ? <AiMark /> : undefined}>{`Any injury?${mark('injury')}`}</SectionLabel>
           <Field
             value={injury}
             onChangeText={setInjury}
             placeholder="e.g. Bruise on the left knee, or None"
             accessibilityLabel="Any injury"
           />
-          <SectionLabel right={ai('did') ? <AiMark /> : undefined}>What was done right away?</SectionLabel>
+          <SectionLabel right={ai('did') ? <AiMark /> : undefined}>
+            {`What was done right away?${mark('did')}`}
+          </SectionLabel>
           <Field
             value={did}
             onChangeText={setDid}
@@ -505,31 +643,39 @@ export default function IncidentScreen() {
             accessibilityLabel="What was done right away"
           />
 
-          <SectionLabel>Photos</SectionLabel>
-          <View style={styles.photos}>
-            {photos.map((p, i) => (
-              <View key={`${p.uri}-${i}`} style={styles.photo}>
-                <Image source={{ uri: p.uri }} style={styles.photoFill} />
-                <Tap
-                  onPress={() => setPhotos((list) => list.filter((_, n) => n !== i))}
-                  accessibilityLabel={`Remove photo ${i + 1}`}
-                  style={styles.photoX}>
-                  <X size={12} color={colors.white} strokeWidth={3} />
-                </Tap>
+          {!cfg.features.photos ? (
+            <Text size={type.label} color={colors.secondary}>
+              Photos are switched off for {client.split(' ')[0]}’s reports.
+            </Text>
+          ) : (
+            <>
+              <SectionLabel>{`Photos${mark('photos')}`}</SectionLabel>
+              <View style={styles.photos}>
+                {photos.map((p, i) => (
+                  <View key={`${p.uri}-${i}`} style={styles.photo}>
+                    <Image source={{ uri: p.uri }} style={styles.photoFill} />
+                    <Tap
+                      onPress={() => setPhotos((list) => list.filter((_, n) => n !== i))}
+                      accessibilityLabel={`Remove photo ${i + 1}`}
+                      style={styles.photoX}>
+                      <X size={12} color={colors.white} strokeWidth={3} />
+                    </Tap>
+                  </View>
+                ))}
+                {photos.length < 4 ? (
+                  <Tap onPress={addPhoto} accessibilityLabel="Add a photo" style={[styles.photo, styles.photoAdd]}>
+                    <ImagePlus size={20} color={colors.tealDark} />
+                    <Text weight="medium" size={type.label} color={colors.tealDark}>
+                      Add
+                    </Text>
+                  </Tap>
+                ) : null}
               </View>
-            ))}
-            {photos.length < 4 ? (
-              <Tap onPress={addPhoto} accessibilityLabel="Add a photo" style={[styles.photo, styles.photoAdd]}>
-                <ImagePlus size={20} color={colors.tealDark} />
-                <Text weight="medium" size={type.label} color={colors.tealDark}>
-                  Add
-                </Text>
-              </Tap>
-            ) : null}
-          </View>
-          <Text size={type.label} color={colors.secondary}>
-            Only if your agency allows photos. Never share them anywhere else.
-          </Text>
+              <Text size={type.label} color={colors.secondary}>
+                Never share them anywhere else.
+              </Text>
+            </>
+          )}
 
           <View style={styles.by}>
             <Text size={type.label} color={colors.secondary}>
@@ -546,32 +692,33 @@ export default function IncidentScreen() {
         <>
           <SectionLabel>Who gets this report</SectionLabel>
           <View style={styles.card}>
-            <View style={styles.line}>
-              <View style={{ flex: 1 }}>
+            <Text weight="semibold" size={type.body} color={colors.text}>
+              1. Your agency office, now
+            </Text>
+            <Text size={type.helper} color={colors.secondary}>
+              A person in the office reads and approves it. Nothing is sent on automatically.
+            </Text>
+            {noticed ? (
+              <>
                 <Text weight="semibold" size={type.body} color={colors.text}>
-                  Case manager: {caseManager.name}
+                  2. Case manager: {caseManager.name}, after approval
                 </Text>
-                <Text size={type.helper} color={colors.secondary}>
-                  {caseManager.board}. Sent when you report it.
+                <Text size={type.helper} color={left < 4 * 3600000 ? tones.amber.fg : colors.secondary}>
+                  {caseManager.board}. Notified by email, by {deadline}
+                  {left > 0 ? ` (${asWindow(left)} left)` : ` (window ended ${asWindow(left)} ago)`}.
                 </Text>
-              </View>
-              <Switch
-                value={toCaseManager}
-                onValueChange={setToCaseManager}
-                accessibilityLabel={`Send to the case manager, ${caseManager.name}`}
-                trackColor={{ false: colors.empty, true: colors.teal }}
-                thumbColor={colors.white}
-              />
-            </View>
+              </>
+            ) : (
+              <Text size={type.helper} color={colors.secondary}>
+                No case manager on file for {client.split(' ')[0]}: the office reviews and files it.
+              </Text>
+            )}
           </View>
-          <Text size={type.helper} color={colors.secondary}>
-            Your agency office always gets a copy.
-          </Text>
 
           <SectionLabel>Also tell someone in the office</SectionLabel>
           <Chips options={officeChoices} value={office} onPick={setOffice} name="Office" />
 
-          <SectionLabel right={ai('told') ? <AiMark /> : undefined}>Who else was told?</SectionLabel>
+          <SectionLabel right={ai('told') ? <AiMark /> : undefined}>{`Who else was told?${mark('told')}`}</SectionLabel>
           <Chips
             options={toldChoices}
             values={told}
@@ -579,19 +726,28 @@ export default function IncidentScreen() {
             name="Told"
           />
 
-          <SectionLabel right={ai('next', 'doer', 'due') ? <AiMark /> : undefined}>
-            What needs to happen next?
-          </SectionLabel>
-          <Field
-            value={next}
-            onChangeText={setNext}
-            placeholder="e.g. Nurse to check the knee tomorrow"
-            accessibilityLabel="What needs to happen next"
-          />
-          <SectionLabel>Who does it?</SectionLabel>
-          <Chips options={doerChoices} value={doer} onPick={(d) => setDoer(d === doer ? '' : d)} name="Who does it" />
-          <SectionLabel>By when?</SectionLabel>
-          <Chips options={dueChoices} value={due} onPick={(d) => setDue(d === due ? '' : d)} name="By when" />
+          {!cfg.features.followUp ? null : (
+            <>
+              <SectionLabel right={ai('next', 'doer', 'due') ? <AiMark /> : undefined}>
+                {`What needs to happen next?${mark('next')}`}
+              </SectionLabel>
+              <Field
+                value={next}
+                onChangeText={setNext}
+                placeholder="e.g. Nurse to check the knee tomorrow"
+                accessibilityLabel="What needs to happen next"
+              />
+              <SectionLabel>Who does it?</SectionLabel>
+              <Chips
+                options={doerChoices}
+                value={doer}
+                onPick={(d) => setDoer(d === doer ? '' : d)}
+                name="Who does it"
+              />
+              <SectionLabel>By when?</SectionLabel>
+              <Chips options={dueChoices} value={due} onPick={(d) => setDue(d === due ? '' : d)} name="By when" />
+            </>
+          )}
 
           {/* The report in one glance, before it is sent and locked. */}
           <SectionLabel>You are about to send</SectionLabel>
@@ -621,7 +777,7 @@ export default function IncidentScreen() {
               {confirmed ? <Check size={14} color={colors.white} strokeWidth={3.2} /> : null}
             </View>
             <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-              I have read this report. It is true and complete. Once sent, it cannot be changed.
+              I have read this report. It is true and complete. It goes to my office for review.
             </Text>
           </Tap>
         </>

@@ -26,6 +26,7 @@ import { VisitConfirm } from '@/components/VisitConfirm';
 import { MapArt, Row, Status } from '@/components/VisitFlow';
 import { formatDay, formatTime, type Visit } from '@/data/mock';
 import { askForLocation, locationAllowed, readPlace } from '@/location';
+import { isConfidential, listAddress } from '@/data/confidential';
 import { useStore } from '@/store';
 import { colors, space, type } from '@/theme';
 import { agencyRules, callWindow } from '@/visitRules';
@@ -72,7 +73,7 @@ export default function ClockOutFlow() {
 function Flow({ visit: v }: { visit: Visit }) {
   const router = useRouter();
   const { then } = useLocalSearchParams<{ then?: string }>();
-  const { today, me, clockOut } = useStore();
+  const { today, me, clockOut, addressOverrides, logAddress } = useStore();
   const now = useNowMinutes();
   // A visit that is already clocked out shows its summary.
   const [done, setDone] = useState(!!v.clockOut);
@@ -157,6 +158,19 @@ function Flow({ visit: v }: { visit: Visit }) {
                   }
                 : { noPlace: place.why },
             );
+            // A confidential client's state record goes out with the substitute address, or not at all.
+            if (isConfidential(v.client)) {
+              const on = addressOverrides[v.client]?.on;
+              logAddress({
+                who: 'LiliPad OS',
+                role: 'System',
+                client: v.client,
+                action: on ? 'evv_sent' : 'evv_held',
+                detail: on
+                  ? 'Real address and coordinates replaced before sending.'
+                  : 'Substitute address is not switched on.',
+              });
+            }
             setClosing(false);
             setDone(true);
           }}
@@ -212,7 +226,7 @@ function Flow({ visit: v }: { visit: Visit }) {
         }>
         {/* Where the visit is and whether the phone's location is on, as one card. */}
         <View style={styles.where}>
-          <MapArt address={v.address} on={located === true} />
+          <MapArt address={listAddress(v.client, v.address)} on={located === true} />
           <Status
             ok={located === true}
             wait={located === null}
@@ -282,7 +296,7 @@ function Flow({ visit: v }: { visit: Visit }) {
                 {v.client}
               </Text>
               <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-                {v.address}
+                {listAddress(v.client, v.address)}
               </Text>
             </View>
           </View>
@@ -324,9 +338,11 @@ function Flow({ visit: v }: { visit: Visit }) {
             icon={MapPin}
             label="Location at clock-out"
             value={
-              v.clockOutPlace
-                ? `Captured · ${v.clockOutPlace.latitude.toFixed(4)}, ${v.clockOutPlace.longitude.toFixed(4)}${v.clockOutPlace.accuracy != null ? ` · within ${Math.round(v.clockOutPlace.accuracy)} m` : ''}`
-                : `Not captured${v.clockOutNoPlace ? `: ${v.clockOutNoPlace.toLowerCase()}` : ''}`
+              v.clockOutPlace && isConfidential(v.client)
+                ? 'Captured · protected, never sent to the state'
+                : v.clockOutPlace
+                  ? `Captured · ${v.clockOutPlace.latitude.toFixed(4)}, ${v.clockOutPlace.longitude.toFixed(4)}${v.clockOutPlace.accuracy != null ? ` · within ${Math.round(v.clockOutPlace.accuracy)} m` : ''}`
+                  : `Not captured${v.clockOutNoPlace ? `: ${v.clockOutNoPlace.toLowerCase()}` : ''}`
             }
             stacked
             done={!!v.clockOutPlace}

@@ -28,6 +28,7 @@ import { LinkChip, SectionLabel } from '@/components/List';
 import { ClientCard, MapArt, Row, RowRule, Rows } from '@/components/VisitFlow';
 import { formatDay, formatRange, officePhone, type Visit } from '@/data/mock';
 import { askForLocation, locationAllowed } from '@/location';
+import { listAddress } from '@/data/confidential';
 import { useStore } from '@/store';
 import { colors, space, tones, type } from '@/theme';
 import { callWindow, demoDistanceFeet, distanceGate } from '@/visitRules';
@@ -76,7 +77,13 @@ export default function ClockInFlow() {
 
 function Flow({ visit: v }: { visit: Visit }) {
   const router = useRouter();
-  const { today, clockIn, updateVisit, restricted } = useStore();
+  const { today, clockIn, updateVisit, restricted, serviceBlock } = useStore();
+  // An out-of-date credential, expired required training or a long-overdue supervisory visit.
+  const held = restricted
+    ? `Your ${restricted.name} certificate is out of date.`
+    : serviceBlock
+      ? `${serviceBlock.title}.`
+      : '';
   // Demo only: how far the phone is from the home. "Check again" brings it to the door.
   const [feet, setFeet] = useState(() => demoDistanceFeet(v));
   const [checking, setChecking] = useState(false);
@@ -126,7 +133,7 @@ function Flow({ visit: v }: { visit: Visit }) {
         title="Pre-visit checklist"
         intro="Go through the checklist before you start your visit.">
         <FadeIn key="check" style={styles.stack}>
-          <ClientCard name={v.client} line={v.address} />
+          <ClientCard name={v.client} line={listAddress(v.client, v.address)} />
 
           <View style={styles.checks}>
             {CHECKS.map(({ name, icon: Icon }) => {
@@ -178,7 +185,7 @@ function Flow({ visit: v }: { visit: Visit }) {
     const near = distanceGate(feet);
     // Location is required by the state, but a phone lets its owner refuse it, so being off does
     // not block the clock in: the caregiver is reminded, and the visit goes in without a location.
-    const ready = gate.ok && located !== null && (located === false || near.ok) && !restricted;
+    const ready = gate.ok && located !== null && (located === false || near.ok) && !held;
     // The first thing in the way, said in one sentence under the button.
     const reason = !gate.ok
       ? gate.line
@@ -186,9 +193,7 @@ function Flow({ visit: v }: { visit: Visit }) {
         ? 'Checking location…'
         : located && !near.ok
           ? 'You are too far from the client’s home.'
-          : restricted
-            ? `Your ${restricted.name} certificate is out of date.`
-            : '';
+          : held;
     return (
       <Screen
         back
@@ -197,7 +202,7 @@ function Flow({ visit: v }: { visit: Visit }) {
         title="Clock in"
         intro="You’re almost ready to start your visit. Check the details below.">
         <FadeIn key="start" style={styles.stack}>
-          <ClientCard name={v.client} line={v.address} right={call} />
+          <ClientCard name={v.client} line={listAddress(v.client, v.address)} right={call} />
 
           <Rows>
             <Row icon={CalendarDays} label="Date" value={formatDay(v.day)} />
@@ -206,7 +211,7 @@ function Flow({ visit: v }: { visit: Visit }) {
             <RowRule />
             <Row icon={ClipboardList} label="Service" value={v.service} />
             <RowRule />
-            <Row icon={MapPin} label="Address" value={v.address} stacked />
+            <Row icon={MapPin} label="Address" value={listAddress(v.client, v.address)} stacked />
           </Rows>
 
           {/* Everything that must be true to clock in, each with its own reason and one thing to do. */}
@@ -246,10 +251,10 @@ function Flow({ visit: v }: { visit: Visit }) {
             <RowRule />
             <GateRow
               icon={BadgeCheck}
-              state={restricted ? 'no' : 'ok'}
-              title="Credentials"
-              line={restricted ? `Your ${restricted.name} certificate is out of date.` : 'All up to date.'}
-              action={restricted ? 'Renew' : undefined}
+              state={held ? 'no' : 'ok'}
+              title="Credentials and training"
+              line={held || 'All up to date.'}
+              action={held ? (restricted ? 'Renew' : 'Fix') : undefined}
               onAction={() => router.navigate('/training')}
             />
           </View>
@@ -290,7 +295,7 @@ function Flow({ visit: v }: { visit: Visit }) {
   return (
     <Screen eyebrow="Clock-in recorded" title="Your visit has started" intro="You are now on this visit.">
       <FadeIn key="started" style={styles.stack}>
-        <MapArt address={v.address} on />
+        <MapArt address={listAddress(v.client, v.address)} on />
 
         <Rows>
           <View style={styles.person}>
@@ -299,7 +304,7 @@ function Flow({ visit: v }: { visit: Visit }) {
                 {v.client}
               </Text>
               <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-                {v.address}
+                {listAddress(v.client, v.address)}
               </Text>
             </View>
             <LiveBadge />

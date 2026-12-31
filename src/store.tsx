@@ -2,7 +2,7 @@ import { useNetworkState } from 'expo-network';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { reviewer, type NoteRecord } from '@/data/assistant';
-import type { IncidentReport } from '@/data/incident';
+import { caseManager, type IncidentReport } from '@/data/incident';
 
 import {
   addDays,
@@ -35,7 +35,10 @@ import {
   type Issue,
 } from '@/data/chat';
 import { caregivers, type Caregiver } from '@/data/roles';
+import { blockOf, complianceItems, SUPERVISORY_EVERY_DAYS, type ComplianceItem, type Supervisory } from '@/compliance';
 import { noteRule } from '@/data/careConfig';
+import { extraMatches, openVisitOffered } from '@/data/scheduleRules';
+import { officeStaff, type AddressAudit, type AddressOverride } from '@/data/confidential';
 import { services, type ServiceLine } from '@/data/services';
 import {
   buildCourses,
@@ -73,6 +76,11 @@ type Store = {
   recent: Visit[];
   /** Open visits to show: everything except the ones this caregiver declined or hid. */
   openVisits: OpenVisit[];
+  /** The caregiver agreed to be matched with clients new to them, for extra hours. They can change it any time. */
+  extraHours: boolean;
+  setExtraHours: (on: boolean) => void;
+  /** Open visits with new clients that opting in would add. */
+  extraMatchCount: number;
   /** Ids of open visits this caregiver has asked for. */
   requested: string[];
   /** Ids of requested open visits that are now this caregiver's: they are on the calendar. */
@@ -108,6 +116,18 @@ type Store = {
   courses: Course[];
   lessonsDone: Record<string, number>;
   finishLesson: (courseId: string) => void;
+  /** Everything that needs the caregiver to stay allowed to work, blocks first. */
+  compliance: ComplianceItem[];
+  /** What stops clocking in and open visits, if anything does. */
+  serviceBlock?: ComplianceItem;
+  /** What stops submitting care notes and logs, if anything does. */
+  chartingBlock?: ComplianceItem;
+  /** The supervising nurse's quarterly visit, and the time the caregiver asked for. */
+  supervisory: Supervisory;
+  requestSupervisory: (slot: string) => void;
+  /** Demo only: shows an overdue course, or a supervisory visit that is late or far too late. */
+  complianceDemo: { course: boolean; supervisory: 'soon' | 'late' | 'stopped' };
+  setComplianceDemo: (next: { course: boolean; supervisory: 'soon' | 'late' | 'stopped' }) => void;
   /** In-service hours this year, with the courses finished in the app counted in. */
   trainingHours: number;
   /** Pay periods, newest first. The first one is still open. */
@@ -139,7 +159,15 @@ type Store = {
   issues: Issue[];
   /** Incident reports the caregiver has sent. Each is locked once sent. */
   incidents: IncidentReport[];
-  reportIncident: (report: Omit<IncidentReport, 'id' | 'sentAt'>) => IncidentReport;
+  /** Sends a report to the office for review. It does not go to anyone outside the agency. */
+  reportIncident: (report: Omit<IncidentReport, 'id' | 'sentAt' | 'status' | 'history'>) => IncidentReport;
+  /**
+   * Office staff only (demo): approves the report, which submits it and emails the case manager,
+   * or sends it back to the caregiver with a note. Nothing is ever sent without this step.
+   */
+  reviewIncident: (id: string, decision: 'approve' | 'return', by: string, note?: string) => void;
+  /** The caregiver adds what the office asked for, and the report goes back for review. */
+  resubmitIncident: (id: string, text: string) => void;
   reportIssue: (issue: Omit<Issue, 'id' | 'sentAt'>) => void;
   changeRequests: ChangeRequest[];
   askChange: (ask: Omit<ChangeRequest, 'id' | 'sentAt'>) => void;
@@ -197,6 +225,17 @@ type Store = {
   updateVisit: (id: string, change: Partial<Visit>) => void;
   saveNote: (id: string) => void;
   sendCorrection: (id: string, clockOut: string) => void;
+  /** For clients with a confidential address: whether the state record uses the substitute address. */
+  addressOverrides: Record<string, AddressOverride>;
+  /** Every look at, and every change around, a confidential address. Newest first; never edited. */
+  addressAudit: AddressAudit[];
+  logAddress: (entry: Omit<AddressAudit, 'id' | 'at'>) => void;
+  /** Office staff only (demo): switches the substitute address on or off, with who approved and why. */
+  setAddressOverride: (
+    client: string,
+    on: boolean,
+    by: { who: string; role: string; approver: string; reason: string },
+  ) => void;
 };
 
 const stamp = (d: Date) => `${formatShortDay(d)} · ${formatClock(d)}`;
@@ -352,7 +391,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [inReview]);
 
   const [trainingReminded, setTrainingReminded] = useState(false);
-  const courses = useMemo(() => buildCourses(today), [today]);
+  const [complianceDemo, setComplianceDemo] = useState<Store['complianceDemo']>({ course: false, supervisory: 'soon' });
+  const courses = useMemo(() => buildCourses(today, complianceDemo.course), [today, complianceDemo.course]);
   const [lessonsDone, setLessonsDone] = useState<Record<string, number>>({ infection: 2 });
   const finishLesson = useCallback(
     (id: string) =>
@@ -366,6 +406,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     inService.required,
     inService.done + courses.reduce((sum, c) => sum + ((lessonsDone[c.id] ?? 0) >= c.lessons.length ? c.hours : 0), 0),
   );
+
+  // The quarterly supervisory visit. Demo: due in nine days, or already late.
+  const [supervisoryAsk, setSupervisoryAsk] = useState<Supervisory['request']>();
+  const supervisory = useMemo<Supervisory>(() => {
+    const due = addDays(
+      today,
+      complianceDemo.supervisory === 'soon' ? 9 : complianceDemo.supervisory === 'late' ? -6 : -40,
+    );
+    return { last: addDays(due, -SUPERVISORY_EVERY_DAYS), due, nurse: reviewer, request: supervisoryAsk };
+  }, [today, complianceDemo.supervisory, supervisoryAsk]);
+  const requestSupervisory = useCallback((slot: string) => setSupervisoryAsk({ slot, sentAt: stamp(new Date()) }), []);
+  // A course being taken again still counts from its earlier completion until the retake is done.
+  const compliance = useMemo(
+    () => complianceItems({ today, credentials, courses, lessonsDone, supervisory }),
+    [today, credentials, courses, lessonsDone, supervisory],
+  );
+  const serviceBlock = blockOf(compliance, 'services');
+  const chartingBlock = blockOf(compliance, 'charting');
 
   const pay = useMemo(() => buildPay(today, role), [today, role]);
   const [payQueries, setPayQueries] = useState<PayQuery[]>(() => buildPayQueries(today, buildPay(today, 'CFC')));
@@ -439,11 +497,76 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const [incidents, setIncidents] = useState<IncidentReport[]>([]);
   const incidentCount = useRef(0);
-  const reportIncident = useCallback((report: Omit<IncidentReport, 'id' | 'sentAt'>) => {
+  const reportIncident = useCallback<Store['reportIncident']>((report) => {
     incidentCount.current += 1;
-    const made = { ...report, id: `INC-${2050 + incidentCount.current}`, sentAt: formatClock(new Date()) };
+    const at = new Date();
+    const made: IncidentReport = {
+      ...report,
+      id: `INC-${2050 + incidentCount.current}`,
+      sentAt: formatClock(at),
+      status: 'office_review',
+      history: [{ at: stamp(at), who: report.by, action: 'Submitted to the office for review' }],
+    };
     setIncidents((list) => [made, ...list]);
     return made;
+  }, []);
+  const reviewIncident = useCallback<Store['reviewIncident']>((id, decision, by, note) => {
+    const at = stamp(new Date());
+    setIncidents((list) =>
+      list.map((r) => {
+        if (r.id !== id || r.status !== 'office_review') return r;
+        if (decision === 'return') {
+          return {
+            ...r,
+            status: 'returned' as const,
+            review: { by, at, note },
+            history: [...r.history, { at, who: by, action: 'Sent back for more information', note }],
+          };
+        }
+        // No case manager on file: the report is reviewed and filed, and nothing is sent outside.
+        if (!r.toCaseManager) {
+          return {
+            ...r,
+            status: 'closed' as const,
+            review: { by, at, note },
+            history: [...r.history, { at, who: by, action: 'Reviewed and filed. No outside notice needed' }],
+          };
+        }
+        // The email says a report is waiting, and nothing about the person's health.
+        const email = {
+          to: caseManager.email,
+          subject: `Incident notification ${r.id}: action needed`,
+          body: `A new incident report (${r.id}) about a person on your caseload was discovered on ${r.discovered}. Sign in to the secure LiliPad OS portal to read it. No health details are included in this email.`,
+          sentAt: at,
+        };
+        return {
+          ...r,
+          status: 'sent' as const,
+          review: { by, at, note },
+          email,
+          history: [
+            ...r.history,
+            { at, who: by, action: 'Approved and submitted' },
+            { at, who: 'LiliPad OS', action: `Notification email sent to ${caseManager.name}`, note: email.to },
+          ],
+        };
+      }),
+    );
+  }, []);
+  const resubmitIncident = useCallback<Store['resubmitIncident']>((id, text) => {
+    const at = stamp(new Date());
+    setIncidents((list) =>
+      list.map((r) =>
+        r.id === id && r.status === 'returned'
+          ? {
+              ...r,
+              status: 'office_review' as const,
+              addendum: [r.addendum, text].filter(Boolean).join('\n'),
+              history: [...r.history, { at, who: r.by, action: 'Added information and sent again', note: text }],
+            }
+          : r,
+      ),
+    );
   }, []);
   const [changeRequests, setChangeRequests] = useState<ChangeRequest[]>([]);
   const askChange = useCallback(
@@ -498,6 +621,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setDeclined([]);
       setHidden([]);
       setExpiredDemo(false);
+      setComplianceDemo({ course: false, supervisory: 'soon' });
+      setSupervisoryAsk(undefined);
       setCertificates({});
       setLessonsDone({ infection: 2 });
       setTrainingReminded(false);
@@ -545,9 +670,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const declineOpenVisit = useCallback((id: string) => setDeclined((list) => [...list, id]), []);
   const hideOpenVisit = useCallback((id: string) => setHidden((list) => [...list, id]), []);
   const showHiddenOpenVisits = useCallback(() => setHidden([]), []);
+  // Off until the caregiver chooses it: being matched with a new client is their decision.
+  const [extraHours, setExtraHours] = useState(false);
+  const extraMatchCount = useMemo(() => extraMatches(allOpen), [allOpen]);
+  // Only what the office offers this caregiver: the client's switch, the administrator's list,
+  // and, for clients new to them, their own opt-in.
   const openVisits = useMemo(
-    () => allOpen.filter((o) => !declined.includes(o.id) && !hidden.includes(o.id)),
-    [allOpen, declined, hidden],
+    () =>
+      allOpen.filter(
+        (o) =>
+          !declined.includes(o.id) &&
+          !hidden.includes(o.id) &&
+          // A visit already accepted stays, even if the caregiver opts out afterwards.
+          (requested.includes(o.id) || openVisitOffered(o, extraHours)),
+      ),
+    [allOpen, declined, hidden, requested, extraHours],
   );
 
   const clockIn = useCallback(
@@ -657,6 +794,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [inNoteReview]);
 
+  // Address confidentiality. Demo: the override for the one enrolled client is already on, as
+  // compliance would have set it when the client joined the program.
+  const [addressOverrides, setAddressOverrides] = useState<Record<string, AddressOverride>>(() => ({
+    'Walter Brooks': {
+      on: true,
+      by: officeStaff.compliance,
+      approver: officeStaff.admin,
+      reason: 'Enrolled in the address confidentiality program',
+      at: `${formatShortDay(addDays(today, -30))} · 10:14 AM`,
+    },
+  }));
+  const [addressAudit, setAddressAudit] = useState<AddressAudit[]>(() => [
+    {
+      id: 'seed',
+      at: `${formatShortDay(addDays(today, -30))} · 10:14 AM`,
+      who: officeStaff.compliance,
+      role: 'Compliance officer',
+      client: 'Walter Brooks',
+      action: 'override_on',
+      detail: `Enrolled in the address confidentiality program. Approved by ${officeStaff.admin}.`,
+    },
+  ]);
+  const logAddress = useCallback<Store['logAddress']>(
+    (entry) =>
+      setAddressAudit((list) => [{ ...entry, id: `a${list.length}-${Date.now()}`, at: stamp(new Date()) }, ...list]),
+    [],
+  );
+  const setAddressOverride = useCallback<Store['setAddressOverride']>(
+    (client, on, by) => {
+      setAddressOverrides((all) => ({
+        ...all,
+        [client]: { on, by: by.who, approver: by.approver, reason: by.reason, at: stamp(new Date()) },
+      }));
+      logAddress({
+        who: by.who,
+        role: by.role,
+        client,
+        action: on ? 'override_on' : 'override_off',
+        detail: `${by.reason}. Approved by ${by.approver}.`,
+      });
+    },
+    [logAddress],
+  );
+
   const sendCorrection = useCallback(
     (id: string, time: string) => patch(id, { status: 'correction_pending', clockOut: time }),
     [patch],
@@ -685,6 +866,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         .slice(-3)
         .reverse(),
       openVisits,
+      extraHours,
+      setExtraHours,
+      extraMatchCount,
       requested,
       assigned,
       hiddenOpenVisits: hidden.length,
@@ -704,6 +888,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       courses,
       lessonsDone,
       finishLesson,
+      compliance,
+      serviceBlock,
+      chartingBlock,
+      supervisory,
+      requestSupervisory,
+      complianceDemo,
+      setComplianceDemo,
       trainingHours,
       pay,
       payQueries,
@@ -724,6 +915,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       reportIssue,
       incidents,
       reportIncident,
+      reviewIncident,
+      resubmitIncident,
       changeRequests,
       askChange,
       notify,
@@ -751,6 +944,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateVisit: patch,
       saveNote,
       sendCorrection,
+      addressOverrides,
+      addressAudit,
+      logAddress,
+      setAddressOverride,
     };
   }, [
     role,
@@ -758,6 +955,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     today,
     visits,
     openVisits,
+    extraHours,
+    extraMatchCount,
     requested,
     assigned,
     hidden.length,
@@ -774,6 +973,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     courses,
     lessonsDone,
     finishLesson,
+    compliance,
+    serviceBlock,
+    chartingBlock,
+    supervisory,
+    requestSupervisory,
+    complianceDemo,
     trainingHours,
     pay,
     payQueries,
@@ -794,6 +999,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     reportIssue,
     incidents,
     reportIncident,
+    reviewIncident,
+    resubmitIncident,
     changeRequests,
     askChange,
     notify,
@@ -814,6 +1021,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     patch,
     saveNote,
     sendCorrection,
+    addressOverrides,
+    addressAudit,
+    logAddress,
+    setAddressOverride,
   ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
