@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, Rect } from 'react-native-svg';
 
 import type { LanguageCode } from '@/language';
 
@@ -36,42 +36,6 @@ const art: Record<LanguageCode, ReactNode> = {
     <>
       <Rect width={36} height={36} fill="#C60B1E" />
       <Rect y={9} width={36} height={18} fill="#FFC400" />
-    </>
-  ),
-  fr: (
-    <>
-      <Rect width={12} height={36} fill="#0055A4" />
-      <Rect x={12} width={12} height={36} fill="#FFFFFF" />
-      <Rect x={24} width={12} height={36} fill="#EF4135" />
-    </>
-  ),
-  de: (
-    <>
-      <Rect width={36} height={12} fill="#111111" />
-      <Rect y={12} width={36} height={12} fill="#DD0000" />
-      <Rect y={24} width={36} height={12} fill="#FFCE00" />
-    </>
-  ),
-  ar: (
-    <>
-      <Rect width={36} height={36} fill="#006C35" />
-      <Path d="M9 15 h18 M11 11.5 h6 M20 11.5 h5" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" />
-      <Path
-        d="M9 23 h17 l2 -1.5"
-        stroke="#FFFFFF"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-    </>
-  ),
-  pt: (
-    <>
-      <Rect width={36} height={36} fill="#FF0000" />
-      <Rect width={14} height={36} fill="#006600" />
-      <Circle cx={14} cy={18} r={6} fill="#FFE000" />
-      <Circle cx={14} cy={18} r={3} fill="#FFFFFF" stroke="#FF0000" strokeWidth={1.2} />
     </>
   ),
 };

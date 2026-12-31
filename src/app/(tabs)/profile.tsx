@@ -549,10 +549,6 @@ export default function Profile() {
 const LANGUAGE_NAMES: Record<LanguageCode, string> = {
   en: 'English',
   es: 'Spanish',
-  fr: 'French',
-  de: 'German',
-  ar: 'Arabic',
-  pt: 'Portuguese',
 };
 
 /**

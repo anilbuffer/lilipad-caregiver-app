@@ -16,7 +16,12 @@
         "backgroundImage": "./assets/android-icon-background.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.lilipados.caregiver"
+      "package": "com.lilipados.caregiver",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -57,6 +62,17 @@
     "scheme": "lilipadcaregiver",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": false
+        }
+      },
+      "eas": {
+        "projectId": "f9763b57-7a12-45b9-a29c-b9724e1ef19f"
+      }
+    },
+    "owner": "lilipad"
   }
 }

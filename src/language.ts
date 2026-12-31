@@ -2,16 +2,12 @@ import 'expo-sqlite/localStorage/install';
 
 const KEY = 'lilipad.language';
 
-export type LanguageCode = 'en' | 'es' | 'fr' | 'de' | 'ar' | 'pt';
+export type LanguageCode = 'en' | 'es';
 
 /** Each language is shown under its own name, so a caregiver can find it without reading English. */
 export const languages: { code: LanguageCode; name: string }[] = [
   { code: 'en', name: 'English' },
   { code: 'es', name: 'Español' },
-  { code: 'fr', name: 'Français' },
-  { code: 'de', name: 'Deutsch' },
-  { code: 'ar', name: 'العربية' },
-  { code: 'pt', name: 'Português' },
 ];
 
 /** The language picked on this phone. English until one is picked. */

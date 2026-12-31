@@ -14,14 +14,10 @@ import { colors } from '@/theme';
 
 const native = Platform.OS !== 'web';
 
-// "Hello" in each language, floating round the globe. The one for the picked language lights up.
+// "Hello" in both languages, floating by the globe. The one for the picked language lights up.
 const hellos: { code: LanguageCode; word: string; left: `${number}%`; top: number }[] = [
-  { code: 'en', word: 'Hello', left: '5%', top: 128 },
-  { code: 'es', word: 'Hola', left: '62%', top: 40 },
-  { code: 'fr', word: 'Bonjour', left: '72%', top: 204 },
-  { code: 'de', word: 'Hallo', left: '6%', top: 206 },
-  { code: 'ar', word: 'مرحبا', left: '22%', top: 58 },
-  { code: 'pt', word: 'Olá', left: '74%', top: 118 },
+  { code: 'en', word: 'Hello', left: '8%', top: 84 },
+  { code: 'es', word: 'Hola', left: '70%', top: 176 },
 ];
 
 /** One greeting: a small white bubble that bobs on its own beat and grows when its language is picked. */
@@ -139,7 +135,7 @@ export default function Language() {
     <SlideIn style={styles.root}>
       <StatusBar style="dark" />
 
-      {/* A bright morning sky with the world in it, and "hello" in every language around it. */}
+      {/* A bright morning sky with the world in it, and "hello" in both languages beside it. */}
       <LinearGradient colors={lightSky} style={[styles.hero, { height: 300 + insets.top }]}>
         <View style={styles.art} pointerEvents="none">
           <GlobeArt />
@@ -243,7 +239,6 @@ const styles = StyleSheet.create({
     borderColor: colors.teal,
     boxShadow: '0 0 0 4px rgba(14,163,131,0.12), 0 12px 24px -12px rgba(14,163,131,0.4)',
   },
-  // Arabic would otherwise jump to the right edge of the row.
   name: { flex: 1, textAlign: 'left' },
   radio: {
     width: 24,
