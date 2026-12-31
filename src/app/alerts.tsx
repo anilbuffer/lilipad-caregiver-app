@@ -18,9 +18,9 @@ import {
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { useAlerts, type Alert, type AlertKind } from '@/alerts';
-import { Badge, FLOAT, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { Button, FadeIn, GlassTile, Message, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
+import { needsYou, useAlerts, type Alert, type AlertKind } from '@/alerts';
+import { Badge, GoPill, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Button, FadeIn, GlassTile, Message, Screen, Stats, Tap, Text } from '@/components/ui';
 import { useStore } from '@/store';
 import { colors, noOutline, tones, type } from '@/theme';
 
@@ -99,21 +99,23 @@ export default function Alerts() {
       </Stats>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Chip label="All" count={alerts.length} on={filter === 'all'} onPress={() => setFilter('all')} />
-        {kinds.map((k) => (
-          <Chip
-            key={k.id}
-            label={k.label}
-            count={alerts.filter((a) => a.kind === k.id).length}
-            on={filter === k.id}
-            onPress={() => setFilter(k.id)}
-          />
-        ))}
+        {kinds
+          .filter((k) => alerts.some((a) => a.kind === k.id))
+          .map((k) => (
+            <Chip
+              key={k.id}
+              label={k.label}
+              count={alerts.filter((a) => a.kind === k.id).length}
+              on={filter === k.id}
+              onPress={() => setFilter(k.id)}
+            />
+          ))}
       </ScrollView>
     </>
   );
 
   // On "All", what needs doing now is lifted to the top and left out of the lists under it.
-  const needs = filter === 'all' ? alerts.filter((a) => a.urgent || a.unread) : [];
+  const needs = filter === 'all' ? alerts.filter(needsYou) : [];
   const rest = alerts.filter((a) => !needs.includes(a));
   const shown = kinds.filter((k) => filter === 'all' || filter === k.id);
   const empty = !needs.length && shown.every((k) => !rest.some((a) => a.kind === k.id));
@@ -121,8 +123,8 @@ export default function Alerts() {
   return (
     <Screen
       back
-      eyebrow="Alerts"
-      title={badge ? `${badge} need${badge === 1 ? 's' : ''} you` : 'All caught up'}
+      eyebrow={badge ? `${badge} need${badge === 1 ? 's' : ''} you` : 'All caught up'}
+      title="Alerts"
       art="bloom"
       hero={hero}>
       {empty ? (
@@ -130,24 +132,21 @@ export default function Alerts() {
       ) : null}
 
       {needs.length ? (
-        <FadeIn key="needs" soft style={{ gap: 8 }}>
-          <View style={styles.say}>
-            <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
-              {needs.length === 1 ? 'One thing needs you now.' : `${needs.length} things need you now.`}
-            </Text>
-            <Text size={type.helper} color={colors.secondary}>
-              Start here. The rest can wait.
-            </Text>
-          </View>
-          {needs.map((a) => (
-            <NeedCard
-              key={a.id}
-              alert={a}
-              icon={kinds.find((k) => k.id === a.kind)!.icon}
-              sentBy={a.critical ? sentBy : ''}
-              onOpen={() => open(a)}
-            />
-          ))}
+        <FadeIn key="needs" soft style={styles.stack}>
+          <SectionLabel>Do these first</SectionLabel>
+          <Group>
+            {needs.map((a) => (
+              <NeedRow key={a.id} alert={a} icon={kinds.find((k) => k.id === a.kind)!.icon} onOpen={() => open(a)} />
+            ))}
+          </Group>
+          {sentBy && needs.some((a) => a.critical) ? (
+            <View style={styles.sent}>
+              <Smartphone size={12} color={colors.secondary} />
+              <Text size={type.label} color={colors.secondary} style={{ flex: 1 }}>
+                The most important ones also reach you by {sentBy}.
+              </Text>
+            </View>
+          ) : null}
         </FadeIn>
       ) : null}
 
@@ -155,7 +154,7 @@ export default function Alerts() {
         const list = rest.filter((a) => a.kind === k.id);
         if (!list.length) return null;
         return (
-          <FadeIn key={`${filter}-${k.id}`} soft style={{ gap: 8 }}>
+          <FadeIn key={`${filter}-${k.id}`} soft style={styles.stack}>
             <SectionLabel
               right={
                 <Text weight="semibold" size={type.label} color={colors.secondary}>
@@ -220,54 +219,29 @@ function actionFor(a: Alert) {
   return 'Open';
 }
 
-/** An alert that needs doing now: what it is, when, and the one thing to do about it. */
-function NeedCard({
-  alert: a,
-  icon,
-  sentBy,
-  onOpen,
-}: {
-  alert: Alert;
-  icon: LucideIcon;
-  sentBy: string;
-  onOpen: () => void;
-}) {
+/** An alert that needs doing now: what it is, when, and the one thing to do about it. The whole row is the button. */
+function NeedRow({ alert: a, icon, onOpen }: { alert: Alert; icon: LucideIcon; onOpen: () => void }) {
   return (
     <Tap
       onPress={onOpen}
-      accessibilityLabel={`${a.title}. ${a.line}. ${actionFor(a)}`}
-      style={[styles.need, { borderColor: tones[a.tone].bg }]}>
-      <View style={styles.needTop}>
-        <Badge icon={icon} tone={a.tone} dot={a.unread} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="bold" size={13} color={colors.text} numberOfLines={2}>
-            {a.title}
-          </Text>
-          <Text size={type.helper} color={colors.secondary} numberOfLines={2}>
-            {a.line}
-          </Text>
-        </View>
-      </View>
-      <View style={styles.needFoot}>
-        {a.when ? (
-          <View style={[styles.when, { backgroundColor: tones[a.tone].bg }]}>
-            <Text weight="semibold" size={type.label} color={tones[a.tone].fg}>
-              {a.when}
+      accessibilityLabel={`${a.title}. ${a.line}. ${a.when ?? ''}. ${actionFor(a)}`}
+      style={styles.need}
+      pressedStyle={{ backgroundColor: colors.tealRow }}>
+      <Badge icon={icon} tone={a.tone} dot={a.unread} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text weight="medium" size={type.cardTitle} color={colors.text} numberOfLines={2}>
+          {a.title}
+        </Text>
+        <Text size={type.helper} color={colors.secondary} numberOfLines={2}>
+          {a.when && !a.line.includes(a.when) ? (
+            <Text weight="semibold" size={type.helper} color={tones[a.tone].fg}>
+              {a.when} ·{' '}
             </Text>
-          </View>
-        ) : null}
-        {sentBy ? (
-          <View style={styles.sent}>
-            <Smartphone size={12} color={colors.secondary} />
-            <Text size={type.label} color={colors.secondary} numberOfLines={1} style={{ flexShrink: 1 }}>
-              Also by {sentBy}
-            </Text>
-          </View>
-        ) : (
-          <View style={{ flex: 1 }} />
-        )}
-        <LinkChip label={actionFor(a)} onPress={onOpen} />
+          ) : null}
+          {a.line}
+        </Text>
       </View>
+      <GoPill label={actionFor(a)} />
     </Tap>
   );
 }
@@ -336,9 +310,11 @@ function Chip({ label, count, on, onPress }: { label: string; count: number; on:
       <Text weight="semibold" size={type.helper} color={on ? colors.header : colors.white}>
         {label}
       </Text>
-      <Text weight="bold" size={type.label} color={on ? colors.tealDark : softWhite}>
-        {count}
-      </Text>
+      <View style={[styles.chipCount, on && { backgroundColor: colors.tealSoft }]}>
+        <Text weight="bold" size={type.label} color={on ? colors.tealDark : colors.white}>
+          {count}
+        </Text>
+      </View>
     </Tap>
   );
 }
@@ -346,27 +322,18 @@ function Chip({ label, count, on, onPress }: { label: string; count: number; on:
 const styles = StyleSheet.create({
   tiles: { marginTop: 12 },
   chips: { gap: 8, paddingRight: 4, paddingTop: 12 },
-  say: { gap: 2, marginTop: 2, marginBottom: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 21 },
+  stack: { gap: 12 },
   need: {
-    padding: 13,
-    gap: 10,
-    borderRadius: 24,
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    boxShadow: FLOAT,
-  },
-  needTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  needFoot: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    gap: 10,
+    minHeight: 52,
+    paddingLeft: 13,
+    paddingRight: 10,
+    paddingVertical: 9,
+    backgroundColor: colors.white,
   },
-  when: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
-  sent: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  sent: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 4 },
   chip: {
     ...noOutline,
     height: 44,
@@ -374,10 +341,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     paddingHorizontal: 12,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+  chipCount: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.18)',
   },
   chipOn: { backgroundColor: colors.white, borderColor: colors.white },
   from: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -42,6 +42,9 @@ export type Alert = {
 /** How many open visits are listed one by one before the rest are left to the Schedule tab. */
 const OPEN_SHOWN = 3;
 
+/** True for an alert to act on. News that is only unread can wait. The count on the bell uses the same rule. */
+export const needsYou = (a: Alert) => !!a.urgent || (!!a.unread && a.kind !== 'news');
+
 /**
  * Everything the Alerts screen shows, worked out from what the app already knows: visit reminders
  * and missed clock times, new shifts and schedule changes, documentation still to do, credentials
@@ -180,7 +183,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
         kind: 'schedule',
         tone: 'teal',
         title: `New shift assigned: ${added.client}`,
-        line: `${formatShortDay(added.day)} · ${added.daily ? 'All day' : formatRange(added)} · ${added.service}`,
+        line: `${formatShortDay(added.day)} · ${added.daily ? 'All day' : formatRange(added)}`,
         when: 'Today',
         go: { to: 'visit', id: added.id },
         unread: !readMessages.includes(`new-${added.id}`),
@@ -323,7 +326,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
         kind: 'open',
         tone: 'teal',
         title: `Open visit: ${o.client}`,
-        line: `${formatShortDay(o.day)} · ${formatRange(o)} · ${o.service}`,
+        line: `${formatShortDay(o.day)} · ${formatRange(o)}`,
         go: { to: 'schedule' },
       });
     }
@@ -368,7 +371,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
       });
     }
 
-    return { alerts, badge: alerts.filter((a) => a.urgent || (a.unread && a.kind !== 'news')).length };
+    return { alerts, badge: alerts.filter(needsYou).length };
   }, [
     documents,
     credentials,

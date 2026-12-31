@@ -15,7 +15,8 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Badge, Group, ListRow, SectionLabel } from '@/components/List';
-import { Button, Label, Message, Screen, StatusTag, Tap, Text } from '@/components/ui';
+import { PickChips } from '@/components/Panels';
+import { Button, Label, Message, Screen, StatusTag, Text } from '@/components/ui';
 import {
   auditLabel,
   isConfidential,
@@ -26,7 +27,7 @@ import {
   type OfficeRole,
 } from '@/data/confidential';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, type, type Tone } from '@/theme';
+import { colors, fonts, noOutline, radius, shadow, type, type Tone } from '@/theme';
 
 const auditIcon: Record<AuditAction, { icon: typeof Eye; tone: Tone }> = {
   address_viewed: { icon: Eye, tone: 'blue' },
@@ -166,24 +167,12 @@ export default function AddressOverrideScreen() {
       <SectionLabel>{on ? 'Remove the override' : 'Switch on the substitute address'}</SectionLabel>
       <View>
         <Label>You are signed in as</Label>
-        <View style={styles.chips} accessibilityRole="radiogroup">
-          {officeRoles.map((r) => {
-            const picked = r.key === role;
-            return (
-              <Tap
-                key={r.key}
-                onPress={() => pickRole(r.key)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: picked }}
-                accessibilityLabel={r.label}
-                style={[styles.chip, picked && styles.on]}>
-                <Text weight="semibold" size={type.helper} color={picked ? colors.white : colors.text}>
-                  {r.label}
-                </Text>
-              </Tap>
-            );
-          })}
-        </View>
+        <PickChips
+          name="Signed in as"
+          options={officeRoles.map((r) => r.label)}
+          value={roleLabel}
+          onPick={(label) => pickRole(officeRoles.find((r) => r.label === label)!.key)}
+        />
       </View>
 
       {!may ? (
@@ -223,24 +212,7 @@ export default function AddressOverrideScreen() {
           </View>
           <View>
             <Label>Second approver</Label>
-            <View style={styles.chips} accessibilityRole="radiogroup">
-              {approvers.map((a) => {
-                const picked = a === approver;
-                return (
-                  <Tap
-                    key={a}
-                    onPress={() => setApprover(a)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: picked }}
-                    accessibilityLabel={`Approver: ${a}`}
-                    style={[styles.chip, picked && styles.on]}>
-                    <Text weight="semibold" size={type.helper} color={picked ? colors.white : colors.text}>
-                      {a}
-                    </Text>
-                  </Tap>
-                );
-              })}
-            </View>
+            <PickChips name="Approver" options={approvers} value={approver} onPick={setApprover} />
           </View>
           <Text size={type.label} color={done && !missing ? colors.tealDark : colors.secondary}>
             {done && code === '' ? done : missing || 'This is written to the audit log and cannot be erased.'}
@@ -282,22 +254,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     padding: 13,
-    borderRadius: 18,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: shadow.card,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 13,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-  },
-  on: { backgroundColor: colors.teal, borderColor: colors.teal },
   codeRow: {
     flexDirection: 'row',
     alignItems: 'center',

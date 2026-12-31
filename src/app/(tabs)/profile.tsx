@@ -35,7 +35,7 @@ import {
 import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
-import { Badge, Chevron, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Chevron, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { ChoiceRow, Lead, Points } from '@/components/Panels';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -49,7 +49,7 @@ import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/langu
 import { askForLocation, locationAllowed } from '@/location';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
-import { colors, headerGradient, shadow, tones, type } from '@/theme';
+import { colors, headerGradient, radius, shadow, tones, type } from '@/theme';
 import { callWindow, clockOutMissed } from '@/visitRules';
 
 const OFFICE_PHONE = officePhone;
@@ -122,7 +122,7 @@ export default function Profile() {
       <View style={styles.stack}>
         <Tap
           onPress={() => router.navigate('/account')}
-          accessibilityLabel={`${me.name}, ${me.title}. My account`}
+          accessibilityLabel={`${me.name}${restricted ? ', restricted' : ''}. My account`}
           style={styles.who}>
           <View style={styles.ring}>
             <Avatar name={me.name} size={56} />
@@ -134,14 +134,14 @@ export default function Profile() {
             <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
               {me.email}
             </Text>
-            <View style={[styles.role, restricted && { backgroundColor: tones.red.fg }]}>
-              <Text weight="bold" size={type.label} color={colors.white}>
-                {restricted ? 'Restricted' : services[role].short}
-              </Text>
-              <Text weight="medium" size={type.label} color="rgba(255,255,255,0.82)" numberOfLines={1}>
-                {me.title}
-              </Text>
-            </View>
+            {/* The role is on My account, behind this card. Only a restriction is worth a mark here. */}
+            {restricted ? (
+              <View style={[styles.role, { backgroundColor: tones.red.fg }]}>
+                <Text weight="bold" size={type.label} color={colors.white}>
+                  Restricted
+                </Text>
+              </View>
+            ) : null}
           </View>
           <Chevron />
         </Tap>
@@ -725,11 +725,11 @@ function Note({ children }: { children: string }) {
 const styles = StyleSheet.create({
   switches: {
     paddingHorizontal: 15,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 9 },
   switchRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -805,11 +805,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 1,
     paddingVertical: 13,
-    borderRadius: 18,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   count: {
     minWidth: 22,

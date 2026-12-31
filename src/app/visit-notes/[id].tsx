@@ -27,7 +27,7 @@ import {
 import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Badge, FLOAT, SectionLabel } from '@/components/List';
+import { Badge, SectionLabel } from '@/components/List';
 import { Button, FadeIn, Message, Screen, softWhite, StatusTag, Tap, Text } from '@/components/ui';
 import { Avatar, Rise } from '@/components/visit';
 import { MicButton, VoiceSheet } from '@/components/Voice';
@@ -46,7 +46,7 @@ import { noteRule } from '@/data/careConfig';
 import { formatDay, formatRange, type Attachment, type TaskMark, type Visit } from '@/data/mock';
 import { services } from '@/data/services';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, space, tones, type } from '@/theme';
+import { colors, fonts, noOutline, radius, shadow, space, tones, type } from '@/theme';
 
 const NOTE_LIMIT = 800;
 /** How many photos and files one note can carry. */
@@ -140,7 +140,7 @@ function Form({ visit: v }: { visit: Visit }) {
           {v.client}
         </Text>
         <Text size={type.helper} color={softWhite} numberOfLines={1}>
-          {v.daily ? 'Daily log' : formatRange(v)} · {v.service}
+          {v.daily ? 'Daily log' : formatRange(v)}
         </Text>
       </View>
       {status ? <StatusTag label={noteStatusLabel[status]} tone={noteStatusTone[status]} /> : null}
@@ -892,9 +892,9 @@ const styles = StyleSheet.create({
   card: {
     padding: space.card,
     gap: 10,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { letterSpacing: -0.2 },

@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   BellRing,
@@ -28,7 +27,7 @@ import { announcementsFor, type Announcement } from '@/data/messages';
 import { notifyTopics } from '@/data/work';
 import { incidentStatusLabel, incidentStatusTone } from '@/data/incident';
 import { useStore } from '@/store';
-import { colors, type } from '@/theme';
+import { colors, radius, type } from '@/theme';
 
 const CHAT_ICON: Record<ChatId, LucideIcon> = { office: Building2, supervisor: Stethoscope, assistant: Bot };
 
@@ -57,7 +56,9 @@ export default function Communication() {
   } = useStore();
   const [panel, setPanel] = useState<'emergency' | 'alerts' | null>(null);
   const [news, setNews] = useState<Announcement | null>(null);
-  const ways = [notify.push ? 'Push' : null, notify.sms ? (notify.push ? 'text' : 'Text') : null].filter(Boolean).join(' and ');
+  const ways = [notify.push ? 'Push' : null, notify.sms ? (notify.push ? 'text' : 'Text') : null]
+    .filter(Boolean)
+    .join(' and ');
 
   return (
     <Screen
@@ -72,14 +73,6 @@ export default function Communication() {
         accessibilityLabel="Emergency contacts"
         style={styles.urgent}
         pressedStyle={{ opacity: 0.9 }}>
-        <LinearGradient
-          colors={['#E5484D', '#B91C1C']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-        {/* In its own box, so it is drawn over the red and not under it. */}
         <View>
           <Siren size={24} color={colors.white} strokeWidth={2} />
         </View>
@@ -227,13 +220,6 @@ export default function Communication() {
               accessibilityLabel={`Call ${e.name}, ${e.phone}`}
               style={styles.big}
               pressedStyle={{ opacity: 0.9 }}>
-              <LinearGradient
-                colors={['#E5484D', '#B91C1C']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-              />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text weight="bold" size={20} color={colors.white} style={{ letterSpacing: -0.4 }}>
                   {e.name}
@@ -254,12 +240,7 @@ export default function Communication() {
             .map((e) => (
               <ListRow
                 key={e.name}
-                left={
-                  <Badge
-                    icon={Phone}
-                    tone={e.name === 'Office' ? 'teal' : 'blue'}
-                  />
-                }
+                left={<Badge icon={Phone} tone={e.name === 'Office' ? 'teal' : 'blue'} />}
                 title={e.name}
                 line={`${e.line}\n${e.phone}`}
                 label={`Call ${e.name}, ${e.phone}`}
@@ -357,8 +338,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 14,
-    borderRadius: 22,
-    overflow: 'hidden',
+    borderRadius: radius.card,
     backgroundColor: '#C62A2F',
     boxShadow: '0 10px 22px -10px rgba(185,28,28,0.55)',
   },

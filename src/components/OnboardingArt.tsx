@@ -1829,7 +1829,6 @@ function ScheduleScene() {
       <Pine x={252} y={60} h={7} fill="#0E4F4B" />
       <Pine x={260} y={62} h={5} fill="#0E4F4B" />
       <Path d="M130 96 Q170 70 206 78 Q236 84 258 72 Q280 66 296 96 Z" fill="url(#hs-near)" />
-      <Pin id="hs-p2" x={176} y={72} s={0.2} from="#B4F7E0" to="#0B8F73" />
       <Pin id="hs-p1" x={236} y={80} s={0.27} from="#FFD3C2" to={colors.coral} tick />
       <Sparkle x={272} y={66} s={3} color="#FFE2B0" opacity={0.8} />
     </>

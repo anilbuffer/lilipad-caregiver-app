@@ -60,7 +60,7 @@ import {
   Tap,
   Text,
 } from '@/components/ui';
-import { Badge, Chevron, DoneMark, FLOAT, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Chevron, DoneMark, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { Lead, Panel, StepList, StepStrip, TimePill } from '@/components/Panels';
 import { PlanBody } from '@/components/PlanBody';
 import {
@@ -101,7 +101,7 @@ import { askForLocation, locationAllowed } from '@/location';
 import { AddressReveal, useAddressGate } from '@/components/AddressGate';
 import { evvRecord, isConfidential, listAddress, type AddressOverride } from '@/data/confidential';
 import { useStore } from '@/store';
-import { colors, fonts, headerGradient, noOutline, space, tones, type, type Tone } from '@/theme';
+import { colors, fonts, headerGradient, noOutline, radius, shadow, space, tones, type, type Tone } from '@/theme';
 import { agencyRules, callWindow, evvExceptions, taskMarks } from '@/visitRules';
 import { doseAnswered, pendingItems, templateFor, type Pending, type VisitTemplate } from '@/visitTemplate';
 
@@ -324,7 +324,7 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
       {/* Anything about this visit that did not go by the schedule, which the office also sees. */}
       {tab === 'details' && exceptions.length ? (
         <View key="evv" style={styles.pastFlag}>
-          <TriangleAlert size={17} color={tones.amber.fg} strokeWidth={2.2} />
+          <Badge icon={TriangleAlert} tone="amber" />
           <View style={{ flex: 1, gap: 1 }}>
             <Text weight="semibold" size={type.helper} color={colors.text}>
               EVV exception: {exceptions.join(', ').toLowerCase()}
@@ -416,7 +416,7 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
         </SectionLabel>
       ) : null}
       {record ? (
-        <View key="record" style={styles.group}>
+        <Group key="record">
           {/* Skilled care records ADLs, unskilled care records Tasks: one list, set for this client. */}
           {t.groups.length ? (
             <CareCard
@@ -484,13 +484,13 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
           {t.mileage && !v.daily ? (
             <TravelCard key={`travel-${v.id}-${v.travelMinutes ?? 0}`} fold={fold('travel')} visit={v} onSave={save} />
           ) : null}
-        </View>
+        </Group>
       ) : null}
 
       {/* Anything that went wrong has its own row, on every visit. */}
       {record ? <SectionLabel>Something happened?</SectionLabel> : null}
       {record ? (
-        <View key="incident" style={styles.group}>
+        <Group key="incident">
           {v.status === 'scheduled' && !v.daily && !v.clockIn ? (
             <CallOffCard key={`off-${v.id}`} fold={fold('off')} visit={v} now={now} today={today} onSave={save} />
           ) : null}
@@ -501,7 +501,7 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
             hint={info.report?.hint}
             onSave={save}
           />
-        </View>
+        </Group>
       ) : null}
     </Screen>
   );
@@ -813,47 +813,49 @@ function PastNotesCard({
         </View>
       ) : null}
       {!withNotes ? null : (
-        <Section
-          icon={History}
-          tone="purple"
-          title="Past care notes"
-          fold={fold}
-          empty={`${notes.length} notes · last on ${formatDay(notes[0].day)}`}>
-          <Lead
+        <Group>
+          <Section
             icon={History}
             tone="purple"
-            title={`How ${v.client.split(' ')[0]} has been`}
-            line="Read these before you start."
-          />
-          {notes.map((n) => (
-            <View key={n.id} style={styles.past}>
-              <View style={styles.pastTop}>
-                <View style={{ flex: 1, gap: 1 }}>
-                  <Text weight="bold" size={type.body} color={colors.text}>
-                    {formatDay(n.day)}
-                  </Text>
-                  <Text size={type.label} color={colors.secondary}>
-                    {n.hours} · {n.by === me ? 'You' : n.by}
-                  </Text>
+            title="Past care notes"
+            fold={fold}
+            empty={`${notes.length} notes · last on ${formatDay(notes[0].day)}`}>
+            <Lead
+              icon={History}
+              tone="purple"
+              title={`How ${v.client.split(' ')[0]} has been`}
+              line="Read these before you start."
+            />
+            {notes.map((n) => (
+              <View key={n.id} style={styles.past}>
+                <View style={styles.pastTop}>
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text weight="bold" size={type.body} color={colors.text}>
+                      {formatDay(n.day)}
+                    </Text>
+                    <Text size={type.label} color={colors.secondary}>
+                      {n.hours} · {n.by === me ? 'You' : n.by}
+                    </Text>
+                  </View>
                 </View>
+                {n.flag ? (
+                  <View style={styles.pastHeads}>
+                    <TriangleAlert size={14} color={tones.amber.fg} />
+                    <Text weight="semibold" size={type.helper} color={tones.amber.fg} style={{ flex: 1 }}>
+                      {n.flag}
+                    </Text>
+                  </View>
+                ) : null}
+                <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
+                  {n.text}
+                </Text>
               </View>
-              {n.flag ? (
-                <View style={styles.pastHeads}>
-                  <TriangleAlert size={14} color={tones.amber.fg} />
-                  <Text weight="semibold" size={type.helper} color={tones.amber.fg} style={{ flex: 1 }}>
-                    {n.flag}
-                  </Text>
-                </View>
-              ) : null}
-              <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
-                {n.text}
-              </Text>
-            </View>
-          ))}
-          <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
-            Demo: these notes are made up. Past notes cannot be changed here.
-          </Text>
-        </Section>
+            ))}
+            <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
+              Demo: these notes are made up. Past notes cannot be changed here.
+            </Text>
+          </Section>
+        </Group>
       )}
     </>
   );
@@ -901,8 +903,8 @@ function Section({
         style={styles.rowHead}
         pressedStyle={{ backgroundColor: colors.tealRow }}>
         <Badge icon={Icon} tone={tone ?? 'teal'} />
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text weight="semibold" size={13} color={colors.text} numberOfLines={1}>
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight="medium" size={type.cardTitle} color={colors.text} numberOfLines={1}>
             {title}
           </Text>
           <Pop on={summary}>
@@ -915,13 +917,7 @@ function Section({
             </Text>
           </Pop>
         </View>
-        {required && !done ? (
-          <View style={styles.must}>
-            <Text weight="bold" size={10} color={tones.amber.fg} style={styles.caps}>
-              Required
-            </Text>
-          </View>
-        ) : null}
+        {required && !done ? <StatusTag label="Required" tone="amber" /> : null}
         {done ? <DoneMark /> : <Chevron />}
       </Tap>
       {link ? null : (
@@ -2653,11 +2649,11 @@ const styles = StyleSheet.create({
   // When, where and the phone number: one white card with hairlines between the rows.
   facts: {
     paddingHorizontal: 12,
-    borderRadius: 24,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   say: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
   sayLine: { letterSpacing: -0.4, lineHeight: 21 },
@@ -2752,11 +2748,11 @@ const styles = StyleSheet.create({
     minHeight: 64,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.08)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   doseTick: {
     width: 28,
@@ -2803,13 +2799,6 @@ const styles = StyleSheet.create({
   vital: { width: '47%', flexGrow: 1, gap: 4 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   factGate: { paddingTop: 8 },
-  must: {
-    height: 20,
-    paddingHorizontal: 7,
-    borderRadius: 10,
-    justifyContent: 'center',
-    backgroundColor: tones.amber.bg,
-  },
   pickChip: {
     minHeight: 36,
     paddingHorizontal: 10,
@@ -2873,10 +2862,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     padding: 13,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: tones.amber.bg,
-    borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.35)',
   },
   past: {
     gap: 8,
@@ -2900,14 +2887,11 @@ const styles = StyleSheet.create({
   rowHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    minHeight: 74,
-    paddingLeft: 12,
-    paddingRight: 13,
-    paddingVertical: 12,
-    borderRadius: 24,
+    gap: 10,
+    minHeight: 54,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
     backgroundColor: colors.white,
-    boxShadow: FLOAT,
   },
   // The opened part of a row sits in a soft tray, so it reads as belonging to that row.
   rowBody: {

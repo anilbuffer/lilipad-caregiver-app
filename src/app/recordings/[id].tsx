@@ -25,7 +25,7 @@ import { Avatar } from '@/components/visit';
 import { asClock, asLength, dueChoices, teammates, type Line, type Shot, type Suggestion } from '@/data/recordings';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, type } from '@/theme';
+import { colors, fonts, noOutline, radius, shadow, type } from '@/theme';
 
 const everyone = teammates.map((t) => ({ name: t.name, line: t.role }));
 
@@ -610,11 +610,11 @@ const styles = StyleSheet.create({
   card: {
     gap: 10,
     padding: 15,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: '0 1px 2px rgba(11,59,60,0.04), 0 10px 24px -10px rgba(11,59,60,0.10)',
+    boxShadow: shadow.card,
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   search: {

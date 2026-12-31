@@ -1,6 +1,5 @@
 import { useRouter } from 'expo-router';
 import { CircleCheck, ClipboardPen, Hourglass, Plus, TriangleAlert } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -22,7 +21,7 @@ import {
   type Visit,
 } from '@/data/mock';
 import { useStore } from '@/store';
-import { colors, tones, type } from '@/theme';
+import { colors, radius, shadow, tones, type } from '@/theme';
 import { chartingDaysLeft, chartingLine, docsMissing, hoursWorked } from '@/visitRules';
 
 type Tab = 'finish' | 'upcoming' | 'done';
@@ -177,7 +176,7 @@ function VisitGroup({ visits, onOpen }: { visits: Visit[]; onOpen: (id: string) 
             key={v.id}
             left={<DayTile day={WEEKDAYS[v.day.getDay()]} date={v.day.getDate()} tone={v.callOff ? 'grey' : 'teal'} />}
             title={v.client}
-            line={v.daily ? v.service : `${v.service}\n${formatRange(v)}`}
+            line={v.daily ? 'Daily log' : formatRange(v)}
             label={`${v.client}, ${formatDay(v.day)}, ${statusLabel[v.status]}`}
             right={
               v.unscheduled ? (
@@ -196,7 +195,7 @@ function VisitGroup({ visits, onOpen }: { visits: Visit[]; onOpen: (id: string) 
   );
 }
 
-/** The next visit, larger than the rest: who, when, how long until it starts, and the way in. */
+/** The next visit: who, when, how long until it starts, and the way in. The service is in its details. */
 function NextVisit({ visit: v, today, now, onOpen }: { visit: Visit; today: Date; now: number; onOpen: () => void }) {
   const isToday = sameDay(v.day, today);
   const wait = v.start - now;
@@ -204,38 +203,22 @@ function NextVisit({ visit: v, today, now, onOpen }: { visit: Visit; today: Date
   return (
     <Rise order={0}>
       <View style={styles.next}>
-        <LinearGradient
-          colors={['#D2F0E6', '#FFFFFF']}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0.2, y: 1 }}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
         <View style={styles.top}>
-          <Avatar name={v.client} size={50} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+          <Avatar name={v.client} size={42} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="semibold" size={type.label} color={colors.tealDark}>
               Next visit
             </Text>
-            <Text weight="bold" size={16} color={colors.text} style={styles.name} numberOfLines={1}>
+            <Text weight="bold" size={15} color={colors.text} style={styles.name} numberOfLines={1}>
               {v.client}
             </Text>
-            <Text size={type.helper} color={colors.body} numberOfLines={1}>
-              {v.service}
+            <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
+              {day} · {v.daily ? 'Daily log' : formatRange(v)}
             </Text>
           </View>
           {isToday && !v.daily ? (
             <StatusTag label={wait > 0 ? `In ${asHours(wait)}` : 'Time to start'} tone={wait > 0 ? 'teal' : 'amber'} />
           ) : null}
-        </View>
-        <View style={styles.when}>
-          <Text weight="semibold" size={type.body} color={colors.text}>
-            {day}
-          </Text>
-          <View style={styles.whenDot} />
-          <Text weight="medium" size={type.body} color={colors.body}>
-            {formatRange(v)}
-          </Text>
         </View>
         <Button label="Open visit" go onPress={onOpen} />
       </View>
@@ -262,13 +245,10 @@ function ToFinish({
     <Rise order={order}>
       <Panel>
         <View style={styles.top}>
-          <Avatar name={v.client} size={46} />
+          <Avatar name={v.client} size={42} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text weight="bold" size={15} color={colors.text} style={styles.name} numberOfLines={1}>
               {v.client}
-            </Text>
-            <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-              {v.service}
             </Text>
             <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
               {formatDay(v.day)} · {v.daily ? 'Daily log' : formatRange(v)}
@@ -327,24 +307,14 @@ const styles = StyleSheet.create({
   name: { letterSpacing: -0.3 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   next: {
-    gap: 13,
-    padding: 15,
-    borderRadius: 22,
-    overflow: 'hidden',
+    gap: 11,
+    padding: 13,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.16)',
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: shadow.card,
   },
-  when: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 40,
-    paddingHorizontal: 13,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.8)',
-  },
-  whenDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.empty },
   missing: { gap: 9, padding: 13, borderRadius: 16, backgroundColor: '#FFF8E6' },
   missingRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   missingMark: {

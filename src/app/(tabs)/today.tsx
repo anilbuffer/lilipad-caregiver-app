@@ -3,7 +3,6 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import {
   ArrowRight,
-  ArrowUpRight,
   BookOpen,
   GraduationCap,
   TriangleAlert,
@@ -11,7 +10,7 @@ import {
   CalendarX2,
   Check,
   ChevronRight,
-  Circle,
+  ListTodo,
   FilePen,
   HeartHandshake,
   House,
@@ -37,13 +36,13 @@ import {
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, Group, LinkChip, ListRow, MiniBars, SectionLabel, Sheet, TextBadge } from '@/components/List';
+import { Badge, Chevron, GoPill, Group, LinkChip, ListRow, SectionLabel, Sheet, TextBadge } from '@/components/List';
 import { Lead } from '@/components/Panels';
 import { CareArt } from '@/components/Art';
 import { CardArt } from '@/components/OnboardingArt';
 import { SyncPanel } from '@/components/Sync';
-import { isVisitDone as isDone, isVisitProblem as isProblem, TimelineStep as Step } from '@/components/Timeline';
-import { Button, GlassTile, GoChevrons, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
+import { isVisitDone as isDone, isVisitProblem as isProblem } from '@/components/Timeline';
+import { Button, GlassTile, Screen, softWhite, Stats, StatusTag, Tap, Text } from '@/components/ui';
 import {
   asHours,
   asTimer,
@@ -65,9 +64,10 @@ import {
   sameDay,
   startOfWeek,
   statusLabel,
+  statusTone,
   type Visit,
 } from '@/data/mock';
-import { careName, type ServiceLine } from '@/data/services';
+import { type ServiceLine } from '@/data/services';
 import { recordFor } from '@/data/clients';
 import { dashboards } from '@/data/roles';
 import { locationAllowed } from '@/location';
@@ -76,7 +76,7 @@ import { isConfidential } from '@/data/confidential';
 import { courseStatus } from '@/compliance';
 import { useStore } from '@/store';
 import { docsMissing, hoursWorked } from '@/visitRules';
-import { colors, headerGradient, shadow, type } from '@/theme';
+import { colors, headerGradient, radius, shadow, type, type Tone } from '@/theme';
 
 /**
  * Home, kept to what a caregiver needs at a glance: how today stands, the visit happening now (or
@@ -110,7 +110,11 @@ export default function Today() {
     sendCertificate,
     submitDocument,
     selfDirected,
+    online,
+    pendingSync,
   } = useStore();
+  // With nothing waiting to be sent, the sync line is small print at the end of the screen.
+  const synced = online && !pendingSync.length;
   const { myTodos, toggleTodo } = useRecordings();
   // Training that needs the caregiver: credentials that are out of date or running out and not
   // yet sent in, then assigned courses that are not finished. Shown once after signing in.
@@ -168,7 +172,27 @@ export default function Today() {
   const focus = live ?? todayVisits.find((v) => v.status === 'scheduled') ?? nextVisit;
   const next = upcoming.filter((v) => v.id !== focus?.id).slice(0, 2);
   const logsOnly = count > 0 && todayVisits.every((v) => v.daily);
-  const owed = notesToWrite.length + timesToFix.length;
+  const askLocation = locationOff && me.line !== 'IRSS';
+  const owed =
+    notesToWrite.length + timesToFix.length + myTodos.length + (unsigned.length ? 1 : 0) + (askLocation ? 1 : 0);
+  // The visit in the card above is not listed a second time.
+  // Home answers, in order: who am I with, where do I go next, what can I do, what do I owe, what is coming.
+  const others = selfDirected && !focus ? todayVisits : todayVisits.filter((v) => v.id !== focus?.id);
+  const ahead = others.filter((v) => !isDone(v) && !isProblem(v));
+  const earlier = others.filter((v) => isDone(v) || isProblem(v));
+  const visitRow = (v: Visit, line: string) => (
+    <ListRow
+      key={v.id}
+      left={<Avatar name={v.client} size={34} />}
+      title={v.client}
+      line={line}
+      right={
+        v.status === 'scheduled' ? undefined : <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
+      }
+      label={`${v.client}, ${line}, ${statusLabel[v.status]}`}
+      onPress={() => openVisit(v.id)}
+    />
+  );
   // Visits whose records are not finished: a note, care tasks or a clock time is missing.
   const toFinish = visits.filter((v) => docsMissing(v).length).length;
   const hoursToday = hoursWorked(todayVisits, now, today);
@@ -220,8 +244,8 @@ export default function Today() {
       intro={warm}
       art="home"
       hero={hero}>
-      {/* Says nothing while online and synced. */}
-      <SyncPanel />
+      {/* Offline, or with changes still to send, this comes first. */}
+      {synced ? null : <SyncPanel />}
 
       {/* An out-of-date credential stops all work, so it comes before everything else. */}
       {restricted ? (
@@ -241,26 +265,6 @@ export default function Today() {
             </Text>
           </View>
           <ChevronRight size={18} color="#B91C1C" />
-        </Tap>
-      ) : null}
-      {/* Forms waiting for a signature: the reminder stays here, and repeats, until they are signed. */}
-      {unsigned.length ? (
-        <Tap
-          onPress={() => router.navigate('/documents')}
-          accessibilityLabel={`${unsigned.length} ${unsigned.length === 1 ? 'form' : 'forms'} to sign. Open documents`}
-          style={[styles.restricted, { backgroundColor: '#FFFBEB', borderColor: 'rgba(245,158,11,0.45)' }]}>
-          <FilePen size={19} color="#B45309" strokeWidth={2.2} />
-          <View style={{ flex: 1, gap: 1 }}>
-            <Text weight="bold" size={type.body} color="#B45309">
-              {unsigned.length} {unsigned.length === 1 ? 'form' : 'forms'} to sign
-            </Text>
-            <Text size={type.helper} color={colors.body}>
-              {unsigned[0].name}
-              {unsigned.length > 1 ? ` and ${unsigned.length - 1} more` : ''}. You are reminded until{' '}
-              {unsigned.length === 1 ? 'it is' : 'they are'} signed.
-            </Text>
-          </View>
-          <ChevronRight size={18} color="#B45309" />
         </Tap>
       ) : null}
       {stop ? (
@@ -286,35 +290,8 @@ export default function Today() {
         </Tap>
       ) : null}
 
-      {locationOff && me.line !== 'IRSS' ? (
-        <Tap
-          onPress={() => router.navigate('/location')}
-          accessibilityLabel="Location is off. Your state requires it for each visit. Turn it on"
-          style={styles.locationOff}>
-          <MapPinOff size={18} color="#B45309" strokeWidth={2.2} />
-          <View style={{ flex: 1, gap: 1 }}>
-            <Text weight="semibold" size={type.body} color="#92400E">
-              Location is off
-            </Text>
-            <Text size={type.helper} color={colors.body}>
-              Your state requires it to record each visit. Tap to turn it on.
-            </Text>
-          </View>
-          <ChevronRight size={18} color="#B45309" />
-        </Tap>
-      ) : null}
-
       {/* No schedule for a self-directed client: this card stands in for "up next", and stays under
           the visit while one is going on, without its start button. */}
-      {selfDirected && focus ? (
-        <SelfDirectedCard
-          during
-          visits={visits}
-          hoursWeek={hoursWeek}
-          onStart={() => router.navigate('/unscheduled')}
-          onClient={(name) => router.navigate({ pathname: '/client/[name]', params: { name } })}
-        />
-      ) : null}
       {selfDirected && !focus ? (
         <SelfDirectedCard
           visits={visits}
@@ -341,6 +318,28 @@ export default function Today() {
           </Text>
         </View>
       )}
+
+      {selfDirected && focus ? (
+        <SelfDirectedCard
+          during
+          visits={visits}
+          hoursWeek={hoursWeek}
+          onStart={() => router.navigate('/unscheduled')}
+          onClient={(name) => router.navigate({ pathname: '/client/[name]', params: { name } })}
+        />
+      ) : null}
+
+      {/* Where to go after this one, straight under the visit it follows. */}
+      {ahead.length ? (
+        <Group>
+          {ahead.map((v, i) =>
+            visitRow(
+              v,
+              v.daily ? 'Daily log for today' : `${live && i === 0 ? 'Next' : 'Later today'} · ${formatRange(v)}`,
+            ),
+          )}
+        </Group>
+      ) : null}
 
       {/* Home is built for the kind of caregiver signed in: this says which, and what comes first. */}
       <KindCard
@@ -389,46 +388,62 @@ export default function Today() {
         </>
       ) : null}
 
-      <WeekCard visits={thisWeek} today={today} now={now} onOpen={() => router.navigate('/schedule')} />
-
+      {/* Everything that is waiting for the caregiver, in one list, the most pressing first. */}
       {owed ? (
         <>
-          <SectionLabel>To do</SectionLabel>
+          <SectionLabel>{`To do · ${owed}`}</SectionLabel>
           <Group>
-            {notesToWrite.length ? (
-              <ListRow
-                left={<Badge icon={NotebookPen} tone="amber" />}
-                title={`${notesToWrite.length} care ${notesToWrite.length === 1 ? 'note' : 'notes'} to write`}
-                line={`Oldest is from ${formatDay(notesToWrite[0].day)}`}
-                onPress={() => router.navigate('/notes')}
+            {askLocation ? (
+              <Mini
+                icon={MapPinOff}
+                tone="red"
+                title="Turn on location"
+                value="Required"
+                label="Location is off. Your state requires it for each visit. Turn it on"
+                onPress={() => router.navigate('/location')}
               />
             ) : null}
             {timesToFix.length ? (
-              <ListRow
-                left={<Badge icon={Clock} tone="red" />}
-                title={`${timesToFix.length} clock ${timesToFix.length === 1 ? 'time' : 'times'} to fix`}
-                line={`${statusLabel[timesToFix[0].status]} · ${formatDay(timesToFix[0].day)}`}
+              <Mini
+                icon={Clock}
+                tone="red"
+                title={`Fix ${timesToFix.length} clock ${timesToFix.length === 1 ? 'time' : 'times'}`}
+                value={formatDay(timesToFix[0].day)}
+                label={`${timesToFix.length} clock ${timesToFix.length === 1 ? 'time' : 'times'} to fix. ${statusLabel[timesToFix[0].status]}, ${formatDay(timesToFix[0].day)}`}
                 onPress={() => router.navigate('/time-corrections')}
               />
             ) : null}
-          </Group>
-        </>
-      ) : null}
-
-      {/* To-dos a teammate gave me from a recording. Tapping one marks it done. */}
-      {myTodos.length ? (
-        <>
-          <SectionLabel right={<LinkChip label="Recordings" onPress={() => router.navigate('/recordings')} />}>
-            My to-dos
-          </SectionLabel>
-          <Group>
+            {notesToWrite.length ? (
+              <Mini
+                icon={NotebookPen}
+                tone="purple"
+                title={`Write ${notesToWrite.length} care ${notesToWrite.length === 1 ? 'note' : 'notes'}`}
+                value={formatDay(notesToWrite[0].day)}
+                label={`${notesToWrite.length} care ${notesToWrite.length === 1 ? 'note' : 'notes'} to write. Oldest is from ${formatDay(notesToWrite[0].day)}`}
+                onPress={() => router.navigate('/notes')}
+              />
+            ) : null}
+            {/* Forms waiting for a signature stay here until they are signed. */}
+            {unsigned.length ? (
+              <Mini
+                icon={FilePen}
+                tone="amber"
+                title={`Sign ${unsigned.length} ${unsigned.length === 1 ? 'form' : 'forms'}`}
+                value={`By ${formatShortDay(unsigned[0].date)}`}
+                label={`${unsigned.length} ${unsigned.length === 1 ? 'form' : 'forms'} to sign. Open documents`}
+                onPress={() => router.navigate('/documents')}
+              />
+            ) : null}
+            {/* To-dos a teammate gave me from a recording. Tapping one marks it done. */}
             {myTodos.map((t) => (
-              <ListRow
+              <Mini
                 key={t.id}
-                left={<Circle size={22} color={colors.empty} />}
+                icon={ListTodo}
+                tone="teal"
                 title={t.task}
-                line={`Due ${t.due} · from ${t.from}`}
-                label={`${t.task}. Mark as done`}
+                value={t.due}
+                tick
+                label={`${t.task}. Due ${t.due}, from ${t.from}. Mark as done`}
                 onPress={() => toggleTodo(t.id)}
               />
             ))}
@@ -436,19 +451,7 @@ export default function Today() {
         </>
       ) : null}
 
-      {count ? (
-        <>
-          <SectionLabel>{logsOnly ? 'Today' : 'Today’s visits'}</SectionLabel>
-          {/* Today in order, as a timeline: the time, a mark on the rail, and the visit. */}
-          <View>
-            {todayVisits.map((v, i) => (
-              <Step key={v.id} visit={v} last={i === count - 1} onOpen={() => openVisit(v.id)} />
-            ))}
-          </View>
-        </>
-      ) : null}
-
-      {next.length ? (
+      {next.length || openVisits.length ? (
         <>
           <SectionLabel right={<LinkChip label="Full schedule" onPress={() => router.navigate('/schedule')} />}>
             Coming up
@@ -457,33 +460,35 @@ export default function Today() {
             {next.map((v) => (
               <ListRow
                 key={v.id}
-                left={
-                  <TextBadge top={formatShortDay(v.day).split(' ')[1]} bottom={formatShortDay(v.day).split(' ')[0]} />
-                }
+                left={<TextBadge top={String(v.day.getDate())} bottom={formatDay(v.day).split(',')[0]} />}
                 title={v.client}
-                line={`${formatRange(v)} · ${careName(v.service)}`}
+                line={v.daily ? 'Daily log' : formatRange(v)}
+                label={`${v.client}, ${formatDay(v.day)}, ${formatRange(v)}`}
                 onPress={() => openVisit(v.id)}
               />
             ))}
+            {openVisits.length ? (
+              <Mini
+                icon={Sparkles}
+                tone="purple"
+                title={`${openVisits.length} open ${openVisits.length === 1 ? 'visit' : 'visits'} to look at`}
+                onPress={() => router.navigate({ pathname: '/schedule', params: { open: String(Date.now()) } })}
+              />
+            ) : null}
           </Group>
         </>
       ) : null}
 
-      {openVisits.length ? (
-        <Group>
-          <ListRow
-            left={<Badge icon={Sparkles} tone="teal" />}
-            title={`${openVisits.length} open ${openVisits.length === 1 ? 'visit' : 'visits'} to pick up`}
-            line="See them on the Schedule tab"
-            right={
-              <MiniBars
-                values={[1, 2, 3, 4, 5].map((n) => openVisits.filter((o) => sameDay(o.day, addDays(today, n))).length)}
-              />
-            }
-            onPress={() => router.navigate('/schedule')}
-          />
-        </Group>
+      <WeekCard visits={thisWeek} today={today} now={now} onOpen={() => router.navigate('/schedule')} />
+
+      {earlier.length ? (
+        <>
+          <SectionLabel>Earlier today</SectionLabel>
+          <Group>{earlier.map((v) => visitRow(v, formatRange(v)))}</Group>
+        </>
       ) : null}
+
+      {synced ? <SyncPanel /> : null}
       {/* After signing in: the training that needs doing. Each row opens that one item. */}
       <Sheet
         open={remind}
@@ -614,7 +619,11 @@ function NowCard({
 
   // How the visit stands, in two or three words.
   const status = v.daily
-    ? 'Daily log'
+    ? live
+      ? 'Log is open'
+      : isToday
+        ? 'Ready to fill in'
+        : formatDay(v.day)
     : live
       ? left > 0
         ? `${asHours(left)} left`
@@ -628,50 +637,92 @@ function NowCard({
   const go = (pathname: '/clock-in/[id]' | '/clock-out/[id]') => router.navigate({ pathname, params: { id: v.id } });
   const canStart = isToday && !v.clockIn && !v.daily;
 
-  return (
-    <View>
-      <View style={[styles.now, live && styles.nowLive]}>
-        {/* Soft rings in the top right corner, behind everything. */}
-        <View style={[styles.ring, styles.ringBig]} pointerEvents="none" />
-        <View style={[styles.ring, styles.ringMid]} pointerEvents="none" />
-        <View style={[styles.ring, styles.ringSmall]} pointerEvents="none" />
+  // The visit going on now is the dark card, as on the Schedule tab; the next one is white.
+  const ink = live
+    ? { strong: colors.white, soft: softWhite, mark: colors.mint }
+    : { strong: colors.header, soft: colors.secondary, mark: colors.tealDark };
 
-        {/* Who it is. Tapping here opens the visit; Maps and Call sit beside it. */}
-        <View style={styles.head}>
-          <Tap onPress={onOpen} accessibilityLabel={`Open visit with ${v.client}`} style={styles.who}>
-            <Avatar name={v.client} size={44} />
-            <View style={{ flex: 1, gap: 1 }}>
-              <View style={styles.overline}>
-                {live ? <LiveDot color={colors.teal} /> : null}
-                <Text weight="semibold" size={10} color={colors.tealDark} style={styles.caps} numberOfLines={1}>
-                  {live ? 'Happening now' : 'Up next'}
+  return (
+    <View style={[styles.now, live && styles.nowLive]}>
+      {live ? <LinearGradient {...headerGradient} style={StyleSheet.absoluteFill} pointerEvents="none" /> : null}
+      {live ? (
+        <View style={[StyleSheet.absoluteFill, { opacity: 0.5 }]} pointerEvents="none">
+          <CardArt />
+        </View>
+      ) : null}
+
+      {/* Who it is. Tapping here opens the visit; Maps and Call sit beside it. */}
+      <View style={styles.head}>
+        <Tap onPress={onOpen} accessibilityLabel={`Open visit with ${v.client}`} style={styles.who}>
+          <Avatar name={v.client} size={40} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text
+              weight="bold"
+              size={16}
+              color={ink.strong}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
+              style={styles.name}>
+              {v.client}
+            </Text>
+            {/* How it stands and when, in one line. The service is on the visit itself. */}
+            <View style={styles.overline}>
+              {live ? <LiveDot color={live && left <= 0 && !v.daily ? '#FFC56E' : colors.mint} /> : null}
+              <Text size={type.helper} color={ink.soft} numberOfLines={1} style={{ flex: 1 }}>
+                <Text weight="bold" size={type.helper} color={live && left <= 0 && !v.daily ? '#FFC56E' : ink.mark}>
+                  {status}
                 </Text>
-              </View>
-              <Text
-                weight="bold"
-                size={16}
-                color={colors.text}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.82}
-                style={styles.name}>
-                {v.client}
+                {v.daily ? '' : ` · ${live ? `until ${formatTime(v.end)}` : formatTime(v.start)}`}
               </Text>
             </View>
-          </Tap>
-          {/* A confidential address is only shown on the visit itself, where looking at it is recorded. */}
-          <Round
-            icon={Navigation}
-            label="Open in Maps"
-            onPress={() => (isConfidential(v.client) ? onOpen() : openInMaps(v.address))}
-          />
-          {v.phone ? <Round icon={Phone} label={`Call ${v.client}`} onPress={() => callNumber(v.phone!)} /> : null}
-        </View>
+          </View>
+        </Tap>
+        {/* A confidential address is only shown on the visit itself, where looking at it is recorded. */}
+        <Round
+          dark={live}
+          icon={Navigation}
+          label="Open in Maps"
+          onPress={() => (isConfidential(v.client) ? onOpen() : openInMaps(v.address))}
+        />
+        {v.phone ? (
+          <Round dark={live} icon={Phone} label={`Call ${v.client}`} onPress={() => callNumber(v.phone!)} />
+        ) : null}
+      </View>
 
-        {/* When, and how it stands. */}
-        <View style={styles.facts}>
-          <Fact icon={Clock} text={v.daily ? 'All day' : formatRange(v)} />
-          <Fact icon={Hourglass} text={status} strong={live} />
+      {live && !v.daily ? (
+        <View style={[styles.track, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
+          <View style={[styles.trackFill, { width: `${Math.round(share * 100)}%`, backgroundColor: colors.mint }]} />
+        </View>
+      ) : null}
+
+      {/* Two buttons of the same height: the quiet one, then the main one. */}
+      {live ? (
+        <View style={styles.actions}>
+          <Tap
+            onPress={onOpen}
+            accessibilityLabel={v.daily ? 'Open daily log' : 'Details'}
+            style={[styles.onDark, styles.side]}
+            pressedStyle={{ backgroundColor: 'rgba(255,255,255,0.24)' }}>
+            <Text weight="bold" size={type.cardTitle} color={colors.white}>
+              {v.daily ? 'Open daily log' : 'Details'}
+            </Text>
+          </Tap>
+          {v.daily ? null : (
+            <Tap
+              onPress={() => go('/clock-out/[id]')}
+              accessibilityLabel="Clock out"
+              style={[styles.onDark, styles.main, { backgroundColor: colors.mint, borderColor: colors.mint }]}
+              pressedStyle={{ backgroundColor: '#8BEBCB' }}>
+              <LogOut size={17} color={colors.header} strokeWidth={2.3} />
+              <Text weight="bold" size={type.cardTitle} color={colors.header}>
+                Clock out
+              </Text>
+            </Tap>
+          )}
+        </View>
+      ) : (
+        <View style={styles.actions}>
           {canStart ? (
             <Tap
               onPress={() =>
@@ -682,48 +733,26 @@ function NowCard({
                 )
               }
               accessibilityLabel={traveling ? 'Stop travel time' : 'Start travel time for this visit'}
-              hitSlop={8}
-              style={[styles.travel, traveling && { backgroundColor: colors.header }]}>
+              style={[styles.travel, styles.side, traveling && { backgroundColor: colors.tealSoft }]}
+              pressedStyle={{ backgroundColor: '#D5EFE7' }}>
               {traveling ? (
-                <Square size={12} color={colors.white} strokeWidth={2.4} />
+                <Square size={14} color={colors.tealDark} strokeWidth={2.4} />
               ) : (
-                <Car size={14} color={colors.tealDark} strokeWidth={2.2} />
+                <Car size={17} color={colors.tealDark} strokeWidth={2.2} />
               )}
-              <Text weight="semibold" size={type.label} color={traveling ? colors.white : colors.tealDark}>
+              <Text weight="bold" size={type.cardTitle} color={colors.tealDark}>
                 {traveling ? asTimer(v.travelStartedAt!, at) : 'Travel'}
               </Text>
             </Tap>
           ) : null}
+          <Button
+            label={canStart ? 'Start visit' : v.daily ? 'Open daily log' : 'View visit'}
+            iconAfter={ArrowRight}
+            style={styles.main}
+            onPress={canStart ? () => go('/clock-in/[id]') : onOpen}
+          />
         </View>
-
-        {live ? (
-          <View style={styles.track}>
-            <View style={[styles.trackFill, { width: `${Math.round(share * 100)}%` }]} />
-          </View>
-        ) : null}
-
-        {/* Two buttons of the same height: the quiet one, then the main one. */}
-        <View style={styles.actions}>
-          {live || canStart ? <Button label="Details" kind="soft" style={styles.side} onPress={onOpen} /> : null}
-          {live ? (
-            <Button label="Clock out" icon={Square} style={styles.main} onPress={() => go('/clock-out/[id]')} />
-          ) : canStart ? (
-            <Button
-              label="Start visit"
-              iconAfter={ArrowRight}
-              style={styles.main}
-              onPress={() => go('/clock-in/[id]')}
-            />
-          ) : (
-            <Button
-              label={v.daily ? 'Open daily log' : 'View visit'}
-              iconAfter={ArrowRight}
-              style={styles.main}
-              onPress={onOpen}
-            />
-          )}
-        </View>
-      </View>
+      )}
     </View>
   );
 }
@@ -753,6 +782,17 @@ function SelfDirectedCard({
   const allowed = parseInt(recordFor(from.client).authorization.hours, 10) || 0;
   const used = Math.round(hoursWeek * 10) / 10;
   const share = allowed ? Math.min(1, used / allowed) : 0;
+  // While a visit is going on, only the week's hours matter: one row.
+  if (during)
+    return allowed ? (
+      <ListRow
+        left={<Badge icon={Hourglass} tone="teal" />}
+        title={`${used} of ${allowed} hours used this week`}
+        line={`${Math.max(0, Math.round((allowed - used) * 10) / 10)} hours left for ${first}`}
+        label={`${used} of ${allowed} authorized hours used this week. Open ${from.client}’s record`}
+        onPress={() => onClient(from.client)}
+      />
+    ) : null;
   return (
     <View style={styles.now}>
       <View style={[styles.ring, styles.ringBig]} pointerEvents="none" />
@@ -760,21 +800,17 @@ function SelfDirectedCard({
       <Tap onPress={() => onClient(from.client)} accessibilityLabel={`Open ${from.client}’s record`} style={styles.who}>
         <Avatar name={from.client} size={44} />
         <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="semibold" size={10} color={colors.tealDark} style={styles.caps} numberOfLines={1}>
+          <Text weight="semibold" size={type.label} color={colors.tealDark} style={styles.caps} numberOfLines={1}>
             Self-directed · no set schedule
           </Text>
           <Text weight="bold" size={16} color={colors.text} numberOfLines={1} style={styles.name}>
             {from.client}
           </Text>
-          <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-            {from.service}
-          </Text>
         </View>
         <ChevronRight size={18} color={colors.tealDark} />
       </Tap>
-      <Text size={type.helper} color={colors.body} style={{ lineHeight: 17 }}>
-        {first} directs their own care and tells you when to come. Start the visit when you arrive; you clock in and out
-        the same way.
+      <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
+        {first} directs their own care and tells you when to come. Start the visit when you arrive.
       </Text>
       {allowed ? (
         <View style={{ gap: 5 }}>
@@ -789,7 +825,7 @@ function SelfDirectedCard({
           </Text>
         </View>
       ) : null}
-      {during ? null : <Button label="Start a visit" icon={Play} onPress={onStart} />}
+      <Button label="Start a visit" icon={Play} onPress={onStart} />
     </View>
   );
 }
@@ -803,76 +839,94 @@ const kindIcon: Record<ServiceLine, LucideIcon> = {
   IRSS: House,
 };
 
+/** The one word on the role card's button, for each place it leads to. */
+const GO_WORD = { visit: 'Open', nurse: 'Message', plan: 'See plan', start: 'Start' } as const;
+
 /**
- * Which kind of caregiver this Home is built for: a white floating card like the others, with the
- * role in a pastel badge, what the dashboard is built around as three ticked tiles, and the one
- * shortcut that fits the role as a soft strip along the bottom.
+ * Which kind of caregiver this Home is built for, in one row: the role, what the work is built
+ * around, and the one shortcut that fits the role.
  */
 function KindCard({ line, onGo }: { line: ServiceLine; onGo: () => void }) {
   const d = dashboards[line];
-  const [title, sub] = d.kind.split(' · ');
   return (
-    <View style={styles.kind}>
-      <View style={[styles.ring, styles.ringMid]} pointerEvents="none" />
-      <View style={[styles.ring, styles.ringSmall]} pointerEvents="none" />
-      <View style={styles.kindHead}>
-        <Badge icon={kindIcon[line]} tone="teal" />
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="semibold" size={10} color={colors.tealDark} style={styles.caps} numberOfLines={1}>
-            Your dashboard
-          </Text>
-          <Text weight="bold" size={15} color={colors.text} numberOfLines={1} style={styles.name}>
-            {title}
-          </Text>
-        </View>
-        {sub ? (
-          <View style={styles.kindTag}>
-            <Text weight="semibold" size={type.label} color={colors.tealDark} numberOfLines={1}>
-              {sub.charAt(0).toUpperCase() + sub.slice(1)}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-      <Text size={type.helper} color={colors.secondary} style={{ lineHeight: 17 }}>
-        {d.line}
-      </Text>
-      <View style={styles.kindRow}>
-        {d.focus.map((f) => (
-          <View key={f} style={styles.kindTile}>
-            <View style={styles.kindTick}>
-              <Check size={10} color={colors.white} strokeWidth={3.4} />
-            </View>
-            <Text weight="medium" size={type.label} color={colors.text} style={styles.kindTileText}>
-              {f}
-            </Text>
-          </View>
-        ))}
-      </View>
-      <Tap
-        onPress={onGo}
-        accessibilityRole="link"
-        accessibilityLabel={d.action.label}
-        style={styles.kindGo}
-        pressedStyle={{ backgroundColor: '#D5EFE7' }}>
-        <Text weight="semibold" size={type.body} color={colors.tealDark} style={{ flex: 1 }}>
-          {d.action.label}
+    <Tap
+      onPress={onGo}
+      accessibilityLabel={`${d.kind.replace(' · ', ', ')}. ${d.focus.join(', ')}. ${d.action.label}`}
+      style={styles.kind}
+      pressedStyle={{ backgroundColor: colors.tealRow }}>
+      <Badge icon={kindIcon[line]} tone="teal" />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text weight="semibold" size={type.cardTitle} color={colors.text} numberOfLines={1}>
+          {d.kind.split(' · ')[0]}
         </Text>
-        <GoChevrons color={colors.tealDark} size={15} />
-      </Tap>
-    </View>
+        <Text size={type.label} color={colors.secondary} numberOfLines={1}>
+          {d.focus.join(' · ')}
+        </Text>
+      </View>
+      <GoPill label={GO_WORD[d.action.to]} />
+    </Tap>
+  );
+}
+
+/** A one-line row in a Group: what to do, and when or why on the right. `tick` ends in a ring to mark it done. */
+function Mini({
+  icon,
+  tone,
+  title,
+  value,
+  tick,
+  label,
+  onPress,
+}: {
+  icon: LucideIcon;
+  tone: Tone;
+  title: string;
+  value?: string;
+  tick?: boolean;
+  label?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Tap
+      onPress={onPress}
+      hitSlop={0}
+      accessibilityLabel={label ?? title}
+      style={styles.mini}
+      pressedStyle={{ backgroundColor: colors.tealRow }}>
+      <Badge icon={icon} tone={tone} />
+      <Text weight="medium" size={type.cardTitle} color={colors.text} style={{ flex: 1 }} numberOfLines={tick ? 2 : 1}>
+        {title}
+      </Text>
+      {value ? (
+        <Text size={type.helper} color={tone === 'red' ? '#B91C1C' : colors.secondary}>
+          {value}
+        </Text>
+      ) : null}
+      {tick ? <View style={styles.miniRing} /> : <Chevron />}
+    </Tap>
   );
 }
 
 /** A small round icon button at the top of the card. */
-function Round({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+function Round({
+  icon: Icon,
+  label,
+  dark,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  dark?: boolean;
+  onPress: () => void;
+}) {
   return (
     <Tap
       onPress={onPress}
       accessibilityLabel={label}
       hitSlop={6}
-      style={styles.round}
-      pressedStyle={{ backgroundColor: '#D5EFE7' }}>
-      <Icon size={17} color={colors.tealDark} strokeWidth={2.2} />
+      style={[styles.round, dark && styles.roundDark]}
+      pressedStyle={{ backgroundColor: dark ? 'rgba(255,255,255,0.28)' : '#D5EFE7' }}>
+      <Icon size={17} color={dark ? colors.white : colors.tealDark} strokeWidth={2.2} />
     </Tap>
   );
 }
@@ -943,32 +997,18 @@ function WeekCard({ visits, today, now, onOpen }: { visits: Visit[]; today: Date
         <CardArt />
       </View>
 
-      {/* What this card is, the dates it covers, and a cue that it opens the schedule. */}
-      <View style={styles.weekHead}>
-        <Text weight="bold" size={12} color={colors.mint} style={styles.caps}>
-          This week
-        </Text>
-        <Text weight="medium" size={type.label} color={softWhite} style={{ flex: 1 }}>
-          {range}
-        </Text>
-        <View style={styles.weekGo}>
-          <ArrowUpRight size={14} color={colors.white} strokeWidth={2.3} />
-        </View>
-      </View>
-
       <View style={styles.weekBody}>
-        {/* The headline number, then the two facts behind it. */}
-        <View style={{ flex: 1 }}>
-          <View style={styles.weekFigure}>
-            <Text weight="bold" size={22} color={colors.white} style={styles.weekNumber}>
-              {percent}
+        {/* What this card is, the headline number, then the facts behind it. */}
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text weight="semibold" size={type.label} color={softWhite} numberOfLines={1}>
+            <Text weight="bold" size={type.label} color={colors.mint}>
+              This week
             </Text>
-            <Text weight="semibold" size={13} color={colors.mint}>
-              %
-            </Text>
-          </View>
-          <Text weight="semibold" size={type.helper} color={colors.white} numberOfLines={1}>
-            {finished} of {due.length} visits done
+            {'  '}
+            {range}
+          </Text>
+          <Text weight="bold" size={type.cardTitle} color={colors.white} numberOfLines={1}>
+            {finished} of {due.length} visits done · {percent}%
           </Text>
           <Text weight="medium" size={type.label} color={softWhite} numberOfLines={1}>
             {doneHours}h of {allHours}h worked
@@ -983,14 +1023,17 @@ function WeekCard({ visits, today, now, onOpen }: { visits: Visit[]; today: Date
                 <View
                   style={[
                     styles.bar,
-                    { height: d.state === 'none' ? 5 : Math.max(10, Math.round((d.hours / most) * 46)) },
+                    { height: d.state === 'none' ? 5 : Math.max(8, Math.round((d.hours / most) * 28)) },
                     d.state === 'done' && { backgroundColor: colors.mint },
                     d.state === 'problem' && { backgroundColor: '#FFC56E' },
                     d.state === 'todo' && d.isToday && { backgroundColor: colors.white },
                   ]}
                 />
               </View>
-              <Text weight={d.isToday ? 'bold' : 'medium'} size={10.5} color={d.isToday ? colors.white : softWhite}>
+              <Text
+                weight={d.isToday ? 'bold' : 'medium'}
+                size={type.label}
+                color={d.isToday ? colors.white : softWhite}>
                 {d.letter}
               </Text>
             </View>
@@ -1027,9 +1070,9 @@ function Quick({
       style={[styles.quickItem, off && { opacity: 0.6 }]}
       pressedStyle={{ backgroundColor: colors.tealSoft }}>
       <View style={[styles.quickIcon, { backgroundColor: off ? colors.fill : warn ? '#FFFBEB' : colors.tealSoft }]}>
-        <Icon size={15} color={tint} strokeWidth={2.2} />
+        <Icon size={16} color={tint} strokeWidth={2.1} />
       </View>
-      <View style={{ flex: 1 }}>
+      <View style={styles.quickText}>
         <Text weight="semibold" size={type.helper} color={off ? colors.secondary : colors.text} numberOfLines={1}>
           {label}
         </Text>
@@ -1042,87 +1085,49 @@ function Quick({
 }
 
 const styles = StyleSheet.create({
-  quick: { flexDirection: 'row', gap: 6 },
+  quick: { flexDirection: 'row', gap: 8 },
   quickItem: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    minHeight: 46,
-    paddingVertical: 7,
-    paddingHorizontal: 6,
+    gap: 6,
+    minHeight: 50,
+    paddingLeft: 7,
+    paddingRight: 3,
     borderRadius: 16,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: '0 8px 22px rgba(11,59,60,0.07)',
+    boxShadow: shadow.card,
   },
-  quickIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  quickIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  quickText: { flex: 1 },
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
   tiles: { marginTop: 14 },
   kind: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
-    padding: 13,
-    borderRadius: 22,
+    minHeight: 54,
+    paddingLeft: 13,
+    paddingRight: 10,
+    paddingVertical: 8,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: shadow.card,
-    overflow: 'hidden',
   },
-  kindHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  kindTag: {
-    height: 24,
-    maxWidth: 150,
-    paddingHorizontal: 9,
-    borderRadius: 12,
-    justifyContent: 'center',
-    backgroundColor: colors.tealSoft,
-  },
-  kindRow: { flexDirection: 'row', gap: 6 },
-  kindTile: {
-    flex: 1,
-    gap: 5,
-    padding: 8,
-    borderRadius: 14,
-    backgroundColor: colors.fill,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  kindTick: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: colors.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kindTileText: { lineHeight: 14 },
-  kindGo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 42,
-    paddingHorizontal: 13,
-    borderRadius: 14,
-    backgroundColor: '#DDF3EC',
-  },
-  locationOff: {
+  mini: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 12,
-    borderRadius: 18,
-    backgroundColor: '#FFFBEB',
-    borderWidth: 1,
-    borderColor: 'rgba(217,119,6,0.4)',
+    minHeight: 46,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    backgroundColor: colors.white,
   },
+  miniRing: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#C3CFCD' },
   restricted: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1136,7 +1141,7 @@ const styles = StyleSheet.create({
 
   now: {
     backgroundColor: colors.white,
-    borderRadius: 26,
+    borderRadius: 24,
     padding: 13,
     gap: 11,
     borderWidth: 1.5,
@@ -1144,7 +1149,17 @@ const styles = StyleSheet.create({
     boxShadow: shadow.lift,
     overflow: 'hidden',
   },
-  nowLive: { borderColor: 'rgba(14,163,131,0.55)' },
+  nowLive: { borderColor: 'transparent', boxShadow: '0 18px 34px -14px rgba(11,59,60,0.6)' },
+  onDark: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.26)',
+  },
   ring: {
     position: 'absolute',
     borderWidth: 1,
@@ -1169,54 +1184,46 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(14,163,131,0.22)',
     boxShadow: '0 4px 10px -4px rgba(11,59,60,0.18)',
   },
+  roundDark: {
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'rgba(255,255,255,0.24)',
+    boxShadow: 'none',
+  },
   facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   travel: {
-    height: 28,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 9,
-    borderRadius: 14,
-    backgroundColor: colors.tealSoft,
+    justifyContent: 'center',
+    gap: 7,
+    borderRadius: 24,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.3)',
   },
   rest: { alignItems: 'center', gap: 6, paddingVertical: 26 },
-  track: { height: 5, borderRadius: 3, backgroundColor: colors.tealSoft, overflow: 'hidden' },
-  trackFill: { height: 5, borderRadius: 3, backgroundColor: colors.teal },
+  track: { height: 4, borderRadius: 3, backgroundColor: colors.tealSoft, overflow: 'hidden' },
+  trackFill: { height: 4, borderRadius: 3, backgroundColor: colors.teal },
   actions: { flexDirection: 'row', gap: 8 },
   side: { flex: 1, minHeight: 44 },
-  main: { flex: 1.25, minHeight: 44 },
+  main: { flex: 1.4, minHeight: 44 },
 
   week: {
     gap: 8,
     backgroundColor: colors.header,
-    borderRadius: 26,
-    paddingHorizontal: 15,
-    paddingTop: 12,
-    paddingBottom: 13,
+    borderRadius: 20,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(94,224,181,0.22)',
     boxShadow: shadow.dark,
   },
   weekFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  weekHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  weekGo: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  weekBody: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  weekFigure: { flexDirection: 'row', alignItems: 'baseline', gap: 2, marginBottom: 2 },
-  weekNumber: { letterSpacing: -1.4, lineHeight: 34, fontVariant: ['tabular-nums'] },
+  weekBody: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  barCol: { alignItems: 'center', gap: 5, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 5, borderRadius: 11 },
+  barCol: { alignItems: 'center', gap: 3, paddingHorizontal: 4, paddingTop: 5, paddingBottom: 3, borderRadius: 11 },
   barColToday: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  barSlot: { height: 46, justifyContent: 'flex-end' },
+  barSlot: { height: 28, justifyContent: 'flex-end' },
   bar: { width: 9, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.18)' },
 });

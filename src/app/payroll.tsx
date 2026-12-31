@@ -20,7 +20,7 @@ import {
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { DayTile, Empty, Lead, NoteBox, Panel, PickChips } from '@/components/Panels';
 import { GlassTabs } from '@/components/Tabs';
 import { Button, Glass, Screen, softWhite, StatusTag, Tap, Text, Swap } from '@/components/ui';
@@ -38,7 +38,7 @@ import {
   type PayStub,
 } from '@/data/work';
 import { useStore } from '@/store';
-import { colors, tones, type, type Tone } from '@/theme';
+import { colors, radius, shadow, tones, type, type Tone } from '@/theme';
 
 const period = (p: PayStub) => `${formatShortDay(p.from)} – ${formatShortDay(p.to)}`;
 const amount = (n: number, unit: 'hour' | 'day') => {
@@ -172,7 +172,7 @@ export default function Payroll() {
                   key={p.id}
                   left={<Badge icon={Banknote} tone="green" />}
                   title={period(p)}
-                  line={`${amount(p.units, p.unit)}\nPaid ${formatShortDay(p.payDay)}`}
+                  line={`${amount(p.units, p.unit)} · Paid ${formatShortDay(p.payDay)}`}
                   right={
                     <Text weight="semibold" size={type.body} color={colors.text} style={styles.number}>
                       {formatMoney(p.net)}
@@ -835,11 +835,11 @@ const styles = StyleSheet.create({
   card: {
     padding: 15,
     gap: 14,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   net: { letterSpacing: -1, lineHeight: 36, fontVariant: ['tabular-nums'] },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },

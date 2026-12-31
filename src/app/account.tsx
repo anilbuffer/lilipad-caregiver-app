@@ -75,9 +75,17 @@ export default function Account() {
       <Text weight="bold" size={17} color={colors.white} style={{ letterSpacing: -0.3 }}>
         {me.name}
       </Text>
-      <Text size={type.helper} color="rgba(255,255,255,0.78)">
-        {me.title} · {job.id}
-      </Text>
+      {/* The service and the job title; the service is left out when the title already starts with it. */}
+      <View style={styles.role}>
+        {me.title.startsWith(info.short) ? null : (
+          <Text weight="bold" size={type.helper} color={colors.mint}>
+            {info.short}
+          </Text>
+        )}
+        <Text weight="semibold" size={type.helper} color={colors.white} numberOfLines={1}>
+          {me.title}
+        </Text>
+      </View>
     </View>
   );
 
@@ -276,6 +284,18 @@ function Rule({ ok, bad, text }: { ok: boolean; bad: boolean; text: string }) {
 const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   who: { alignItems: 'center', gap: 3, marginTop: 11 },
+  role: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 28,
+    marginTop: 5,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
   ring: {
     padding: 3,
     borderRadius: 44,

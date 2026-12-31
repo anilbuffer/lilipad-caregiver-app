@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { CalendarClock, ChevronRight, Heart, MapPin, Search, ShieldAlert, X } from 'lucide-react-native';
+import { CalendarClock, ChevronRight, Heart, Search, ShieldAlert, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -11,7 +11,7 @@ import { formatDay, formatRange, sameDay, type Visit } from '@/data/mock';
 import { services, type ServiceLine } from '@/data/services';
 import { listAddress } from '@/data/confidential';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, tones, type } from '@/theme';
+import { colors, fonts, noOutline, radius, shadow, tones, type } from '@/theme';
 
 type Client = { name: string; address: string; lines: ServiceLine[]; next?: Visit; visits: number };
 
@@ -71,15 +71,6 @@ export default function Clients() {
         </View>
       ) : null}
 
-      <View style={styles.say}>
-        <Text weight="bold" size={15} color={colors.text} style={{ letterSpacing: -0.4 }}>
-          {clients.length === 1 ? 'You support 1 person.' : `You support ${clients.length} people.`}
-        </Text>
-        <Text size={type.helper} color={colors.secondary}>
-          Only clients assigned to you are shown. Open one to see their record.
-        </Text>
-      </View>
-
       {clients.length === 0 ? (
         <Message
           icon={Heart}
@@ -106,33 +97,21 @@ export default function Clients() {
               style={styles.card}
               pressedStyle={{ backgroundColor: colors.tealRow }}>
               <View style={styles.top}>
-                <View style={styles.ring}>
-                  <Avatar name={c.name} size={50} />
-                </View>
+                <Avatar name={c.name} size={42} />
                 <View style={{ flex: 1, gap: 1 }}>
-                  <Text weight="semibold" size={15} color={colors.text} numberOfLines={1}>
+                  <Text weight="semibold" size={type.cardTitle} color={colors.text} numberOfLines={1}>
                     {c.name}
                   </Text>
                   <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-                    {record.age} years · {c.lines.map((l) => services[l].short).join(' + ')}
+                    {record.age} years · {listAddress(c.name, c.address).split(',')[0]}
                   </Text>
-                  <View style={styles.where}>
-                    <MapPin size={12} color={colors.secondary} strokeWidth={2.2} />
-                    <Text size={type.helper} color={colors.secondary} numberOfLines={1} style={{ flex: 1 }}>
-                      {listAddress(c.name, c.address).split(',')[0]}
-                    </Text>
-                  </View>
                 </View>
                 <ChevronRight size={18} color={colors.tealDark} strokeWidth={2.2} opacity={0.7} />
               </View>
               <View style={styles.foot}>
-                <View style={[styles.pill, isToday ? styles.pillToday : null]}>
-                  <CalendarClock size={13} color={isToday ? colors.white : colors.tealDark} strokeWidth={2.2} />
-                  <Text
-                    weight="semibold"
-                    size={type.label}
-                    color={isToday ? colors.white : colors.tealDark}
-                    numberOfLines={1}>
+                <View style={styles.pill}>
+                  <CalendarClock size={13} color={colors.tealDark} strokeWidth={2.2} />
+                  <Text weight="semibold" size={type.label} color={colors.tealDark} numberOfLines={1}>
                     {c.next
                       ? isToday
                         ? `Today · ${c.next.daily ? 'All day' : formatRange(c.next)}`
@@ -153,6 +132,12 @@ export default function Clients() {
           </Rise>
         );
       })}
+
+      {shown.length ? (
+        <Text size={type.label} color={colors.secondary} style={{ textAlign: 'center' }}>
+          Only clients assigned to you are shown.
+        </Text>
+      ) : null}
     </Screen>
   );
 }
@@ -177,17 +162,14 @@ const styles = StyleSheet.create({
     color: colors.text,
     paddingVertical: 8,
   },
-  say: { gap: 2 },
   card: {
     padding: 12,
     gap: 10,
-    borderRadius: 22,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
-    boxShadow: '0 1px 2px rgba(11,59,60,0.04), 0 14px 28px -14px rgba(11,59,60,0.18)',
+    boxShadow: shadow.card,
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  ring: { padding: 2, borderRadius: 28, backgroundColor: colors.tealSoft },
-  where: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   foot: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   pill: {
     flexDirection: 'row',
@@ -198,5 +180,4 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: colors.tealSoft,
   },
-  pillToday: { backgroundColor: colors.teal },
 });

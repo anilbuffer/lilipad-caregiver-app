@@ -12,7 +12,7 @@ import {
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Badge, Chevron, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Chevron, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { ChoiceRow, Empty, Lead } from '@/components/Panels';
 import { PeoplePicker } from '@/components/Recording';
 import { GlassTabs } from '@/components/Tabs';
@@ -20,7 +20,7 @@ import { Button, Screen, StatusTag, Swap, Tap, Text } from '@/components/ui';
 import { asLength, teammates, type Folder, type Recording } from '@/data/recordings';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, type } from '@/theme';
+import { colors, fonts, noOutline, radius, shadow, type } from '@/theme';
 
 const people = teammates.map((t) => ({ name: t.name, line: t.role }));
 
@@ -353,11 +353,11 @@ const styles = StyleSheet.create({
   card: {
     gap: 11,
     padding: 15,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   about: { lineHeight: 19 },
@@ -369,11 +369,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     gap: 2,
     padding: 14,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   folderTop: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 },
   input: {

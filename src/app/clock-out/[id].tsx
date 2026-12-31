@@ -19,7 +19,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 
-import { Badge, DoneMark, FLOAT, Group, ListRow, SectionLabel } from '@/components/List';
+import { Badge, DoneMark, Group, ListRow, SectionLabel } from '@/components/List';
 import { Button, Card, FadeIn, Message, prefersReducedMotion, Screen, softWhite, Tap, Text } from '@/components/ui';
 import { asHours, Avatar, useNowMinutes } from '@/components/visit';
 import { VisitConfirm } from '@/components/VisitConfirm';
@@ -28,7 +28,7 @@ import { formatDay, formatTime, type Visit } from '@/data/mock';
 import { askForLocation, locationAllowed, readPlace } from '@/location';
 import { isConfidential, listAddress } from '@/data/confidential';
 import { useStore } from '@/store';
-import { colors, space, type } from '@/theme';
+import { colors, radius, shadow, space, type } from '@/theme';
 import { agencyRules, callWindow } from '@/visitRules';
 import { pendingItems, templateFor, type Pending } from '@/visitTemplate';
 
@@ -435,11 +435,11 @@ const styles = StyleSheet.create({
   where: {
     padding: 8,
     gap: 8,
-    borderRadius: 28,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   foot: { gap: 8 },
   center: { textAlign: 'center' },

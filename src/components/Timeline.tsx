@@ -1,112 +1,148 @@
-import { Check } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronRight } from 'lucide-react-native';
+import { Fragment } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Chevron } from '@/components/List';
 import { SyncTag } from '@/components/Sync';
-import { Tap, Text } from '@/components/ui';
+import { softWhite, StatusTag, Tap, Text } from '@/components/ui';
+import { asHours, Avatar, Rise } from '@/components/visit';
 import { formatRange, formatTime, statusLabel, statusTone, type Visit } from '@/data/mock';
-import { colors, shadow, tones, type } from '@/theme';
+import { colors, headerGradient, radius, shadow, tones, type } from '@/theme';
 
 export const isVisitDone = (v: Visit) => !!v.clockOut || v.status === 'logged';
 export const isVisitProblem = (v: Visit) => v.status === 'missing_clock_out' || v.status === 'no_clock_in';
 
 /**
- * One visit on a day's timeline: the start time, a mark on the rail, and the visit as a card.
- * Used for today's visits on Home and for each day on the Schedule tab, so both read the same way.
+ * A day from top to bottom: each visit at its time, with the free time between two visits. Used for
+ * today on Home and for each day on the Schedule tab, so both read the same way.
  */
-export function TimelineStep({ visit: v, last, onOpen }: { visit: Visit; last: boolean; onOpen: () => void }) {
-  const live = v.status === 'in_progress';
-  const problem = isVisitProblem(v);
-  const done = isVisitDone(v) && !problem;
-  const plain = v.status === 'scheduled';
-  const [time, half] = formatTime(v.start).split(' ');
+export function DayTimeline({ visits, onOpen }: { visits: Visit[]; onOpen: (visit: Visit) => void }) {
   return (
-    <View style={styles.step}>
+    <View>
+      {visits.map((v, i) => {
+        const before = visits[i - 1];
+        const gap = before && !v.daily && !before.daily ? v.start - before.end : 0;
+        return (
+          <Fragment key={v.id}>
+            {gap > 0 ? (
+              <View style={styles.gap}>
+                <View style={styles.gapRail}>
+                  <View style={styles.gapDot} />
+                  <View style={styles.gapDot} />
+                  <View style={styles.gapDot} />
+                </View>
+                <Text size={type.label} color={colors.secondary}>
+                  {asHours(gap)} between visits
+                </Text>
+              </View>
+            ) : null}
+            {before && gap <= 0 ? <View style={{ height: 10 }} /> : null}
+            <Rise order={i}>
+              <DayVisit visit={v} onOpen={() => onOpen(v)} />
+            </Rise>
+          </Fragment>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * One visit on the day's timeline: when it starts on the left, and the visit as a card. The visit
+ * happening now is the dark card, so it is the first thing seen.
+ */
+function DayVisit({ visit: v, onOpen }: { visit: Visit; onOpen: () => void }) {
+  const live = v.status === 'in_progress';
+  const tone = tones[statusTone[v.status]];
+  const [clock, half] = formatTime(v.start).split(' ');
+  return (
+    <View style={styles.row}>
       <View style={styles.time}>
-        <Text weight="bold" size={type.helper} color={colors.text}>
-          {v.daily ? 'All day' : time}
+        <Text weight="bold" size={type.cardTitle} color={colors.header} style={styles.number}>
+          {v.daily ? 'All' : clock}
         </Text>
-        {v.daily ? null : (
-          <Text weight="medium" size={12} color={colors.secondary}>
-            {half}
-          </Text>
-        )}
-      </View>
-      <View style={styles.rail}>
-        <View style={[styles.mark, done && styles.markDone, live && styles.markLive, problem && styles.markProblem]}>
-          {done ? <Check size={11} color={colors.white} strokeWidth={3.5} /> : null}
-          {live ? <View style={styles.markDot} /> : null}
-        </View>
-        {last ? null : <View style={styles.railLine} />}
+        <Text weight="medium" size={type.label} color={colors.secondary}>
+          {v.daily ? 'day' : half}
+        </Text>
+        <View style={[styles.rail, { backgroundColor: live ? colors.teal : tone.edge }]} />
       </View>
       <Tap
         onPress={onOpen}
-        accessibilityLabel={`${v.client}, ${formatRange(v)}, ${statusLabel[v.status]}`}
-        style={[styles.card, live && styles.cardLive, !last && { marginBottom: 10 }]}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="semibold" size={13} color={colors.text} numberOfLines={1}>
-            {v.client}
-          </Text>
-          <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-            {v.service}
-          </Text>
-          {/* The planned hours, then how the visit stands when there is something to say. */}
-          {v.daily && plain ? null : (
-            <View style={styles.facts}>
-              {v.daily ? null : (
-                <Text weight="semibold" size={type.label} color={colors.body}>
-                  {formatRange(v)}
-                </Text>
-              )}
-              {plain ? null : (
-                <Text weight="semibold" size={type.label} color={tones[statusTone[v.status]].fg}>
-                  {statusLabel[v.status]}
-                </Text>
+        accessibilityLabel={`${v.client}, ${v.service}, ${formatRange(v)}, ${statusLabel[v.status]}`}
+        style={[styles.visit, live && styles.visitLive]}
+        pressedStyle={live ? { opacity: 0.94 } : { backgroundColor: colors.tealRow }}>
+        {live ? <LinearGradient {...headerGradient} style={StyleSheet.absoluteFill} pointerEvents="none" /> : null}
+        <View style={styles.visitTop}>
+          <Avatar name={v.client} size={42} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.visitLine}>
+              <Text
+                weight="semibold"
+                size={type.cardTitle}
+                color={live ? colors.white : colors.text}
+                style={{ flex: 1 }}
+                numberOfLines={1}>
+                {v.client}
+              </Text>
+              <ChevronRight size={18} color={live ? colors.mint : colors.tealDark} strokeWidth={2.2} />
+            </View>
+            {/* The state moves to its own line when the two do not fit side by side. */}
+            <View style={[styles.visitLine, { flexWrap: 'wrap' }]}>
+              <Text
+                size={type.helper}
+                color={live ? softWhite : colors.secondary}
+                style={[styles.number, { flexGrow: 1 }]}>
+                {v.daily ? 'Daily log' : `Until ${formatTime(v.end)} · ${asHours(v.end - v.start)}`}
+              </Text>
+              {live ? (
+                <View style={styles.liveTag}>
+                  <View style={styles.liveDot} />
+                  <Text weight="semibold" size={type.label} color={colors.mint}>
+                    Now
+                  </Text>
+                </View>
+              ) : (
+                <StatusTag label={statusLabel[v.status]} tone={statusTone[v.status]} />
               )}
             </View>
-          )}
+          </View>
         </View>
         {v.pendingSync ? <SyncTag pending /> : null}
-        <Chevron />
       </Tap>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  step: { flexDirection: 'row', alignItems: 'stretch' },
-  // The hours and the status sit side by side, and the status drops under the hours on a narrow phone.
-  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 1, marginTop: 2 },
-  time: { width: 50, paddingTop: 13, alignItems: 'flex-end' },
-  rail: { width: 34, alignItems: 'center', paddingTop: 13 },
-  mark: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#CBD5E1',
-    backgroundColor: colors.page,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markDone: { borderColor: colors.teal, backgroundColor: colors.teal },
-  markLive: { borderColor: colors.teal, backgroundColor: colors.white },
-  markProblem: { borderColor: '#F0A64A', backgroundColor: '#FEF6E7' },
-  markDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.teal },
-  railLine: { flex: 1, width: 2, borderRadius: 1, backgroundColor: '#DCE5E3', marginTop: 4, marginBottom: -12 },
-  card: {
+  number: { fontVariant: ['tabular-nums'] },
+  row: { flexDirection: 'row', gap: 10 },
+  time: { width: 44, alignItems: 'center', paddingTop: 12 },
+  rail: { flex: 1, width: 3, marginTop: 7, borderRadius: 2, opacity: 0.55 },
+  gap: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 34 },
+  gapRail: { width: 44, alignItems: 'center', gap: 4 },
+  gapDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: '#B9C8C4' },
+  visit: {
     flex: 1,
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+    gap: 11,
+    padding: 13,
+    borderRadius: radius.card,
+    overflow: 'hidden',
     backgroundColor: colors.white,
-    borderRadius: 18,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: shadow.card,
   },
-  cardLive: { borderColor: colors.teal },
+  visitLive: { borderColor: 'transparent', boxShadow: '0 14px 28px -12px rgba(11,59,60,0.55)' },
+  visitTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  visitLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveTag: {
+    height: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(94,224,181,0.16)',
+  },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.mint },
 });

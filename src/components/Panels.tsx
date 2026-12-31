@@ -1,28 +1,16 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { Check, type LucideIcon } from 'lucide-react-native';
 import { Fragment, useState, type ReactNode } from 'react';
 import { StyleSheet, Switch, TextInput, View, type TextInputProps } from 'react-native';
 
 import { CareArt } from '@/components/Art';
-import { FLOAT } from '@/components/List';
+import { PASTEL } from '@/components/List';
 import { Tap, Text } from '@/components/ui';
-import { colors, fonts, noOutline, tones, type, type Tone } from '@/theme';
+import { colors, fonts, noOutline, radius, shadow, tones, type, type Tone } from '@/theme';
 
 // What sheets and detail screens are built from, so they all read the same way: a soft tinted card
 // that says what this is for, then white cards for the facts, the steps and the choices.
 
-/** The tint of a lead card, from its bright corner to the white it fades into. */
-const WASH: Record<Tone, readonly [string, string]> = {
-  green: ['#D3F3E2', '#F4FCF8'],
-  teal: ['#D2F0E6', '#F3FBF8'],
-  blue: ['#DCE8FE', '#F6F9FF'],
-  amber: ['#FDEBC4', '#FFFBF1'],
-  red: ['#FBD9D9', '#FFF5F5'],
-  purple: ['#E6DFFE', '#FAF8FF'],
-  grey: ['#E3E9EE', '#F8FAFB'],
-};
-
-/** The first thing on a sheet or a part of a screen: one bold line and one quiet line, over a wash with the icon drawn large. */
+/** The first thing on a sheet or a part of a screen: its badge, one bold line and one quiet line, on a flat tint. */
 export function Lead({
   icon: Icon,
   tone = 'teal',
@@ -37,28 +25,23 @@ export function Lead({
   children?: ReactNode;
 }) {
   return (
-    <View style={styles.lead}>
-      <LinearGradient
-        colors={WASH[tone]}
-        start={{ x: 1, y: 0 }}
-        end={{ x: 0.1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      <View style={styles.leadArt} pointerEvents="none">
-        <Icon size={92} color={tones[tone].fg} strokeWidth={1.3} />
-      </View>
-      <View style={styles.leadText}>
-        <Text weight="bold" size={15} color={colors.text} style={styles.leadTitle}>
-          {title}
-        </Text>
-        {line ? (
-          <Text size={type.body} color={colors.body} style={styles.leadLine}>
-            {line}
+    <View style={[styles.lead, { backgroundColor: tones[tone].bg }]}>
+      <View style={[styles.leadRow, !line && { alignItems: 'center' }]}>
+        <View style={styles.leadIcon}>
+          <Icon size={16} color={tones[tone].fg} strokeWidth={2} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text weight="semibold" size={type.cardTitle} color={colors.text}>
+            {title}
           </Text>
-        ) : null}
-        {children}
+          {line ? (
+            <Text size={type.helper} color={colors.body} style={styles.leadLine}>
+              {line}
+            </Text>
+          ) : null}
+        </View>
       </View>
+      {children}
     </View>
   );
 }
@@ -84,7 +67,7 @@ export function Points({
     <View style={styles.card}>
       {items.map((text, i) => (
         <View key={text} style={styles.point}>
-          <View style={[styles.pointMark, { backgroundColor: WASH[tone][0] }]}>
+          <View style={[styles.pointMark, { backgroundColor: PASTEL[tone] }]}>
             {numbered ? (
               <Text weight="bold" size={type.helper} color={tones[tone].fg}>
                 {i + 1}
@@ -329,25 +312,26 @@ export function TimePill({ time, tone = 'grey' }: { time: string; tone?: Tone })
 }
 
 const styles = StyleSheet.create({
-  lead: {
-    borderRadius: 22,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
+  lead: { gap: 10, padding: 13, borderRadius: radius.card },
+  leadIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
   },
-  leadArt: { position: 'absolute', right: -16, bottom: -20, opacity: 0.1, transform: [{ rotate: '-10deg' }] },
-  leadText: { gap: 4, paddingVertical: 16, paddingLeft: 16, paddingRight: 56 },
-  leadTitle: { letterSpacing: -0.2 },
-  leadLine: { lineHeight: 19 },
+  leadRow: { flexDirection: 'row', gap: 10 },
+  leadLine: { lineHeight: 17 },
 
   card: {
     gap: 12,
     padding: 15,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
 
   point: { flexDirection: 'row', gap: 11 },

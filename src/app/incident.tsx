@@ -25,7 +25,7 @@ import {
 import { useRef, useState } from 'react';
 import { Image, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
-import { FLOAT, SectionLabel } from '@/components/List';
+import { SectionLabel } from '@/components/List';
 import { Button, Screen, StatusTag, Tap, Text, type ScrollRef } from '@/components/ui';
 import { callNumber, Rise } from '@/components/visit';
 import { MicButton, VoiceSheet } from '@/components/Voice';
@@ -48,7 +48,7 @@ import {
 } from '@/data/incident';
 import { formatClock, formatDay, formatTime, type Attachment } from '@/data/mock';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, tones, type } from '@/theme';
+import { colors, fonts, noOutline, radius, shadow, tones, type } from '@/theme';
 
 const kindIcons: Record<IncidentKind, LucideIcon> = {
   Fall: Footprints,
@@ -964,17 +964,17 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: 50,
     padding: 8,
-    borderRadius: 18,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1.5,
     borderColor: 'transparent',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   kindOn: { borderColor: colors.teal, boxShadow: '0 0 0 4px rgba(14,163,131,0.12)' },
   kindIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.tealSoft,
@@ -1000,9 +1000,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 8,
-    borderRadius: 18,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   step: {
     width: 44,
@@ -1052,7 +1052,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(14,163,131,0.5)',
   },
   by: { padding: 12, borderRadius: 16, backgroundColor: '#EEF3F1' },
-  card: { padding: 13, gap: 8, borderRadius: 18, backgroundColor: colors.white, boxShadow: FLOAT },
+  card: { padding: 13, gap: 8, borderRadius: radius.card, backgroundColor: colors.white, boxShadow: shadow.card },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   done: { alignItems: 'center', gap: 6, paddingVertical: 10 },
   doneMark: {

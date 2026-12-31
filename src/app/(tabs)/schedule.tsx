@@ -1,57 +1,50 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  Ban,
   CalendarCheck,
-  CalendarDays,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   EyeOff,
-  Ban,
-  Plus,
   Hourglass,
-  Send,
-  X,
-  Check,
   MapPin,
+  Plus,
+  Send,
+  ShieldCheck,
   Sparkles,
-  type LucideIcon,
+  Stethoscope,
+  UserPlus,
+  X,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Animated, Platform, StyleSheet, Switch as Toggle, View } from 'react-native';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 
-import { CareArt } from '@/components/Art';
-import { SyncTag } from '@/components/Sync';
-import {
-  Button,
-  Card,
-  FadeIn,
-  GoChevrons,
-  Message,
-  prefersReducedMotion,
-  Screen,
-  softWhite,
-  Tap,
-  Text,
-} from '@/components/ui';
-import { VisitTicket } from '@/components/visit';
+import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { DayTile, Empty, Lead, Panel, Points, StepStrip, SwitchRow } from '@/components/Panels';
+import { TickLine } from '@/components/Recording';
+import { DayTimeline } from '@/components/Timeline';
+import { GlassTabs } from '@/components/Tabs';
+import { Button, FadeIn, GoChevrons, prefersReducedMotion, Screen, softWhite, Tap, Text } from '@/components/ui';
+import { asHours } from '@/components/visit';
+import { listAddress } from '@/data/confidential';
 import {
   addDays,
   formatDay,
   formatMoney,
   formatRange,
   formatShortDay,
+  formatTime,
   sameDay,
   startOfWeek,
   type OpenVisit,
   type Visit,
 } from '@/data/mock';
-import { FLOAT, SectionLabel, Sheet, TextBadge } from '@/components/List';
 import { openLabel, openRule, openRuleBlock } from '@/data/scheduleRules';
-import { listAddress } from '@/data/confidential';
 import { useStore } from '@/store';
-import { colors, shadow, space, tones, type } from '@/theme';
+import { careName } from '@/data/services';
+import { colors, radius, shadow, space, tones, type } from '@/theme';
 import { conflictFor, conflictLine, limitProblem, weekHours, weeklyLimitOn } from '@/visitRules';
 
 const native = Platform.OS !== 'web';
@@ -125,14 +118,39 @@ export default function Schedule() {
     return limitProblem(o, allVisits, today, waitingOnAgency) ?? openRuleBlock(o);
   };
   const [view, setView] = useState<View_>('calendar');
+  // Home links straight to the open visits. Each tap there sends a new value, so it works every time.
+  const { open: asked } = useLocalSearchParams<{ open?: string }>();
+  const [answered, setAnswered] = useState<string>();
+  if (asked && asked !== answered) {
+    setAnswered(asked);
+    setView('open');
+  }
   const [week, setWeek] = useState<Week>('this');
   const [more, setMore] = useState(false);
   // The day shown, counted from Monday. It starts on today.
   const todayIndex = (today.getDay() + 6) % 7;
   const [picked, setPicked] = useState(todayIndex);
 
-  const waiting = openVisits.filter((o) => !requested.includes(o.id));
-  const shown = more ? openVisits : openVisits.slice(0, FIRST_OPEN);
+  // The ones that can be taken come first; the rest are listed apart, with the reason.
+  const isBlocked = (o: OpenVisit) => !requested.includes(o.id) && !!blockFor(o);
+  const canTake = openVisits.filter((o) => !isBlocked(o));
+  const cannotTake = openVisits.filter(isBlocked);
+  const free = canTake.filter((o) => !requested.includes(o.id)).length;
+  const shown = more ? canTake : canTake.slice(0, FIRST_OPEN);
+  const openRow = (o: OpenVisit) => (
+    <FadeIn key={o.id}>
+      <OpenRow
+        visit={o}
+        block={blockFor(o)}
+        renew={restricted || serviceBlock ? () => router.navigate('/training') : undefined}
+        state={assigned.includes(o.id) ? 'assigned' : requested.includes(o.id) ? 'requested' : 'open'}
+        onRequest={() => requestOpenVisit(o.id)}
+        onDecline={() => declineOpenVisit(o.id)}
+        onHide={() => hideOpenVisit(o.id)}
+        onView={() => router.navigate({ pathname: '/visit/[id]', params: { id: o.id } })}
+      />
+    </FadeIn>
+  );
 
   const visits = week === 'this' ? thisWeek : nextWeek;
   const monday = addDays(startOfWeek(today), week === 'this' ? 0 : 7);
@@ -142,6 +160,8 @@ export default function Schedule() {
   const dayVisits = visits.filter((v) => sameDay(v.day, pickedDay));
   // When the day is free, the next day of this week that has a visit.
   const nextBusy = visits.find((v) => v.day > pickedDay && !sameDay(v.day, pickedDay));
+  const later = visits.filter((v) => v.day > pickedDay && !sameDay(v.day, pickedDay));
+  const openVisit = (v: Visit) => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } });
 
   const showWeek = (next: Week) => {
     if (next === week) return;
@@ -153,30 +173,36 @@ export default function Schedule() {
 
   const count = dayVisits.length;
   const dayName = FULL_DAYS[picked];
-  const headline = isToday
-    ? count
-      ? `You have ${count} ${count === 1 ? 'visit' : 'visits'} today.`
-      : 'You have no visits today.'
-    : count
-      ? `${count} ${count === 1 ? 'visit' : 'visits'} on ${dayName}.`
-      : `No visits on ${dayName}.`;
+  const noun = dayVisits.every((v) => v.daily) ? 'daily log' : 'visit';
+  const headline = count
+    ? `${count} ${noun}${count === 1 ? '' : 's'} ${isToday ? 'today' : `on ${dayName}`}`
+    : isToday
+      ? 'No visits today'
+      : `No visits on ${dayName}`;
+  const timed = dayVisits.filter((v) => !v.daily);
+  const dayLine = [
+    formatDay(pickedDay),
+    timed.length ? asHours(timed.reduce((sum, v) => sum + v.end - v.start, 0)) : '',
+    timed.length ? `from ${formatTime(timed[0].start)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   // The week at a glance, on the dark teal picture.
   const hero = (
     <>
-      <Switch
-        dark
+      <GlassTabs<View_>
         value={view}
         onChange={setView}
-        options={[
-          { key: 'calendar', label: 'Calendar', count: thisWeek.length + nextWeek.length, icon: CalendarDays },
-          { key: 'open', label: 'Open visits', count: waiting.length, icon: Sparkles, alert: waiting.length > 0 },
+        tabs={[
+          { key: 'calendar', label: 'Calendar' },
+          { key: 'open', label: 'Open visits', count: free },
         ]}
       />
 
       <FadeIn key={view} soft>
         {view === 'open' ? null : (
-          <>
+          <View style={styles.week}>
             <View style={styles.weekNav}>
               <Tap
                 onPress={() => showWeek('this')}
@@ -187,10 +213,10 @@ export default function Schedule() {
                 <ChevronLeft size={18} color={colors.white} strokeWidth={2.4} />
               </Tap>
               <View style={styles.weekName}>
-                <Text weight="semibold" size={type.helper} color={colors.white}>
+                <Text weight="bold" size={type.cardTitle} color={colors.white}>
                   {week === 'this' ? 'This week' : 'Next week'}
                 </Text>
-                <Text size={type.label} color={softWhite}>
+                <Text size={type.helper} color={softWhite}>
                   {weekRange(monday)}
                 </Text>
               </View>
@@ -204,7 +230,7 @@ export default function Schedule() {
               </Tap>
             </View>
             <DayStrip monday={monday} today={today} visits={visits} picked={picked} onPick={setPicked} />
-          </>
+          </View>
         )}
       </FadeIn>
     </>
@@ -217,89 +243,76 @@ export default function Schedule() {
           ? 'Visits that need a caregiver'
           : `${FULL_MONTHS[pickedDay.getMonth()]} ${pickedDay.getFullYear()}`
       }
-      title={view === 'open' ? 'Open Visits' : 'My Schedule'}
+      title={view === 'open' ? 'Open visits' : 'My schedule'}
       art={view === 'open' ? 'bloom' : 'schedule'}
       hero={hero}>
       {view === 'open' ? (
         <FadeIn key="open" soft style={styles.stack}>
-          {/* What an open visit is and what happens after you offer, said once at the top. */}
-          <View style={styles.how}>
-            <Text weight="bold" size={13} color={colors.text}>
-              Your agency needs a caregiver for these visits
-            </Text>
-            <Text size={type.helper} color={colors.secondary}>
-              They are not yours yet. Accept the ones that suit you.
-            </Text>
-            <View style={styles.steps}>
-              <Step n="1" title="You accept" line="Tap “Accept”" />
-              <View style={styles.stepLine} />
-              <Step n="2" title="Agency confirms" line="Sometimes right away" />
-              <View style={styles.stepLine} />
-              <Step n="3" title="On your calendar" line="Then it is yours" />
-            </View>
-          </View>
-
-          {/* Being matched with clients new to you is your choice, and you can change it at any time. */}
-          <View style={styles.optIn}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text weight="bold" size={13} color={colors.text}>
-                Extra hours with new clients
-              </Text>
-              <Text size={type.helper} color={colors.secondary}>
-                {extraHours
-                  ? 'On. You are offered visits with clients you have not worked with. You read each client’s protocols before you accept.'
-                  : extraMatchCount
-                    ? `Off. ${extraMatchCount} more ${extraMatchCount === 1 ? 'visit is' : 'visits are'} available if you turn this on. You only see clients you already know.`
-                    : 'Off. You only see clients you already know.'}
-              </Text>
-            </View>
-            <Toggle
-              value={extraHours}
-              onValueChange={setExtraHours}
-              accessibilityLabel="Offer me extra hours with new clients"
-              trackColor={{ false: colors.empty, true: colors.teal }}
-              thumbColor={colors.white}
+          {canTake.length ? (
+            <Lead
+              icon={free ? Sparkles : Check}
+              tone={free ? 'teal' : 'green'}
+              title={free ? `${free} ${free === 1 ? 'visit' : 'visits'} you can take` : 'You have answered them all'}
+              line={
+                free
+                  ? 'Accept the ones that suit you. A visit is yours once your agency confirms it.'
+                  : 'You get an alert when your agency confirms.'
+              }
             />
-          </View>
-          <Text size={type.label} color={colors.secondary}>
-            Your office decides which clients have open visits and which caregivers are offered them.
-          </Text>
+          ) : cannotTake.length ? (
+            <Lead
+              icon={CalendarCheck}
+              tone="blue"
+              title="Nothing fits right now"
+              line="You get an alert when a new visit fits your schedule."
+            />
+          ) : (
+            <Empty title="No open visits" line="You get an alert when a new visit fits your schedule." />
+          )}
 
-          {openVisits.length === 0 ? (
-            <Message icon={Sparkles} tone="grey" title="No open visits" line="Nothing is waiting for you right now." />
-          ) : null}
+          {shown.map(openRow)}
 
-          {openVisits.length ? (
-            <SectionLabel>
-              {waiting.length
-                ? `${waiting.length} ${waiting.length === 1 ? 'visit needs' : 'visits need'} a caregiver`
-                : 'You have answered them all'}
-            </SectionLabel>
-          ) : null}
-
-          {shown.map((o) => (
-            <FadeIn key={o.id}>
-              <OpenRow
-                visit={o}
-                block={blockFor(o)}
-                renew={restricted || serviceBlock ? () => router.navigate('/training') : undefined}
-                state={assigned.includes(o.id) ? 'assigned' : requested.includes(o.id) ? 'requested' : 'open'}
-                onRequest={() => requestOpenVisit(o.id)}
-                onDecline={() => declineOpenVisit(o.id)}
-                onHide={() => hideOpenVisit(o.id)}
-                onView={() => router.navigate({ pathname: '/visit/[id]', params: { id: o.id } })}
-              />
-            </FadeIn>
-          ))}
-
-          {!more && openVisits.length > FIRST_OPEN ? (
+          {!more && canTake.length > FIRST_OPEN ? (
             <Tap onPress={() => setMore(true)} accessibilityLabel="See more open visits" style={styles.moreButton}>
               <Text weight="semibold" size={type.body} color={colors.tealDark}>
-                See more ({openVisits.length - FIRST_OPEN})
+                See {canTake.length - FIRST_OPEN} more
               </Text>
               <ChevronDown size={17} color={colors.tealDark} />
             </Tap>
           ) : null}
+
+          {/* Being matched with clients new to you is your choice, and you can change it at any time. */}
+          <SectionLabel>Want more hours?</SectionLabel>
+          <Group>
+            <SwitchRow
+              left={<Badge icon={UserPlus} tone="purple" />}
+              title="Visits with new clients"
+              line={
+                extraHours
+                  ? 'On. You read each client’s protocols first.'
+                  : extraMatchCount
+                    ? `${extraMatchCount} more ${extraMatchCount === 1 ? 'visit' : 'visits'} if you turn this on`
+                    : 'Off. You only see clients you know.'
+              }
+              on={extraHours}
+              onChange={setExtraHours}
+            />
+          </Group>
+
+          {cannotTake.length ? <SectionLabel>You cannot take these</SectionLabel> : null}
+          {cannotTake.map(openRow)}
+
+          <SectionLabel>How it works</SectionLabel>
+          <StepStrip
+            steps={[
+              { icon: Check, label: 'You accept' },
+              { icon: ShieldCheck, label: 'Agency confirms' },
+              { icon: CalendarCheck, label: 'On your calendar' },
+            ]}
+          />
+          <Text size={type.label} color={colors.secondary} style={styles.center}>
+            Your office decides which visits are open and who is offered them.
+          </Text>
 
           {hiddenOpenVisits > 0 ? (
             <Tap onPress={showHiddenOpenVisits} accessibilityLabel="Show hidden visits" style={styles.hiddenLink}>
@@ -314,59 +327,75 @@ export default function Schedule() {
         <FadeIn key={`calendar-${week}-${picked}`} soft style={styles.stack}>
           {/* A supervisory visit the caregiver asked for stays in view until the nurse answers. */}
           {supervisory.request ? (
-            <Tap
+            <ListRow
+              left={<Badge icon={Stethoscope} tone="blue" />}
+              title="Supervisory visit requested"
+              line={`${supervisory.request.slot}\nWaiting for ${supervisory.nurse}`}
+              label={`Supervisory visit requested for ${supervisory.request.slot}. Waiting for the nurse`}
               onPress={() => router.navigate({ pathname: '/training', params: { supervisory: '1' } })}
-              accessibilityLabel={`Supervisory visit requested for ${supervisory.request.slot}. Waiting for the nurse`}
-              style={styles.optIn}>
+            />
+          ) : null}
+          {/* The day in a few words, and the week's hours against the limit, so nobody has to add them up. */}
+          <Panel>
+            <View style={styles.dayTop}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text weight="bold" size={13} color={colors.text}>
-                  Supervisory visit requested
+                <Text weight="bold" size={17} color={colors.header} style={styles.dayLine} accessibilityRole="header">
+                  {headline}
                 </Text>
                 <Text size={type.helper} color={colors.secondary}>
-                  {supervisory.request.slot} · waiting for {supervisory.nurse} to confirm
+                  {dayLine}
                 </Text>
               </View>
-              <ChevronRight size={18} color={colors.tealDark} />
-            </Tap>
+              {isToday ? null : (
+                <Tap
+                  onPress={() => {
+                    setWeek('this');
+                    setPicked(todayIndex);
+                  }}
+                  accessibilityLabel="Go to today"
+                  hitSlop={8}
+                  style={styles.todayLink}>
+                  <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+                    Today
+                  </Text>
+                </Tap>
+              )}
+            </View>
+            {me.line === 'IRSS' ? null : (
+              <HoursMeter
+                hours={weekHours(pickedDay, allVisits)}
+                limit={weeklyLimitOn(pickedDay, today)}
+                today={today}
+              />
+            )}
+          </Panel>
+
+          {/* The day from top to bottom, with the free time between two visits. */}
+          {count ? <DayTimeline visits={dayVisits} onOpen={openVisit} /> : null}
+
+          {count === 0 ? (
+            <View>
+              <Empty
+                title="A free day"
+                line={
+                  nextBusy ? `Your next visit is ${formatDay(nextBusy.day)}.` : 'Nothing else is planned this week.'
+                }
+              />
+              {nextBusy ? (
+                <Button
+                  label={`See ${formatDay(nextBusy.day)}`}
+                  kind="soft"
+                  onPress={() => setPicked((nextBusy.day.getDay() + 6) % 7)}
+                />
+              ) : null}
+            </View>
           ) : null}
-          {/* The day in one sentence, like a person would say it. */}
-          <View style={styles.dayTop}>
-            <Text weight="bold" size={15} color={colors.text} style={styles.dayLine} accessibilityRole="header">
-              {headline}
-            </Text>
-            <Text size={type.helper} color={colors.secondary}>
-              {isToday ? formatDay(pickedDay) : `${formatDay(pickedDay)}, ${pickedDay.getFullYear()}`}
-            </Text>
-          </View>
-
-          {/* Hours on the schedule against the weekly limit, so nobody has to add them up. */}
-          {me.line === 'IRSS' ? null : (
-            <HoursMeter hours={weekHours(pickedDay, allVisits)} limit={weeklyLimitOn(pickedDay, today)} today={today} />
-          )}
-
-          {dayVisits.map((v, i) => (
-            <VisitTicket
-              key={v.id}
-              visit={v}
-              lead="time"
-              order={i}
-              aside={v.pendingSync ? <SyncTag pending /> : undefined}
-              onOpen={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
-            />
-          ))}
 
           {isToday && me.line !== 'IRSS' ? (
             <Tap
               onPress={() => router.navigate('/unscheduled')}
               accessibilityLabel={selfDirected ? 'Start a visit now' : 'Start a visit that is not on the schedule'}
               style={styles.extra}>
-              <LinearGradient
-                colors={['#F3FBF8', '#D2F0E6']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-              />
               <View style={styles.extraIcon}>
                 <Plus size={20} color={colors.white} strokeWidth={2.4} />
               </View>
@@ -382,27 +411,23 @@ export default function Schedule() {
             </Tap>
           ) : null}
 
-          {count === 0 ? (
-            <View style={styles.free}>
-              <CareArt size={112} />
-              <Text weight="semibold" size={type.body} color={colors.text}>
-                A free day
-              </Text>
-              <Text size={type.helper} color={colors.secondary} style={styles.center}>
-                Nothing is scheduled for {isToday ? 'today' : formatDay(pickedDay)}.
-              </Text>
-              {nextBusy ? (
-                <Tap
-                  onPress={() => setPicked((nextBusy.day.getDay() + 6) % 7)}
-                  accessibilityLabel={`Next visit, ${formatDay(nextBusy.day)}`}
-                  style={styles.nextLink}>
-                  <Text weight="semibold" size={type.helper} color={colors.tealDark}>
-                    Next visit: {formatDay(nextBusy.day)}
-                  </Text>
-                  <ChevronRight size={16} color={colors.tealDark} />
-                </Tap>
-              ) : null}
-            </View>
+          {/* What comes next, without tapping through the days. */}
+          {later.length ? (
+            <>
+              <SectionLabel>{week === 'this' ? 'Later this week' : 'Later that week'}</SectionLabel>
+              <Group>
+                {later.slice(0, 4).map((v) => (
+                  <ListRow
+                    key={v.id}
+                    left={<DayTile day={WEEKDAYS[(v.day.getDay() + 6) % 7]} date={v.day.getDate()} />}
+                    title={v.client}
+                    line={v.daily ? 'Daily log' : formatRange(v)}
+                    label={`${v.client}, ${formatDay(v.day)}, ${formatRange(v)}`}
+                    onPress={() => openVisit(v)}
+                  />
+                ))}
+              </Group>
+            </>
           ) : null}
         </FadeIn>
       )}
@@ -449,67 +474,53 @@ function OpenRow({
   const [protocols, setProtocols] = useState(false);
   const [read, setRead] = useState(false);
   return (
-    <Card style={styles.open}>
-      {state === 'open' && !busy ? (
-        <Text weight="bold" size={12} color={blocked ? tones.red.fg : '#B45309'} style={styles.caps}>
-          {blocked ? 'You cannot take this one' : 'Needs a caregiver'}
-        </Text>
-      ) : null}
-      {/* When and who, with a quiet way to hide the visit from the list. */}
+    <Panel>
+      {/* When, who and what it pays: the three things that decide it. */}
       <View style={styles.openTop}>
-        <TextBadge top={String(o.day.getDate())} bottom={WEEKDAYS[(o.day.getDay() + 6) % 7]} />
+        <DayTile day={WEEKDAYS[(o.day.getDay() + 6) % 7]} date={o.day.getDate()} tone={blocked ? 'grey' : 'teal'} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text weight="bold" size={13} color={colors.text} numberOfLines={1}>
+          <Text weight="semibold" size={type.cardTitle} color={colors.text} numberOfLines={1}>
             {label.name}
           </Text>
           <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-            {o.service}
-            {isNew ? ' · extra hours match' : ''}
+            {careName(o.service)}
           </Text>
         </View>
-        {state === 'open' && !busy ? (
-          <Tap
-            onPress={onHide}
-            accessibilityLabel={`Hide the visit with ${label.name}`}
-            hitSlop={8}
-            style={styles.hide}
-            pressedStyle={{ backgroundColor: colors.tealSoft }}>
-            <EyeOff size={16} color={colors.secondary} strokeWidth={2.1} />
-          </Tap>
-        ) : null}
+        <View style={{ alignItems: 'flex-end', gap: 1 }}>
+          <Text weight="bold" size={17} color={blocked ? colors.secondary : colors.tealDark} style={styles.pay}>
+            {formatMoney(o.rate * hours)}
+          </Text>
+          <Text size={type.label} color={colors.secondary}>
+            {formatMoney(o.rate)} an hour
+          </Text>
+        </View>
       </View>
 
-      {/* The hours and the place, then why this one suits the caregiver. */}
-      <View style={styles.openFacts}>
+      <View style={styles.facts}>
         <View style={styles.line}>
           <Clock size={15} color={colors.tealDark} strokeWidth={2.1} />
-          <Text weight="semibold" size={type.helper} color={colors.text}>
+          <Text weight="medium" size={type.body} color={colors.text}>
             {formatRange(o)}
+          </Text>
+          <Text size={type.helper} color={colors.secondary}>
+            {hours} {hours === 1 ? 'hour' : 'hours'}
           </Text>
         </View>
         <View style={styles.line}>
-          <MapPin size={15} color={colors.secondary} strokeWidth={2.1} />
-          <Text size={type.helper} color={colors.body} style={{ flex: 1 }} numberOfLines={2}>
-            {label.masked ? label.address : listAddress(o.client, o.address)}
+          <MapPin size={15} color={colors.tealDark} strokeWidth={2.1} />
+          <Text size={type.helper} color={colors.body} style={{ flex: 1 }} numberOfLines={4}>
+            {o.miles} miles from home · {label.masked ? label.address : listAddress(o.client, o.address)}
           </Text>
         </View>
+        {blocked ? null : (
+          <View style={styles.line}>
+            <Sparkles size={15} color={colors.tealDark} strokeWidth={2.1} />
+            <Text weight="medium" size={type.helper} color={colors.tealDark} style={{ flex: 1 }}>
+              {isNew ? `New client · ${o.why}` : o.why}
+            </Text>
+          </View>
+        )}
       </View>
-      {/* What it pays and how far it is, so the caregiver can decide at a glance. */}
-      <View style={styles.pay}>
-        <PayCell top={`${formatMoney(o.rate)}`} bottom="an hour" />
-        <View style={styles.payRule} />
-        <PayCell top={`${hours} ${hours === 1 ? 'hour' : 'hours'}`} bottom={`${formatMoney(o.rate * hours)} in all`} />
-        <View style={styles.payRule} />
-        <PayCell top={`${o.miles} mi`} bottom="from home" />
-      </View>
-      {blocked ? null : (
-        <View style={styles.why}>
-          <Sparkles size={12} color={colors.tealDark} />
-          <Text weight="semibold" size={type.label} color={colors.tealDark}>
-            {o.why}
-          </Text>
-        </View>
-      )}
 
       {busy === 'decline' ? (
         <FadeIn style={[styles.result, styles.resultOff]}>
@@ -539,18 +550,13 @@ function OpenRow({
           {renew ? (
             <Button label="Renew my certificate" kind="soft" style={{ minHeight: 44 }} onPress={renew} />
           ) : (
-            <Button
-              label="Take it off my list"
-              kind="soft"
-              style={{ minHeight: 44 }}
-              onPress={() => answer('decline')}
-            />
+            <Button label="Take it off my list" kind="outline" onPress={() => answer('decline')} />
           )}
         </View>
       ) : state === 'open' ? (
         <View style={styles.ask}>
           <View style={styles.answers}>
-            <Button label="Decline" kind="soft" style={styles.answerSide} onPress={() => answer('decline')} />
+            <Button label="Decline" kind="outline" style={styles.answerSide} onPress={() => answer('decline')} />
             <Button
               label="Accept"
               icon={Check}
@@ -565,43 +571,46 @@ function OpenRow({
                 : 'New client: you read their protocols before you accept.'
               : 'Accepting sends it to your agency to confirm.'}
           </Text>
+          <Tap
+            onPress={onHide}
+            accessibilityLabel={`Hide the visit with ${label.name}`}
+            style={styles.hide}
+            pressedStyle={{ backgroundColor: colors.tealSoft }}>
+            <EyeOff size={14} color={colors.secondary} strokeWidth={2.1} />
+            <Text weight="semibold" size={type.helper} color={colors.secondary}>
+              Hide for now
+            </Text>
+          </Tap>
           <Sheet
             open={protocols}
             onClose={() => setProtocols(false)}
             title="Before you accept"
-            line={`${label.name} · protocols set by the office`}>
-            <Text size={type.helper} color={colors.secondary}>
-              You have not worked with this client. Read how their care is done. If anything is outside your training,
-              decline and tell your office.
-            </Text>
-            {(rule.protocols.length ? rule.protocols : ['Follow the care plan. No special protocols are on file.']).map(
-              (p) => (
-                <View key={p} style={styles.line}>
-                  <Check size={14} color={colors.teal} strokeWidth={3} />
-                  <Text size={type.body} color={colors.text} style={{ flex: 1 }}>
-                    {p}
-                  </Text>
-                </View>
-              ),
-            )}
+            line={`${label.name} · set by the office`}
+            icon={ShieldCheck}
+            tone="purple">
+            <Lead
+              icon={UserPlus}
+              tone="purple"
+              title="A client who is new to you"
+              line="Read how their care is done. If anything is outside your training, decline and tell your office."
+            />
+            <SectionLabel>Their protocols</SectionLabel>
+            <Points
+              icon={Check}
+              tone="purple"
+              numbered
+              items={
+                rule.protocols.length ? rule.protocols : ['Follow the care plan. No special protocols are on file.']
+              }
+            />
             {rule.training ? (
-              <Text size={type.helper} color={colors.tealDark}>
+              <Text weight="medium" size={type.helper} color={colors.tealDark}>
                 Training required: “{rule.training.name}”. It is on your record.
               </Text>
             ) : null}
-            <Tap
-              onPress={() => setRead((r) => !r)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: read }}
-              accessibilityLabel="I have read these protocols and will follow them"
-              style={styles.line}>
-              <View style={[styles.readBox, read && styles.readOn]}>
-                {read ? <Check size={13} color={colors.white} strokeWidth={3.4} /> : null}
-              </View>
-              <Text weight="medium" size={type.body} color={colors.text} style={{ flex: 1 }}>
-                I have read these protocols and will follow them.
-              </Text>
-            </Tap>
+            <TickLine checked={read} onPress={() => setRead((r) => !r)}>
+              I have read these protocols and will follow them.
+            </TickLine>
             <Button
               label="Accept this visit"
               icon={Check}
@@ -650,7 +659,7 @@ function OpenRow({
           )}
         </FadeIn>
       )}
-    </Card>
+    </Panel>
   );
 }
 
@@ -660,9 +669,9 @@ function HoursMeter({ hours, limit, today }: { hours: number; limit: { from: Dat
   const near = !over && hours >= limit.hours - 4;
   const tone = over ? tones.red : near ? tones.amber : tones.green;
   return (
-    <View style={styles.meter} accessibilityLabel={`${hours} of ${limit.hours} hours scheduled this week`}>
+    <View style={styles.meter} accessible accessibilityLabel={`${hours} of ${limit.hours} hours scheduled this week`}>
       <View style={styles.meterTop}>
-        <Text weight="semibold" size={type.helper} color={colors.text} style={{ flex: 1 }}>
+        <Text weight="medium" size={type.helper} color={colors.body} style={{ flex: 1 }}>
           Hours this week
         </Text>
         <Text weight="bold" size={type.helper} color={tone.fg}>
@@ -677,26 +686,12 @@ function HoursMeter({ hours, limit, today }: { hours: number; limit: { from: Dat
           ]}
         />
       </View>
-      <Text size={12} color={over ? tones.red.fg : colors.secondary}>
+      <Text size={type.label} color={over ? tones.red.fg : colors.secondary}>
         {over
           ? 'Over your weekly limit. Your agency has been told and will change the schedule.'
           : limit.from > today
             ? `Your limit is ${limit.hours} hours a week from ${formatShortDay(limit.from)}.`
             : `Your agency’s limit is ${limit.hours} hours a week and 16 hours a day.`}
-      </Text>
-    </View>
-  );
-}
-
-/** One number about an open visit, with a few words under it. */
-function PayCell({ top, bottom }: { top: string; bottom: string }) {
-  return (
-    <View style={styles.payCell}>
-      <Text weight="bold" size={13} color={colors.text} numberOfLines={1}>
-        {top}
-      </Text>
-      <Text size={12} color={colors.secondary} numberOfLines={1}>
-        {bottom}
       </Text>
     </View>
   );
@@ -716,25 +711,6 @@ function Mark({ state, label }: { state: 'done' | 'now' | 'todo'; label: string 
         color={state === 'todo' ? colors.secondary : colors.text}
         style={styles.center}>
         {label}
-      </Text>
-    </View>
-  );
-}
-
-/** One step of how open visits work: a number, what happens, and a few words more. */
-function Step({ n, title, line }: { n: string; title: string; line: string }) {
-  return (
-    <View style={styles.step}>
-      <View style={styles.stepDot}>
-        <Text weight="bold" size={12} color={colors.white}>
-          {n}
-        </Text>
-      </View>
-      <Text weight="semibold" size={type.label} color={colors.text} style={styles.center}>
-        {title}
-      </Text>
-      <Text size={12} color={colors.secondary} style={styles.center}>
-        {line}
       </Text>
     </View>
   );
@@ -760,7 +736,7 @@ function DayStrip({
   const [slide] = useState(() => new Animated.Value(picked ?? 0));
   const [show] = useState(() => new Animated.Value(picked == null ? 0 : 1));
   const [width, setWidth] = useState(0);
-  const GAP = 6;
+  const GAP = 2;
   const each = width ? (width - GAP * 6) / 7 : 0;
 
   useEffect(() => {
@@ -794,124 +770,25 @@ function DayStrip({
         const day = addDays(monday, i);
         const isToday = sameDay(day, today);
         const on = picked === i;
-        const busy = visits.some((v) => sameDay(v.day, day));
+        // One dot for each visit, up to three.
+        const busy = Math.min(3, visits.filter((v) => sameDay(v.day, day)).length);
         return (
           <Tap
             key={name}
             onPress={() => onPick(i)}
             accessibilityLabel={`${name} ${day.getDate()}${isToday ? ', today' : ''}${busy ? ', has visits' : ''}`}
             accessibilityState={{ selected: on }}
-            style={[styles.stripDay, isToday && styles.stripToday, on && styles.stripOn]}>
-            <Text
-              weight="semibold"
-              size={12}
-              color={on ? colors.tealDark : isToday ? colors.mint : softWhite}
-              style={styles.caps}>
+            style={[styles.stripDay, isToday && !on && styles.stripToday]}>
+            <Text weight="semibold" size={type.label} color={on ? colors.tealDark : isToday ? colors.mint : softWhite}>
               {name}
             </Text>
-            <Text weight="bold" size={13} color={on ? colors.header : colors.white}>
+            <Text weight="bold" size={16} color={on ? colors.header : colors.white}>
               {day.getDate()}
             </Text>
-            <View style={[styles.stripDot, busy && { backgroundColor: on ? colors.teal : colors.mint }]} />
-          </Tap>
-        );
-      })}
-    </View>
-  );
-}
-
-/**
- * A switch with a pill that glides under the chosen side. `dark` is the glass one on the teal
- * header; without it the switch is the light one used on the page.
- */
-function Switch<T extends string>({
-  options,
-  value,
-  onChange,
-  dark,
-}: {
-  /** `alert` makes the count stand out while its side is not the chosen one, for things waiting for an answer. */
-  options: { key: T; label: string; count: number; icon?: LucideIcon; alert?: boolean; sub?: string }[];
-  value: T;
-  onChange: (next: T) => void;
-  dark?: boolean;
-}) {
-  const index = Math.max(
-    0,
-    options.findIndex((o) => o.key === value),
-  );
-  const [slide] = useState(() => new Animated.Value(index));
-  const [width, setWidth] = useState(0);
-  // The track has 4 px of padding on each side; the rest is shared equally.
-  const each = width ? (width - 8) / options.length : 0;
-
-  useEffect(() => {
-    if (prefersReducedMotion()) {
-      slide.setValue(index);
-      return;
-    }
-    Animated.spring(slide, { toValue: index, friction: 9, tension: 70, useNativeDriver: native }).start();
-  }, [slide, index]);
-
-  return (
-    <View
-      style={[styles.tabs, !dark && styles.tabsLight]}
-      accessibilityRole="tablist"
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {each ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.tabPill,
-            !dark && styles.tabPillLight,
-            { width: each },
-            { transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, each] }) }] },
-          ]}
-        />
-      ) : null}
-      {options.map((o) => {
-        const active = o.key === value;
-        const text = dark ? (active ? colors.header : colors.white) : active ? colors.header : colors.secondary;
-        const Icon = o.icon;
-        // The count: quiet on the chosen side, mint on the other side when something is waiting.
-        const loud = !!o.alert && !active;
-        const badge = loud
-          ? { bg: colors.mint, fg: colors.header }
-          : dark
-            ? active
-              ? { bg: colors.header, fg: colors.white }
-              : { bg: 'rgba(255,255,255,0.16)', fg: colors.white }
-            : active
-              ? { bg: colors.teal, fg: colors.white }
-              : { bg: colors.border, fg: colors.body };
-        return (
-          <Tap
-            key={o.key}
-            onPress={() => onChange(o.key)}
-            accessibilityRole="tab"
-            accessibilityLabel={`${o.label}, ${o.count}`}
-            accessibilityState={{ selected: active }}
-            style={[styles.tab, !dark && styles.tabLight]}>
-            {Icon ? <Icon size={17} color={dark && active ? colors.teal : text} strokeWidth={2.2} /> : null}
-            {o.sub ? (
-              // Two lines: the name, and the dates it covers underneath.
-              <View>
-                <Text weight="semibold" size={type.helper} color={text}>
-                  {o.label}
-                </Text>
-                <Text size={12} color={active ? colors.tealDark : colors.secondary}>
-                  {o.sub}
-                </Text>
-              </View>
-            ) : (
-              <Text weight={dark && active ? 'bold' : 'semibold'} size={dark ? type.body : type.helper} color={text}>
-                {o.label}
-              </Text>
-            )}
-            <View style={[styles.count, { backgroundColor: badge.bg }]}>
-              <Text weight="bold" size={12} color={badge.fg}>
-                {o.count}
-              </Text>
+            <View style={styles.dots}>
+              {Array.from({ length: busy }, (_, n) => (
+                <View key={n} style={[styles.stripDot, { backgroundColor: on ? colors.teal : colors.mint }]} />
+              ))}
             </View>
           </Tap>
         );
@@ -921,225 +798,61 @@ function Switch<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  optIn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 13,
-    borderRadius: 18,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  readBox: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.white,
-  },
-  readOn: { backgroundColor: colors.teal, borderColor: colors.teal },
-  // A two-part switch on the dark picture: a raised frosted track, like the tiles on the other
-  // headers, with a white pill for the chosen side. It lifts off the picture instead of lying flat.
-  tabs: {
-    flexDirection: 'row',
-    padding: 4,
-    marginTop: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.34)',
-    boxShadow: '0 12px 28px rgba(4,27,28,0.3), inset 0 1px 0 rgba(255,255,255,0.22)',
-  },
-  tab: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    borderRadius: 999,
-  },
-  tabPill: {
-    position: 'absolute',
-    top: 4,
-    bottom: 4,
-    left: 4,
-    borderRadius: 999,
-    backgroundColor: colors.white,
-    boxShadow: '0 6px 14px rgba(4,27,28,0.28), 0 1px 2px rgba(4,27,28,0.2), inset 0 -2px 0 rgba(14,163,131,0.14)',
-  },
-  // The light switch on the page: a soft grey track with a white pill, quieter than the one in the header.
-  tabsLight: { marginTop: 0, borderRadius: 20, backgroundColor: 'rgba(11,59,60,0.06)', borderColor: 'transparent' },
-  tabLight: { minHeight: 46, borderRadius: 16, gap: 8 },
-  tabPillLight: {
-    borderRadius: 16,
-    backgroundColor: colors.white,
-    boxShadow: shadow.card,
-    borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.22)',
-  },
   // A group of cards with the page's usual space between them.
   stack: { gap: space.gap },
-  count: {
-    minWidth: 22,
-    height: 20,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  caps: { textTransform: 'uppercase', letterSpacing: 0.8 },
+  center: { textAlign: 'center' },
 
-  strip: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  // The week on the dark header: its name and arrows over the seven days, as one sheet of glass.
+  week: {
+    marginTop: 12,
+    padding: 6,
+    borderRadius: 24,
+    backgroundColor: 'rgba(8,44,46,0.42)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  weekNav: { flexDirection: 'row', alignItems: 'center' },
+  weekArrow: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  weekArrowOff: { opacity: 0.3 },
+  weekName: { flex: 1, alignItems: 'center' },
+  strip: { flexDirection: 'row', gap: 2, marginTop: 2 },
   stripDay: {
     flex: 1,
     alignItems: 'center',
-    gap: 3,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    gap: 2,
+    paddingTop: 8,
+    paddingBottom: 7,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'transparent',
   },
-  stripToday: { borderColor: colors.mint, backgroundColor: 'rgba(94,224,181,0.14)' },
-  // The chosen day shows the white pill behind it, so its own background and edge step aside.
-  stripOn: { backgroundColor: 'transparent', borderColor: 'transparent' },
+  stripToday: { borderColor: 'rgba(94,224,181,0.6)' },
   stripPill: {
     position: 'absolute',
     top: 0,
     bottom: 0,
     left: 0,
-    borderRadius: 16,
+    borderRadius: 18,
     backgroundColor: colors.white,
     boxShadow: shadow.dark,
   },
-  stripDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'transparent' },
+  dots: { flexDirection: 'row', gap: 3, height: 5 },
+  stripDot: { width: 5, height: 5, borderRadius: 3 },
 
-  weekNav: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 11 },
-  weekArrow: {
-    width: 44,
-    height: 44,
-    borderRadius: 18,
-    alignItems: 'center',
+  dayTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dayLine: { letterSpacing: -0.4 },
+  todayLink: {
+    minHeight: 32,
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-  },
-  weekArrowOff: { opacity: 0.35 },
-  weekName: { flex: 1, alignItems: 'center' },
-
-  dayTop: { gap: 2, marginTop: 2, marginBottom: 2 },
-  dayLine: { letterSpacing: -0.4, lineHeight: 21 },
-  center: { textAlign: 'center' },
-  visit: {
-    padding: 13,
-    gap: 10,
-    borderRadius: 24,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
-  },
-  visitTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  visitRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  visitFoot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  free: { alignItems: 'center', gap: 4, paddingVertical: 15 },
-  nextLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    minHeight: 40,
-    marginTop: 10,
-    paddingLeft: 13,
-    paddingRight: 8,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: 'rgba(14,163,131,0.4)',
-  },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-
-  how: {
-    gap: 4,
-    padding: 13,
-    borderRadius: 24,
-    backgroundColor: colors.tealSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.22)',
-  },
-  steps: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 10 },
-  step: { flex: 1, alignItems: 'center', gap: 2 },
-  stepDot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    marginBottom: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.header,
-  },
-  stepLine: {
-    width: 18,
-    height: 2,
-    borderRadius: 1,
-    marginTop: 10,
-    marginHorizontal: -9,
-    backgroundColor: 'rgba(14,163,131,0.4)',
-  },
-  ask: { gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  open: { padding: 13, gap: 10, borderRadius: 24 },
-  openTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  openFacts: { gap: 7 },
-  hide: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.fill,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  why: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 999,
+    paddingHorizontal: 13,
+    borderRadius: 16,
     backgroundColor: colors.tealSoft,
   },
-  answers: { flexDirection: 'row', gap: 8 },
-  answerSide: { flex: 1, minHeight: 44 },
-  answerMain: { flex: 1.25, minHeight: 44 },
-  result: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 44,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 14,
-    backgroundColor: colors.tealSoft,
-  },
-  resultWait: { backgroundColor: '#FEF6E7' },
-  resultBlock: { backgroundColor: tones.red.bg },
-  meter: {
-    gap: 8,
-    padding: 13,
-    borderRadius: 20,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
-  },
+  meter: { gap: 7 },
   meterTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  meterTrack: { height: 7, borderRadius: 4, backgroundColor: colors.fill, overflow: 'hidden' },
+  meterTrack: { height: 7, borderRadius: 4, backgroundColor: '#EDF1EF', overflow: 'hidden' },
   meterFill: { height: 7, borderRadius: 4 },
+
   extra: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1148,10 +861,11 @@ const styles = StyleSheet.create({
     paddingLeft: 13,
     paddingRight: 16,
     paddingVertical: 12,
-    borderRadius: 22,
-    overflow: 'hidden',
+    borderRadius: radius.card,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.18)',
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: shadow.card,
   },
   extraIcon: {
     width: 42,
@@ -1162,16 +876,40 @@ const styles = StyleSheet.create({
     backgroundColor: colors.header,
     boxShadow: '0 6px 14px rgba(11,59,60,0.24)',
   },
-  pay: {
+
+  openTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  pay: { letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  facts: { gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.tealRow },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ask: { gap: 9 },
+  answers: { flexDirection: 'row', gap: 8 },
+  answerSide: { flex: 1, minHeight: 46 },
+  answerMain: { flex: 1.5, minHeight: 46 },
+  hide: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: colors.page,
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    marginVertical: -8,
+    paddingHorizontal: 14,
+    borderRadius: 22,
   },
-  payCell: { flex: 1, alignItems: 'center', gap: 1, paddingHorizontal: 4 },
-  payRule: { width: StyleSheet.hairlineWidth, height: 26, backgroundColor: colors.border },
-  resultOff: { backgroundColor: colors.fill },
+  result: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 14,
+    backgroundColor: colors.tealSoft,
+  },
+  resultWait: { backgroundColor: '#FEF6E7' },
+  resultBlock: { backgroundColor: tones.red.bg },
+  resultOff: { backgroundColor: '#F1F4F2' },
+  step: { flex: 1, alignItems: 'center', gap: 2 },
   track: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 2 },
   trackLine: {
     width: 22,
@@ -1196,7 +934,7 @@ const styles = StyleSheet.create({
   markDone: { backgroundColor: colors.teal, borderColor: colors.teal },
   markNow: { backgroundColor: '#FEF6E7', borderColor: '#F0A64A' },
   moreButton: {
-    minHeight: 44,
+    minHeight: 46,
     borderRadius: 23,
     flexDirection: 'row',
     alignItems: 'center',

@@ -6,7 +6,7 @@ import { Animated, Easing, Linking, Platform, StyleSheet, View, type StyleProp, 
 import { Face } from '@/components/Art';
 import { prefersReducedMotion, Tap, Text } from '@/components/ui';
 import { formatTime, statusLabel, statusTone, type Visit } from '@/data/mock';
-import { colors, tones, type } from '@/theme';
+import { colors, radius, shadow, tones, type } from '@/theme';
 
 const native = Platform.OS !== 'web';
 
@@ -396,9 +396,9 @@ const ticket = StyleSheet.create({
   card: {
     padding: 10,
     gap: 10,
-    borderRadius: 22,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
-    boxShadow: '0 1px 2px rgba(11,59,60,0.04), 0 14px 28px -14px rgba(11,59,60,0.18)',
+    boxShadow: shadow.card,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   lead: {

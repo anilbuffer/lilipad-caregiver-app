@@ -2,10 +2,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { FLOAT } from '@/components/List';
 import { Tap, Text } from '@/components/ui';
 import { sameDay } from '@/data/mock';
-import { colors, type } from '@/theme';
+import { colors, radius, shadow, type } from '@/theme';
 
 const MONTHS = [
   'January',
@@ -121,11 +120,11 @@ export function MonthPicker({
 const styles = StyleSheet.create({
   box: {
     padding: 10,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   head: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

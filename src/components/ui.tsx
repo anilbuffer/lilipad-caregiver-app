@@ -1391,9 +1391,9 @@ export const styles = StyleSheet.create({
     overflow: "hidden",
   },
   iconSquare: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.control,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
   },

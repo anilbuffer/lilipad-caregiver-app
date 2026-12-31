@@ -15,14 +15,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GoChevrons, prefersReducedMotion, Tap, Text } from '@/components/ui';
-import { colors, noOutline, tones, type, type Tone } from '@/theme';
+import { colors, noOutline, radius, shadow, tones, type, type Tone } from '@/theme';
 
 // The app's list language: a quiet label, then floating white cards, one per row. Each card has a
 // round pastel badge on the left, two lines of text in the middle, and a small action or picture on
 // the right. A sheet rises from the bottom for anything you fill in.
 
 /** The pastel behind a badge: a little deeper than the tone's page tint, so it shows on white. */
-const PASTEL: Record<Tone, string> = {
+export const PASTEL: Record<Tone, string> = {
   green: '#DAF5E7',
   amber: '#FDEFCF',
   red: '#FDE3E3',
@@ -85,6 +85,18 @@ export function LinkChip({ label, onPress }: { label: string; onPress: () => voi
       </Text>
       <GoChevrons color={colors.tealDark} size={12} />
     </Tap>
+  );
+}
+
+/** What tapping a whole row does, in a word. It only looks like a button: the row itself is what is tapped. */
+export function GoPill({ label }: { label: string }) {
+  return (
+    <View style={styles.linkChip}>
+      <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+        {label}
+      </Text>
+      <GoChevrons color={colors.tealDark} size={12} />
+    </View>
   );
 }
 
@@ -331,12 +343,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#DDF3EC',
   },
   group: {
-    borderRadius: 16,
+    borderRadius: radius.card,
     overflow: 'hidden',
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
   rule: { height: StyleSheet.hairlineWidth, marginLeft: 57, backgroundColor: colors.border },
   rowFlat: {
@@ -379,11 +391,11 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 13,
     paddingVertical: 9,
-    borderRadius: 16,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
+    boxShadow: shadow.card,
   },
 
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },

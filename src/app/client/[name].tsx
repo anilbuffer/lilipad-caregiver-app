@@ -5,7 +5,6 @@ import {
   ClipboardList,
   DoorOpen,
   FileBadge,
-  HeartPulse,
   Languages,
   Lock,
   Mail,
@@ -19,16 +18,15 @@ import {
   Siren,
   Stethoscope,
   TriangleAlert,
-  UsersRound,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { Lead, Panel, Points, TimePill } from '@/components/Panels';
 import { PlanBody } from '@/components/PlanBody';
-import { Tabs } from '@/components/Tabs';
+import { GlassTabs } from '@/components/Tabs';
 import { Message, Screen, softWhite, Tap, Text, Swap } from '@/components/ui';
 import { Avatar, callNumber, Rise } from '@/components/visit';
 import { carePlans } from '@/data/carePlans';
@@ -38,14 +36,14 @@ import { formatDay, formatRange } from '@/data/mock';
 import { services, type ServiceLine, type Waiver } from '@/data/services';
 import { AddressReveal, useAddressGate } from '@/components/AddressGate';
 import { useStore } from '@/store';
-import { colors, tones, type } from '@/theme';
+import { colors, radius, shadow, tones, type } from '@/theme';
 
 type Part = 'about' | 'plan' | 'health' | 'team';
-const parts: { key: Part; label: string; icon: LucideIcon }[] = [
-  { key: 'about', label: 'About', icon: ClipboardList },
-  { key: 'plan', label: 'Care plan', icon: HeartPulse },
-  { key: 'health', label: 'Health', icon: Stethoscope },
-  { key: 'team', label: 'Care team', icon: UsersRound },
+const parts: { key: Part; label: string }[] = [
+  { key: 'about', label: 'About' },
+  { key: 'plan', label: 'Care plan' },
+  { key: 'health', label: 'Health' },
+  { key: 'team', label: 'Care team' },
 ];
 
 /**
@@ -126,13 +124,12 @@ export default function ClientRecordScreen() {
         <Action icon={MessageCircle} label="Office" onPress={() => router.navigate('/chat/office')} />
         <Action icon={Siren} label="Incident" onPress={() => router.navigate('/incident')} />
       </View>
+      <GlassTabs tabs={parts} value={part} onChange={setPart} />
     </>
   );
 
   return (
     <Screen back eyebrow="My clients" art="bloom" hero={hero}>
-      <Tabs tabs={parts} value={part} onChange={setPart} />
-
       {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
       <Swap id={part}>
         {part === 'about' ? (
@@ -534,12 +531,12 @@ const styles = StyleSheet.create({
     gap: 6,
     minHeight: 40,
     paddingHorizontal: 12,
-    borderRadius: 20,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
-    boxShadow: '0 1px 2px rgba(11,59,60,0.05)',
+    boxShadow: shadow.card,
   },
   partOn: { backgroundColor: colors.header },
-  card: { padding: 13, gap: 10, borderRadius: 18, backgroundColor: colors.white, boxShadow: FLOAT },
+  card: { padding: 13, gap: 10, borderRadius: radius.card, backgroundColor: colors.white, boxShadow: shadow.card },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   note: { flexDirection: 'row', gap: 8, padding: 10, borderRadius: 14, backgroundColor: colors.tealRow },
   wide: {
