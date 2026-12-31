@@ -19,7 +19,7 @@ const LENGTHS = [1, 2, 3, 4];
  */
 export default function Unscheduled() {
   const router = useRouter();
-  const { visits, today, startUnscheduled } = useStore();
+  const { visits, today, startUnscheduled, selfDirected } = useStore();
   const now = useNowMinutes();
   const rules = agencyRules.unscheduled;
 
@@ -39,9 +39,10 @@ export default function Unscheduled() {
   const overlap = mine.find((v) => v.status === 'scheduled' && v.start < span.end && span.start < v.end);
   const block = busy ? `Clock out of ${conflictLine(busy)} first.` : limitProblem(span, visits, today);
   const needsNote = reason === 'Other' && !note.trim();
-  const ready = !!who && !!reason && !needsNote && !block;
+  // A self-directed client has no schedule, so every visit starts here and needs no reason.
+  const ready = !!who && (selfDirected || (!!reason && !needsNote)) && !block;
 
-  if (!rules.allowed) {
+  if (!rules.allowed && !selfDirected) {
     return (
       <Screen back eyebrow="Not on the schedule" title="Unscheduled visit">
         <View style={styles.rule}>
@@ -57,12 +58,16 @@ export default function Unscheduled() {
   return (
     <Screen
       back
-      eyebrow="Not on the schedule"
-      title="Unscheduled visit"
-      intro="Use this only for a visit your agency did not put on your schedule."
+      eyebrow={selfDirected ? 'Self-directed care' : 'Not on the schedule'}
+      title={selfDirected ? 'Start a visit' : 'Unscheduled visit'}
+      intro={
+        selfDirected
+          ? 'Your client decides when you come. Start the visit when you arrive.'
+          : 'Use this only for a visit your agency did not put on your schedule.'
+      }
       art="bloom">
       {/* What happens to an unscheduled visit, said before anything is entered. */}
-      <View style={styles.how}>
+      <View style={[styles.how, selfDirected && { display: 'none' }]}>
         <View style={styles.howRow}>
           <BellRing size={17} color={colors.tealDark} />
           <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
@@ -131,8 +136,10 @@ export default function Unscheduled() {
         })}
       </View>
 
-      <SectionLabel>Why is it needed?</SectionLabel>
-      <View style={[styles.chips, { flexWrap: 'wrap' }]} accessibilityRole="radiogroup">
+      {selfDirected ? null : <SectionLabel>Why is it needed?</SectionLabel>}
+      <View
+        style={[styles.chips, { flexWrap: 'wrap' }, selfDirected && { display: 'none' }]}
+        accessibilityRole="radiogroup">
         {unscheduledReasons.map((r) => {
           const on = r === reason;
           return (
@@ -184,13 +191,19 @@ export default function Unscheduled() {
       ) : null}
 
       <Button
-        label="Tell my agency and clock in"
+        label={selfDirected ? 'Go to clock in' : 'Tell my agency and clock in'}
         icon={Play}
         disabled={!ready}
         onPress={() => {
           const from = clients.find((c) => c.client === who);
           if (!from) return;
-          const id = startUnscheduled(from, hours * 60, reason, note.trim() || undefined);
+          const id = startUnscheduled(
+            from,
+            hours * 60,
+            selfDirected ? 'Self-directed visit' : reason,
+            note.trim() || undefined,
+            selfDirected,
+          );
           router.replace({ pathname: '/clock-in/[id]', params: { id } });
         }}
       />

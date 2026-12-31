@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter, useIsFocused } from 'expo-router';
+import * as DocumentPicker from 'expo-document-picker';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -11,6 +12,16 @@ import {
   Check,
   ChevronRight,
   Circle,
+  FilePen,
+  HeartHandshake,
+  House,
+  Stethoscope,
+  Syringe,
+  Target,
+  UserRoundCheck,
+  MapPinOff,
+  Play,
+  Upload,
   LogIn,
   LogOut,
   Clock,
@@ -23,6 +34,7 @@ import {
   Square,
   type LucideIcon,
 } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Badge, Group, LinkChip, ListRow, MiniBars, SectionLabel, Sheet, TextBadge } from '@/components/List';
@@ -30,7 +42,7 @@ import { CareArt } from '@/components/Art';
 import { CardArt } from '@/components/OnboardingArt';
 import { SyncPanel } from '@/components/Sync';
 import { isVisitDone as isDone, isVisitProblem as isProblem, TimelineStep as Step } from '@/components/Timeline';
-import { Button, GlassTile, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
+import { Button, GlassTile, GoChevrons, Screen, softWhite, Stats, Tap, Text } from '@/components/ui';
 import {
   asHours,
   asTimer,
@@ -54,7 +66,10 @@ import {
   statusLabel,
   type Visit,
 } from '@/data/mock';
-import { careName } from '@/data/services';
+import { careName, type ServiceLine } from '@/data/services';
+import { recordFor } from '@/data/clients';
+import { dashboards } from '@/data/roles';
+import { locationAllowed } from '@/location';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
 import { docsMissing, hoursWorked } from '@/visitRules';
@@ -85,6 +100,10 @@ export default function Today() {
     lessonsDone,
     trainingReminded,
     setTrainingReminded,
+    documents,
+    sendCertificate,
+    submitDocument,
+    selfDirected,
   } = useStore();
   const { myTodos, toggleTodo } = useRecordings();
   // Training that needs the caregiver: credentials that are out of date or running out and not
@@ -93,7 +112,38 @@ export default function Today() {
   const dueCourses = courses.filter((c) => (lessonsDone[c.id] ?? 0) < c.lessons.length);
   // Only while Home is the screen in front: it must never pop up over another screen.
   const focused = useIsFocused();
-  const remind = focused && !trainingReminded && dueCreds.length + dueCourses.length > 0;
+  // Forms to sign and papers the agency asked for come up in the same reminder.
+  const dueDocs = documents.filter((d) => d.status === 'to_sign' || d.status === 'requested');
+  const dueCount = dueCreds.length + dueCourses.length + dueDocs.length;
+  const remind = focused && !trainingReminded && dueCount > 0;
+  // What was uploaded from the reminder itself, so the caregiver sees it went.
+  const [sentNow, setSentNow] = useState<string[]>([]);
+  const [fileProblem, setFileProblem] = useState('');
+  const pick = async (name: string, send: (file: string) => void) => {
+    setFileProblem('');
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'] });
+      if (picked.canceled) return;
+      send(picked.assets[0]?.name ?? 'File');
+      setSentNow((all) => [...all, name]);
+    } catch {
+      setFileProblem('Your files could not be opened on this device.');
+    }
+  };
+  // The state asks for location on every visit, but the phone lets its owner say no. So this is
+  // checked each time Home comes to the front, and a reminder is shown while it is off.
+  const [locationOff, setLocationOff] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let here = true;
+      locationAllowed().then((ok) => {
+        if (here) setLocationOff(!ok);
+      });
+      return () => {
+        here = false;
+      };
+    }, []),
+  );
   const openTraining = (params: { cred?: string; course?: string }) => {
     setTrainingReminded(true);
     router.navigate({ pathname: '/training', params });
@@ -184,7 +234,43 @@ export default function Today() {
         </Tap>
       ) : null}
 
-      {focus ? (
+      {locationOff && me.line !== 'IRSS' ? (
+        <Tap
+          onPress={() => router.navigate('/location')}
+          accessibilityLabel="Location is off. Your state requires it for each visit. Turn it on"
+          style={styles.locationOff}>
+          <MapPinOff size={18} color="#B45309" strokeWidth={2.2} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="semibold" size={type.body} color="#92400E">
+              Location is off
+            </Text>
+            <Text size={type.helper} color={colors.body}>
+              Your state requires it to record each visit. Tap to turn it on.
+            </Text>
+          </View>
+          <ChevronRight size={18} color="#B45309" />
+        </Tap>
+      ) : null}
+
+      {/* No schedule for a self-directed client: this card stands in for "up next", and stays under
+          the visit while one is going on, without its start button. */}
+      {selfDirected && focus ? (
+        <SelfDirectedCard
+          during
+          visits={visits}
+          hoursWeek={hoursWeek}
+          onStart={() => router.navigate('/unscheduled')}
+          onClient={(name) => router.navigate({ pathname: '/client/[name]', params: { name } })}
+        />
+      ) : null}
+      {selfDirected && !focus ? (
+        <SelfDirectedCard
+          visits={visits}
+          hoursWeek={hoursWeek}
+          onStart={() => router.navigate('/unscheduled')}
+          onClient={(name) => router.navigate({ pathname: '/client/[name]', params: { name } })}
+        />
+      ) : focus ? (
         <NowCard
           visit={focus}
           today={today}
@@ -203,6 +289,20 @@ export default function Today() {
           </Text>
         </View>
       )}
+
+      {/* Home is built for the kind of caregiver signed in: this says which, and what comes first. */}
+      <KindCard
+        line={me.line}
+        onGo={() => {
+          const to = dashboards[me.line].action.to;
+          const client = (focus ?? visits.find((v) => !v.daily) ?? visits[0])?.client;
+          if (to === 'nurse') router.navigate({ pathname: '/chat/[id]', params: { id: 'supervisor' } });
+          else if (to === 'start') router.navigate('/unscheduled');
+          else if (to === 'plan' && client) router.navigate({ pathname: '/client/[name]', params: { name: client } });
+          else if (focus) openVisit(focus.id);
+          else router.navigate('/schedule');
+        }}
+      />
 
       {/* The three things a caregiver does most, one tap each. */}
       {live || comingUp ? (
@@ -336,8 +436,8 @@ export default function Today() {
       <Sheet
         open={remind}
         onClose={() => setTrainingReminded(true)}
-        title="Training to take care of"
-        line={`${dueCreds.length + dueCourses.length} ${dueCreds.length + dueCourses.length === 1 ? 'item needs' : 'items need'} you`}
+        title="To take care of"
+        line={`${dueCount} ${dueCount === 1 ? 'item needs' : 'items need'} you · training and documents`}
         icon={GraduationCap}
         tone={dueCreds.some((c) => c.expired) ? 'red' : 'amber'}>
         {dueCreds.length ? (
@@ -349,7 +449,13 @@ export default function Today() {
                 title={c.name}
                 line={`${c.status} · ${c.detail}`}
                 label={`${c.name}, ${c.status}. Open it`}
-                onPress={() => openTraining({ cred: c.id })}
+                // A certificate can be uploaded right here. An evaluation is done with the supervisor.
+                right={
+                  c.id === 'evaluation' ? undefined : (
+                    <LinkChip label="Upload" onPress={() => pick(c.name, (file) => sendCertificate(c.id, file))} />
+                  )
+                }
+                onPress={c.id === 'evaluation' ? () => openTraining({ cred: c.id }) : undefined}
               />
             ))}
           </Group>
@@ -368,7 +474,43 @@ export default function Today() {
             ))}
           </Group>
         ) : null}
-        <Button label="Not now" kind="soft" onPress={() => setTrainingReminded(true)} />
+        {dueDocs.length ? (
+          <Group>
+            {dueDocs.map((d) => (
+              <ListRow
+                key={d.id}
+                left={<Badge icon={d.status === 'requested' ? Upload : FilePen} tone="amber" />}
+                title={d.name}
+                line={`${d.status === 'requested' ? 'Your agency asked for this' : 'To read and sign'} · by ${formatShortDay(d.date)}`}
+                label={`${d.name}. ${d.status === 'requested' ? 'Upload it' : 'Open it to sign'}`}
+                right={
+                  d.status === 'requested' ? (
+                    <LinkChip label="Upload" onPress={() => pick(d.name, (file) => submitDocument(d.id, file))} />
+                  ) : undefined
+                }
+                onPress={
+                  d.status === 'requested'
+                    ? undefined
+                    : () => {
+                        setTrainingReminded(true);
+                        router.navigate('/documents');
+                      }
+                }
+              />
+            ))}
+          </Group>
+        ) : null}
+        {sentNow.length ? (
+          <Text size={type.helper} color={colors.tealDark}>
+            Sent to your agency: {sentNow.join(', ')}. They check it and tell you when it is approved.
+          </Text>
+        ) : null}
+        {fileProblem ? (
+          <Text size={type.helper} color="#B91C1C">
+            {fileProblem}
+          </Text>
+        ) : null}
+        <Button label={sentNow.length ? 'Done' : 'Not now'} kind="soft" onPress={() => setTrainingReminded(true)} />
       </Sheet>
     </Screen>
   );
@@ -504,6 +646,141 @@ function NowCard({
           )}
         </View>
       </View>
+    </View>
+  );
+}
+
+/**
+ * Home for a caregiver whose client directs their own care. There is no schedule to show, so the
+ * card says so, shows how many of the week's authorized hours are used, and starts a visit.
+ */
+function SelfDirectedCard({
+  visits,
+  hoursWeek,
+  onStart,
+  onClient,
+  during,
+}: {
+  /** A visit is going on: only the week's hours are shown, not the start button. */
+  during?: boolean;
+  visits: Visit[];
+  hoursWeek: number;
+  onStart: () => void;
+  onClient: (name: string) => void;
+}) {
+  const from = visits.find((v) => !v.daily);
+  if (!from) return null;
+  const first = from.client.split(' ')[0];
+  // "28 hours a week" on the client's authorization.
+  const allowed = parseInt(recordFor(from.client).authorization.hours, 10) || 0;
+  const used = Math.round(hoursWeek * 10) / 10;
+  const share = allowed ? Math.min(1, used / allowed) : 0;
+  return (
+    <View style={styles.now}>
+      <View style={[styles.ring, styles.ringBig]} pointerEvents="none" />
+      <View style={[styles.ring, styles.ringMid]} pointerEvents="none" />
+      <Tap onPress={() => onClient(from.client)} accessibilityLabel={`Open ${from.client}’s record`} style={styles.who}>
+        <Avatar name={from.client} size={44} />
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight="semibold" size={10} color={colors.tealDark} style={styles.caps} numberOfLines={1}>
+            Self-directed · no set schedule
+          </Text>
+          <Text weight="bold" size={16} color={colors.text} numberOfLines={1} style={styles.name}>
+            {from.client}
+          </Text>
+          <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
+            {from.service}
+          </Text>
+        </View>
+        <ChevronRight size={18} color={colors.tealDark} />
+      </Tap>
+      <Text size={type.helper} color={colors.body} style={{ lineHeight: 17 }}>
+        {first} directs their own care and tells you when to come. Start the visit when you arrive; you clock in and out
+        the same way.
+      </Text>
+      {allowed ? (
+        <View style={{ gap: 5 }}>
+          <View style={styles.facts}>
+            <Fact icon={Hourglass} text={`${used} of ${allowed} hours used this week`} />
+          </View>
+          <View style={styles.track}>
+            <View style={[styles.trackFill, { width: `${Math.round(share * 100)}%` }]} />
+          </View>
+          <Text size={type.label} color={colors.secondary}>
+            {Math.max(0, Math.round((allowed - used) * 10) / 10)} hours left on the authorization for this week.
+          </Text>
+        </View>
+      ) : null}
+      {during ? null : <Button label="Start a visit" icon={Play} onPress={onStart} />}
+    </View>
+  );
+}
+
+const kindIcon: Record<ServiceLine, LucideIcon> = {
+  CFC: HeartHandshake,
+  IHSS: UserRoundCheck,
+  CNA: Stethoscope,
+  HCBS: Target,
+  PDN: Syringe,
+  IRSS: House,
+};
+
+/**
+ * Which kind of caregiver this Home is built for: a white floating card like the others, with the
+ * role in a pastel badge, what the dashboard is built around as three ticked tiles, and the one
+ * shortcut that fits the role as a soft strip along the bottom.
+ */
+function KindCard({ line, onGo }: { line: ServiceLine; onGo: () => void }) {
+  const d = dashboards[line];
+  const [title, sub] = d.kind.split(' · ');
+  return (
+    <View style={styles.kind}>
+      <View style={[styles.ring, styles.ringMid]} pointerEvents="none" />
+      <View style={[styles.ring, styles.ringSmall]} pointerEvents="none" />
+      <View style={styles.kindHead}>
+        <Badge icon={kindIcon[line]} tone="teal" />
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight="semibold" size={10} color={colors.tealDark} style={styles.caps} numberOfLines={1}>
+            Your dashboard
+          </Text>
+          <Text weight="bold" size={15} color={colors.text} numberOfLines={1} style={styles.name}>
+            {title}
+          </Text>
+        </View>
+        {sub ? (
+          <View style={styles.kindTag}>
+            <Text weight="semibold" size={type.label} color={colors.tealDark} numberOfLines={1}>
+              {sub.charAt(0).toUpperCase() + sub.slice(1)}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <Text size={type.helper} color={colors.secondary} style={{ lineHeight: 17 }}>
+        {d.line}
+      </Text>
+      <View style={styles.kindRow}>
+        {d.focus.map((f) => (
+          <View key={f} style={styles.kindTile}>
+            <View style={styles.kindTick}>
+              <Check size={10} color={colors.white} strokeWidth={3.4} />
+            </View>
+            <Text weight="medium" size={type.label} color={colors.text} style={styles.kindTileText}>
+              {f}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <Tap
+        onPress={onGo}
+        accessibilityRole="link"
+        accessibilityLabel={d.action.label}
+        style={styles.kindGo}
+        pressedStyle={{ backgroundColor: '#D5EFE7' }}>
+        <Text weight="semibold" size={type.body} color={colors.tealDark} style={{ flex: 1 }}>
+          {d.action.label}
+        </Text>
+        <GoChevrons color={colors.tealDark} size={15} />
+      </Tap>
     </View>
   );
 }
@@ -711,6 +988,63 @@ const styles = StyleSheet.create({
   },
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
   tiles: { marginTop: 14 },
+  kind: {
+    gap: 10,
+    padding: 13,
+    borderRadius: 22,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: shadow.card,
+    overflow: 'hidden',
+  },
+  kindHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  kindTag: {
+    height: 24,
+    maxWidth: 150,
+    paddingHorizontal: 9,
+    borderRadius: 12,
+    justifyContent: 'center',
+    backgroundColor: colors.tealSoft,
+  },
+  kindRow: { flexDirection: 'row', gap: 6 },
+  kindTile: {
+    flex: 1,
+    gap: 5,
+    padding: 8,
+    borderRadius: 14,
+    backgroundColor: colors.fill,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  kindTick: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.teal,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kindTileText: { lineHeight: 14 },
+  kindGo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 42,
+    paddingHorizontal: 13,
+    borderRadius: 14,
+    backgroundColor: '#DDF3EC',
+  },
+  locationOff: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 18,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: 'rgba(217,119,6,0.4)',
+  },
   restricted: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -96,7 +96,8 @@ function Flow({ visit: v }: { visit: Visit }) {
     const marked = total - left;
     // The agency can ask for every care task to be marked before the visit is closed.
     const tasksOk = !agencyRules.tasksBeforeClockOut || left === 0;
-    const ready = located === true && gate.ok && tasksOk;
+    // Location off does not block clocking out: the caregiver is reminded instead.
+    const ready = located !== null && gate.ok && tasksOk;
 
     if (confirming) {
       return (
@@ -158,12 +159,7 @@ function Flow({ visit: v }: { visit: Visit }) {
                     ? `Next, ${v.client.split(' ')[0]} or their representative confirms the visit.`
                     : 'Clock out unlocks when location is on.'}
             </Text>
-            <Button
-              label="Continue"
-              go
-              disabled={!ready}
-              onPress={() => setConfirming(true)}
-            />
+            <Button label="Continue" go disabled={!ready} onPress={() => setConfirming(true)} />
           </View>
         }>
         {/* Where the visit is and whether the phone's location is on, as one card. */}
@@ -178,7 +174,7 @@ function Flow({ visit: v }: { visit: Visit }) {
                 ? 'This takes a moment.'
                 : located
                   ? 'Demo: the distance to the client’s home is not checked yet.'
-                  : 'Turn on location so the app can check where you are.'
+                  : 'Your state requires location for this service. You can still clock out; the visit is marked “no location”.'
             }
           />
           {located === false ? (

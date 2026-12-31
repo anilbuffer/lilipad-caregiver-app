@@ -70,7 +70,7 @@ export const clientRecords: Record<string, ClientRecord> = {
     emergency: [{ role: 'Son, authorized representative', name: 'Marcus Brooks', phone: '(406) 555-0177' }],
     authorization: {
       number: 'PA-51377',
-      hours: '12 hours a week',
+      hours: '20 hours a week',
       from: 'Oct 1, 2026',
       to: 'Sep 30, 2027',
       payer: 'Medicaid',

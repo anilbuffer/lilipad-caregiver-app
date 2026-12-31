@@ -40,6 +40,11 @@ export type ServiceInfo = {
   daily?: boolean;
   /** The visit can take place out in the community, not only at the client's home. */
   community?: boolean;
+  /**
+   * The client directs their own care and decides when the caregiver comes, so the agency sets no
+   * schedule: the caregiver starts each visit on arrival.
+   */
+  selfDirected?: boolean;
 };
 
 const PERSONAL_CARE: TaskGroup = {
@@ -121,6 +126,7 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     name: 'In-Home Support Services',
     role: 'Attendant',
     groups: [PERSONAL_CARE, HOMEMAKER, HEALTH_MAINTENANCE],
+    selfDirected: true,
   },
   HCBS: {
     short: 'HCBS',

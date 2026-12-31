@@ -1,6 +1,18 @@
 import { useRouter } from 'expo-router';
-import { Cake, CircleHelp, Lock, Mail, MailCheck, MapPin, ShieldCheck } from 'lucide-react-native';
-import { useState, type ComponentProps } from 'react';
+import {
+  Check,
+  CircleHelp,
+  Copy,
+  KeyRound,
+  Languages,
+  Lock,
+  Mail,
+  MailOpen,
+  ShieldCheck,
+  Smartphone,
+  Ticket,
+} from 'lucide-react-native';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -15,34 +27,33 @@ import {
   PasswordStrength,
   PrimaryButton,
   StepBars,
-  TextLink,
 } from '@/components/Auth';
-import { FadeIn, Text } from '@/components/ui';
+import { Flag } from '@/components/Flag';
+import { FadeIn, Tap, Text } from '@/components/ui';
+import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/language';
+import { locationAllowed } from '@/location';
 import { useStore } from '@/store';
-import { colors } from '@/theme';
+import { colors, type } from '@/theme';
 
-type Step = 1 | 2 | 3;
+type Step = 1 | 2 | 3 | 4;
 
 /** The picture in the dark area changes with the step. */
 const pictures: Record<Step, Pick<ComponentProps<typeof HeroPicture>, 'icon' | 'tags'>> = {
-  1: { icon: Mail, tags: [{ icon: Mail, label: 'Your email' }, { label: 'We send a code' }] },
-  2: { icon: MailCheck, tags: [{ icon: MailCheck, label: 'Check your email' }, { label: '6-digit code' }] },
-  3: { icon: ShieldCheck, tags: [{ icon: Lock, label: 'New password' }, { label: 'Almost done' }] },
+  1: { icon: MailOpen, tags: [{ icon: Mail, label: 'Your invite' }, { label: 'From your agency' }] },
+  2: { icon: Lock, tags: [{ icon: Lock, label: 'Your password' }, { label: 'Only you know it' }] },
+  3: { icon: Languages, tags: [{ label: 'English' }, { label: 'Español' }] },
+  4: { icon: ShieldCheck, tags: [{ icon: Smartphone, label: 'Authenticator app' }, { label: '6-digit code' }] },
 };
 
 const emailLooksRight = (email: string) => /^\S+@\S+\.\S+$/.test(email.trim());
 
-/** Turns typed digits into MM/DD/YYYY as they go in. */
-function asDate(text: string) {
-  const d = text.replace(/[^0-9]/g, '').slice(0, 8);
-  if (d.length <= 2) return d;
-  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
-  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
-}
+/** The set-up key the caregiver types into their authenticator app. Made up for the demo. */
+const SETUP_KEY = 'LILI PAD4 OS7K 2QXM';
 
 /**
- * First-time set-up, in three short steps: the email on the caregiver's profile, the code sent to
- * that email (date of birth and zip code can be added but are not required), then a new password.
+ * First-time set-up, in the order the agency's invite leads through it: the invite itself, a
+ * password, English or Spanish, then an authenticator app as the second step of every sign-in.
+ * Location comes straight after, on its own screen.
  */
 export default function Activate() {
   const router = useRouter();
@@ -51,32 +62,48 @@ export default function Activate() {
 
   const { me } = useStore();
   const [email, setEmail] = useState(me.email);
-  const [code, setCode] = useState('');
-  const [birth, setBirth] = useState('');
-  const [zip, setZip] = useState('');
+  const [invite, setInvite] = useState('');
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [show, setShow] = useState(false);
-  const [resent, setResent] = useState(false);
+  const [language, setLanguage] = useState<LanguageCode>(getLanguage);
+  const [code, setCode] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   const emailOk = emailLooksRight(email);
-  const codeOk = code.length === 6;
-  // Date of birth and zip code can be left empty. If something is typed, it must be complete.
-  const birthOk = birth.length === 0 || birth.length === 10;
-  const zipOk = zip.length === 0 || zip.length === 5;
+  const inviteOk = invite.trim().length >= 6;
   const passwordOk = password.length >= 8;
   const sameOk = again === password;
+  const codeOk = code.length === 6;
 
   function go(to: Step) {
     setTried(false);
     setStep(to);
   }
 
+  async function finish() {
+    if (busy) return;
+    setBusy(true);
+    const allowed = await locationAllowed();
+    setBusy(false);
+    // The account is ready and the caregiver is in. Location is the last thing asked.
+    router.replace(allowed ? '/today' : '/location');
+  }
+
   function next() {
     setTried(true);
-    if (step === 1 && emailOk) go(2);
-    else if (step === 2 && codeOk && birthOk && zipOk) go(3);
-    else if (step === 3 && passwordOk && sameOk) router.replace({ pathname: '/login', params: { activated: '1' } });
+    if (step === 1 && emailOk && inviteOk) go(2);
+    else if (step === 2 && passwordOk && sameOk) go(3);
+    else if (step === 3) {
+      saveLanguage(language);
+      go(4);
+    } else if (step === 4 && codeOk) finish();
   }
 
   const back = () => (step === 1 ? router.replace('/login') : go((step - 1) as Step));
@@ -85,13 +112,16 @@ export default function Activate() {
 
   return (
     <AuthShell small onBack={back} hero={<HeroPicture small key={step} {...pictures[step]} />}>
-      <StepBars step={step} total={3} />
+      <StepBars step={step} total={4} />
 
       {/* Each step slides in fresh. */}
       <FadeIn key={step}>
         {step === 1 ? (
           <>
-            <AuthTitle title="Activate your account." line="We’ll email you a code to confirm it’s you." />
+            <AuthTitle
+              title="Open your invite."
+              line="Your agency sent you an invite by email or text. Enter it here."
+            />
             <Field
               label="Email Address"
               icon={Mail}
@@ -100,72 +130,31 @@ export default function Activate() {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
+              error={tried && !emailOk ? 'Enter a full email address, like name@example.com.' : undefined}
+            />
+            <Field
+              label="Invite code"
+              icon={Ticket}
+              value={invite}
+              onChangeText={(t) => setInvite(t.toUpperCase().slice(0, 12))}
+              placeholder="From your invite, like LP-48213"
+              autoCapitalize="characters"
+              autoCorrect={false}
               returnKeyType="done"
               onSubmitEditing={next}
-              error={tried && !emailOk ? 'Enter a full email address, like name@example.com.' : undefined}
+              error={tried && !inviteOk ? 'Enter the code from your invite. It has at least 6 characters.' : undefined}
             />
             <InfoPanel
               icon={CircleHelp}
-              title="Which email?"
-              line="The one on your LiliPad OS profile. Not sure? Ask your agency."
+              title="No invite?"
+              line="Only your agency can invite you. Ask the office to send it again."
             />
-            <PrimaryButton label="Send activation code" onPress={next} />
-          </>
-        ) : null}
-
-        {step === 2 ? (
-          <>
-            <AuthTitle
-              title="Enter your code."
-              line={
-                <>
-                  We sent a 6-digit activation code to{' '}
-                  <Text weight="semibold" color={colors.text}>
-                    {email.trim()}
-                  </Text>
-                  .
-                </>
-              }
-            />
-            <CodeBoxes
-              label="Activation code"
-              value={code}
-              onChangeText={setCode}
-              labelRight={<TextLink label="Resend code" onPress={() => setResent(true)} />}
-              error={tried && !codeOk ? 'The code has 6 digits.' : undefined}
-            />
-            <View style={styles.pair}>
-              <Field
-                boxStyle={styles.half}
-                label="Date of birth (optional)"
-                icon={Cake}
-                value={birth}
-                onChangeText={(t) => setBirth(asDate(t))}
-                placeholder="MM/DD/YYYY"
-                keyboardType="number-pad"
-                error={tried && !birthOk ? 'Finish the date: MM/DD/YYYY.' : undefined}
-              />
-              <Field
-                boxStyle={styles.half}
-                label="Zip code (optional)"
-                icon={MapPin}
-                value={zip}
-                onChangeText={(t) => setZip(t.replace(/[^0-9]/g, '').slice(0, 5))}
-                placeholder="5 digits"
-                keyboardType="number-pad"
-                error={tried && !zipOk ? 'A zip code has 5 digits.' : undefined}
-              />
-            </View>
-            <Note tone={resent ? 'amber' : 'teal'}>
-              {resent
-                ? 'Demo: sending email is not connected, so no new code was sent. Any 6 digits work here.'
-                : 'Demo: no email is really sent. Any 6 digits work here.'}
-            </Note>
+            <Note tone="teal">Demo: no invite is really checked. Any 6 characters work.</Note>
             <PrimaryButton label="Continue" onPress={next} />
           </>
         ) : null}
 
-        {step === 3 ? (
+        {step === 2 ? (
           <>
             <AuthTitle title="Set your password." line="You’ll use it each time you sign in." />
             <Field
@@ -190,7 +179,76 @@ export default function Activate() {
               onSubmitEditing={next}
               error={tried && passwordOk && !sameOk ? 'The two passwords are not the same.' : undefined}
             />
-            <PrimaryButton label="Activate account" onPress={next} />
+            <PrimaryButton label="Continue" onPress={next} />
+          </>
+        ) : null}
+
+        {step === 3 ? (
+          <>
+            <AuthTitle title="Choose your language." line="Elige tu idioma. You can change it later in your profile." />
+            <View style={styles.choices} accessibilityRole="radiogroup">
+              {languages.map((l) => {
+                const on = l.code === language;
+                return (
+                  <Tap
+                    key={l.code}
+                    onPress={() => setLanguage(l.code)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={l.name}
+                    style={[styles.choice, on && styles.choiceOn]}>
+                    <Flag code={l.code} size={30} />
+                    <Text weight={on ? 'semibold' : 'medium'} size={15} color={colors.text} style={{ flex: 1 }}>
+                      {l.name}
+                    </Text>
+                    <View style={[styles.radio, on && styles.radioOn]}>
+                      {on ? <Check size={13} color={colors.white} strokeWidth={3.2} /> : null}
+                    </View>
+                  </Tap>
+                );
+              })}
+            </View>
+            <PrimaryButton label="Continue" onPress={next} />
+          </>
+        ) : null}
+
+        {step === 4 ? (
+          <>
+            <AuthTitle
+              title="Add your authenticator app."
+              line="It gives a new 6-digit code every 30 seconds. You enter one each time you sign in."
+            />
+            <View style={styles.steps}>
+              <How
+                n={1}
+                text="Open an authenticator app on this phone (Google Authenticator, Microsoft Authenticator or Authy)."
+              />
+              <How n={2} text="Add an account and choose “Enter a setup key”." />
+              <How n={3} text="Type this key, then enter the code the app shows." />
+            </View>
+            <Tap
+              onPress={() => setCopied(true)}
+              accessibilityLabel={`Setup key ${SETUP_KEY}. ${copied ? 'Copied' : 'Copy'}`}
+              style={styles.key}>
+              <KeyRound size={18} color={colors.tealDark} />
+              <Text weight="bold" size={15} color={colors.text} style={styles.keyText}>
+                {SETUP_KEY}
+              </Text>
+              {copied ? <Check size={16} color={colors.tealDark} /> : <Copy size={16} color={colors.tealDark} />}
+              <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+                {copied ? 'Copied' : 'Copy'}
+              </Text>
+            </Tap>
+            <CodeBoxes
+              label="Code from the app"
+              value={code}
+              onChangeText={setCode}
+              error={tried && !codeOk ? 'The code has 6 digits.' : undefined}
+            />
+            <Note tone="teal">
+              Demo: no authenticator is really linked and nothing is copied. Any 6 digits work here.
+            </Note>
+            <PrimaryButton label={busy ? 'Finishing…' : 'Finish set-up'} onPress={next} disabled={busy} />
           </>
         ) : null}
       </FadeIn>
@@ -198,8 +256,67 @@ export default function Activate() {
   );
 }
 
+/** One numbered line of the "how to" for the authenticator app. */
+function How({ n, text }: { n: number; text: string }) {
+  return (
+    <View style={styles.how}>
+      <View style={styles.howN}>
+        <Text weight="bold" size={type.label} color={colors.white}>
+          {n}
+        </Text>
+      </View>
+      <Text size={type.helper} color={colors.body} style={{ flex: 1, lineHeight: 18 }}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  pair: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
-  // Side by side on a normal phone; one under the other when the screen is very narrow.
-  half: { flexGrow: 1, flexBasis: 150 },
+  choices: { gap: 10, marginBottom: 18 },
+  choice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  choiceOn: { borderColor: colors.teal, backgroundColor: colors.tealRow },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: colors.empty,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: { backgroundColor: colors.teal, borderColor: colors.teal },
+  steps: { gap: 8, marginBottom: 14 },
+  how: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  howN: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.header,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  key: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    marginBottom: 16,
+    borderRadius: 16,
+    backgroundColor: colors.tealSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.3)',
+  },
+  keyText: { flex: 1, letterSpacing: 1.2 },
 });

@@ -9,7 +9,7 @@ import { locationAllowed } from '@/location';
 import { useStore } from '@/store';
 import { colors, type } from '@/theme';
 
-/** Sign-in in two steps: email and password, then a 6-digit code sent to the caregiver. */
+/** Sign-in in two steps: email and password, then the 6-digit code from the caregiver's authenticator app. */
 export default function Login() {
   const router = useRouter();
   const { activated } = useLocalSearchParams<{ activated?: string }>();
@@ -61,20 +61,20 @@ export default function Login() {
         below={
           <View style={styles.below}>
             <TextLink
-              label={resent ? 'A new code is on its way' : 'Send a new code'}
-              onPress={() => {
-                setResent(true);
-                setCode('');
-              }}
+              label={resent ? 'Ask your agency to reset your authenticator' : 'Lost your phone or the app?'}
+              onPress={() => setResent(true)}
             />
             <Text size={type.helper} color={colors.secondary} style={styles.demo}>
-              Demo: no code is really sent. Any 6 digits work.
+              Demo: no authenticator is linked. Any 6 digits work.
             </Text>
           </View>
         }>
-        <AuthTitle title="Enter your code." line={`We sent a 6-digit code to ${email.trim()}.`} />
+        <AuthTitle
+          title="Enter your code."
+          line="Open your authenticator app and type the 6-digit code it shows for LiliPad OS."
+        />
         <Field
-          label="Verification Code"
+          label="Authenticator Code"
           icon={KeyRound}
           value={code}
           onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
@@ -98,7 +98,7 @@ export default function Login() {
       backLabel="Back to language"
       below={
         <View style={styles.below}>
-          <TextLink label="First time here? Activate your account" onPress={() => router.push('/activate')} />
+          <TextLink label="Have an invite? Set up your account" onPress={() => router.push('/activate')} />
           <TextLink
             label={`Demo role: ${services[role].short} · ${me.title}. Change`}
             onPress={() => {

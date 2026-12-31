@@ -411,8 +411,10 @@ export default function Profile() {
           />
         ) : null}
         <Note>
-          Your agency asks for your location when you clock in and out, to confirm you are at the client’s home. It is
-          not followed at other times. Demo: the distance to the home is not checked yet.
+          Your state requires the location of each visit to be recorded for the services you provide (electronic visit
+          verification). It is read when you clock in and out and not followed at other times. Your phone lets you turn
+          it off, so the app reminds you on Home and at each clock in instead of blocking you. Demo: the distance to the
+          home is not checked yet.
         </Note>
       </Sheet>
 

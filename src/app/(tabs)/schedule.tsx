@@ -90,6 +90,7 @@ export default function Schedule() {
     visits: allVisits,
     restricted,
     me,
+    selfDirected,
   } = useStore();
   // Why an open visit cannot be accepted: an out-of-date credential, or a visit at the same time.
   const blockFor = (o: OpenVisit) => {
@@ -293,12 +294,12 @@ export default function Schedule() {
           {isToday && me.line !== 'IRSS' ? (
             <Tap
               onPress={() => router.navigate('/unscheduled')}
-              accessibilityLabel="Start a visit that is not on the schedule"
+              accessibilityLabel={selfDirected ? 'Start a visit now' : 'Start a visit that is not on the schedule'}
               style={styles.extra}
               pressedStyle={{ backgroundColor: colors.tealSoft }}>
               <Plus size={17} color={colors.tealDark} strokeWidth={2.4} />
               <Text weight="semibold" size={type.helper} color={colors.tealDark}>
-                Start a visit that is not on the schedule
+                {selfDirected ? 'Start a visit now' : 'Start a visit that is not on the schedule'}
               </Text>
             </Tap>
           ) : null}

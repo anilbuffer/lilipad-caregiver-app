@@ -30,7 +30,7 @@ import { formatDay, formatRange, officePhone, type Visit } from '@/data/mock';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
 import { colors, space, tones, type } from '@/theme';
-import { agencyRules, callWindow, demoDistanceFeet, distanceGate } from '@/visitRules';
+import { callWindow, demoDistanceFeet, distanceGate } from '@/visitRules';
 
 /** What to look at before a visit starts. */
 const CHECKS: { name: string; icon: LucideIcon }[] = [
@@ -176,13 +176,15 @@ function Flow({ visit: v }: { visit: Visit }) {
   if (stage === 'start') {
     const gate = callWindow('in', v, today, now);
     const near = distanceGate(feet);
-    const ready = gate.ok && located === true && near.ok && !restricted;
+    // Location is required by the state, but a phone lets its owner refuse it, so being off does
+    // not block the clock in: the caregiver is reminded, and the visit goes in without a location.
+    const ready = gate.ok && located !== null && (located === false || near.ok) && !restricted;
     // The first thing in the way, said in one sentence under the button.
     const reason = !gate.ok
       ? gate.line
-      : located !== true
-        ? 'Turn on location to clock in.'
-        : !near.ok
+      : located === null
+        ? 'Checking location…'
+        : located && !near.ok
           ? 'You are too far from the client’s home.'
           : restricted
             ? `Your ${restricted.name} certificate is out of date.`
@@ -221,7 +223,7 @@ function Flow({ visit: v }: { visit: Visit }) {
                   ? 'Checking…'
                   : located
                     ? 'Location is on.'
-                    : 'Location is off. The app needs it to check where you are.'
+                    : 'Location is off. Your state requires it for this service. Please turn it on.'
               }
               action={located === false ? 'Turn on' : undefined}
               onAction={async () => setLocated((await askForLocation()).granted)}
@@ -235,7 +237,7 @@ function Flow({ visit: v }: { visit: Visit }) {
                 checking
                   ? 'Checking where you are…'
                   : located !== true
-                    ? `Checked when location is on. You must be within ${agencyRules.geofenceFeet} feet.`
+                    ? `Not checked while location is off. This visit will be marked “no location” for review.`
                     : near.line
               }
               action={located === true && !near.ok && !checking ? 'Check again' : undefined}
@@ -262,7 +264,11 @@ function Flow({ visit: v }: { visit: Visit }) {
             }}
           />
           <Text size={type.helper} color={colors.secondary} style={styles.center}>
-            {ready ? 'You can do this once. The time cannot be changed afterwards.' : reason}
+            {ready
+              ? located === false
+                ? 'Reminder: location is off. You can still clock in, and the visit is marked “no location”.'
+                : 'You can do this once. The time cannot be changed afterwards.'
+              : reason}
           </Text>
           {ready ? null : (
             <View style={styles.info}>

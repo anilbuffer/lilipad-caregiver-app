@@ -34,7 +34,7 @@ import {
   type Issue,
 } from '@/data/chat';
 import { caregivers, type Caregiver } from '@/data/roles';
-import type { ServiceLine } from '@/data/services';
+import { services, type ServiceLine } from '@/data/services';
 import {
   buildCourses,
   buildDocs,
@@ -53,6 +53,8 @@ type Store = {
   role: ServiceLine;
   /** The signed-in caregiver. */
   me: Caregiver;
+  /** True when this caregiver's client directs their own care: there is no schedule to follow. */
+  selfDirected: boolean;
   /** Demo only: signs in as the caregiver of another service line, with a fresh schedule. */
   setRole: (role: ServiceLine) => void;
   today: Date;
@@ -179,6 +181,8 @@ type Store = {
     minutes: number,
     reason: string,
     note?: string,
+    /** A self-directed visit is an ordinary one: it is not marked unscheduled or sent for approval. */
+    plain?: boolean,
   ) => string;
   /** Saves what the caregiver entered for a visit: ADLs, note, breaks, miles and so on. */
   updateVisit: (id: string, change: Partial<Visit>) => void;
@@ -467,7 +471,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setRole = useCallback(
     (next: ServiceLine) => {
       setRoleNow(next);
-      const fresh = seedNotes(buildVisits(today, new Date(), next));
+      // A self-directed client sets no schedule: only what was already worked is kept.
+      const built = buildVisits(today, new Date(), next);
+      const fresh = seedNotes(services[next].selfDirected ? built.filter((v) => v.status !== 'scheduled') : built);
       setVisits(fresh.visits);
       setNoteRecords(fresh.records);
       setPayQueries(buildPayQueries(today, buildPay(today, next)));
@@ -550,7 +556,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const startUnscheduled = useCallback<Store['startUnscheduled']>(
-    (from, minutes, reason, note) => {
+    (from, minutes, reason, note, plain) => {
       const at = new Date();
       const start = at.getHours() * 60 + at.getMinutes();
       const id = `extra-${at.getTime()}`;
@@ -565,7 +571,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             end: Math.min(start + minutes, 24 * 60 - 1),
             status: 'scheduled' as const,
             needsNote: true,
-            unscheduled: { reason, note, approval: 'pending' as const, sentAt: formatClock(at) },
+            ...(plain
+              ? null
+              : { unscheduled: { reason, note, approval: 'pending' as const, sentAt: formatClock(at) } }),
           },
         ].sort((a, b) => a.day.getTime() - b.day.getTime() || a.start - b.start),
       );
@@ -642,6 +650,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       role,
       me: caregivers[role],
+      selfDirected: !!services[role].selfDirected,
       setRole,
       today,
       visits,

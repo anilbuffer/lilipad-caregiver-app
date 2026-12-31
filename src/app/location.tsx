@@ -11,8 +11,9 @@ import { colors, type } from '@/theme';
 const native = Platform.OS !== 'web';
 
 /**
- * Shown after signing in until location is allowed. Clocking in and out depend on it, so there is
- * no way past this screen without it.
+ * Shown after signing in while location is not allowed. The state's visit-verification rules ask
+ * for it, but a phone (an iPhone above all) lets its owner say no, so the app cannot force it:
+ * "Not now" goes on into the app, and the caregiver is reminded on Home and at every clock in.
  */
 export default function LocationAccess() {
   const router = useRouter();
@@ -39,7 +40,8 @@ export default function LocationAccess() {
         Allow location.
       </Text>
       <Text size={type.body} color={colors.secondary} style={styles.line}>
-        LiliPad OS uses your phone’s location to clock you in and out of each visit.
+        Your state requires the location of each visit to be recorded for the services you provide. LiliPad OS reads it
+        only when you clock in and out.
       </Text>
 
       <View style={styles.panel}>
@@ -57,7 +59,7 @@ export default function LocationAccess() {
 
       {refused ? (
         <Note tone="amber">
-          Location is needed to use the app. Without it you cannot clock in or out.{' '}
+          Location is still off. Your state asks for it on every visit, so we will remind you.{' '}
           {refused.canAskAgain
             ? 'Tap “Allow location” to try again.'
             : 'Turn it on for LiliPad OS in your phone’s settings.'}
@@ -73,8 +75,10 @@ export default function LocationAccess() {
       {refused && !refused.canAskAgain && native ? (
         <SecondaryButton label="Open phone settings" onPress={() => Linking.openSettings()} style={styles.settings} />
       ) : null}
+      <SecondaryButton label="Not now" onPress={enter} style={styles.settings} />
       <Text size={type.helper} color={colors.secondary} style={styles.must}>
-        Your agency requires location for every caregiver.
+        Required by your state for these services (electronic visit verification). Your phone lets you say no, so we
+        will remind you on Home and each time you clock in.
       </Text>
     </AuthShell>
   );

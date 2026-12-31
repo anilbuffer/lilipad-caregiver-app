@@ -105,3 +105,57 @@ export function accessFor(line: ServiceLine): Access[] {
     { label: 'Pick up open visits', allowed: !s.daily },
   ];
 }
+
+/**
+ * What Home puts first for each kind of caregiver. DRAFT, written for this demo: the real list
+ * comes from the agency's programs and what each service must record.
+ */
+export type Dashboard = {
+  /** The kind of caregiver, as the card's small heading. */
+  kind: string;
+  /** One sentence on how this caregiver's day runs. */
+  line: string;
+  /** The two or three things this dashboard is built around. */
+  focus: string[];
+  /** The one shortcut that fits this role best. */
+  action: { label: string; to: 'visit' | 'nurse' | 'plan' | 'start' };
+};
+
+export const dashboards: Record<ServiceLine, Dashboard> = {
+  CFC: {
+    kind: 'Agency attendant · scheduled visits',
+    line: 'Your agency sets your visits. Clock in at each home, mark ADLs and Service Tasks, and get the client’s signature.',
+    focus: ['Scheduled visits', 'ADLs and Service Tasks', 'Client signature'],
+    action: { label: 'Open my next visit', to: 'visit' },
+  },
+  IHSS: {
+    kind: 'Self-directed attendant · no schedule',
+    line: 'Your client directs their own care. There is no schedule: start a visit when you arrive and stay inside the week’s authorized hours.',
+    focus: ['No set schedule', 'Authorized hours', 'Client signs off'],
+    action: { label: 'Start a visit', to: 'start' },
+  },
+  CNA: {
+    kind: 'Nurse aide · under a supervising nurse',
+    line: 'You work under your supervising nurse. Record vital signs on every visit and report any change in condition.',
+    focus: ['Vital signs', 'Change in condition', 'Nurse review of notes'],
+    action: { label: 'Message my nurse', to: 'nurse' },
+  },
+  HCBS: {
+    kind: 'Direct support · service plan goals',
+    line: 'Each visit works toward the goals in the service plan, at home or out in the community.',
+    focus: ['Service plan goals', 'Community visits', 'Skill practice'],
+    action: { label: 'See the service plan', to: 'plan' },
+  },
+  PDN: {
+    kind: 'Private duty nurse · long shift',
+    line: 'One long nursing shift: assessment, medications given, vital signs and a shift report.',
+    focus: ['Medications given', 'Vital signs', 'Shift report'],
+    action: { label: 'Open my shift', to: 'visit' },
+  },
+  IRSS: {
+    kind: 'Host home provider · daily log',
+    line: 'You live with the person you support. There is no clock in or out: one daily log for each day.',
+    focus: ['One log a day', 'Medications', 'No clock in or out'],
+    action: { label: 'Open today’s log', to: 'visit' },
+  },
+};
