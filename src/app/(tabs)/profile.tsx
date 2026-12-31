@@ -196,12 +196,15 @@ export default function Profile() {
           right={value(pendingOff ? `${pendingOff} waiting` : '')}
           onPress={() => router.navigate('/availability')}
         />
-        <ListRow
-          left={<Badge icon={NotebookPen} tone="purple" />}
-          title="Visit notes"
-          right={value(notesToWrite.length ? `${notesToWrite.length} to write` : 'Notes assistant')}
-          onPress={() => router.navigate('/notes')}
-        />
+        {/* Care notes only exist for services that ask for them. */}
+        {services[role].notes ? (
+          <ListRow
+            left={<Badge icon={NotebookPen} tone="purple" />}
+            title="Care notes"
+            right={value(notesToWrite.length ? `${notesToWrite.length} to write` : 'Notes assistant')}
+            onPress={() => router.navigate('/notes')}
+          />
+        ) : null}
         <ListRow
           left={<Badge icon={Video} tone="red" />}
           title="Recordings"

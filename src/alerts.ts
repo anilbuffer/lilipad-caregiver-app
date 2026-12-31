@@ -214,7 +214,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
         id: `note-${v.id}`,
         kind: 'notes',
         tone: 'purple',
-        title: `Visit note to write: ${v.client}`,
+        title: `Care note to write: ${v.client}`,
         line: `${formatDay(v.day)} · ${v.daily ? 'Daily log' : formatRange(v)}`,
         when: formatShortDay(v.day),
         go: { to: 'note', id: v.id },

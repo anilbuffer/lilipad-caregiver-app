@@ -8,10 +8,11 @@ import {
   sameDay,
   type Credential,
   type OpenVisit,
-  type TaskMark,
   type Visit,
 } from '@/data/mock';
-import { services } from '@/data/services';
+import { templateFor, taskMarks } from '@/visitTemplate';
+
+export { taskMarks };
 
 /**
  * Rules an agency can set for clocking in and out. In the real app these come from the agency's
@@ -40,19 +41,14 @@ export const agencyRules = {
   unscheduled: { allowed: true, needsApproval: true, notify: 'the office scheduler' },
 };
 
-/** The care tasks a visit asks for, from its service line. */
-export const visitTasks = (visit: Visit) => services[visit.line].groups.flatMap((g) => g.tasks);
+/** The ADLs or Tasks a visit asks for: set for the service, the kind of visit and the client. */
+export const visitTasks = (visit: Visit) => templateFor(visit).groups.flatMap((g) => g.tasks);
 
-/** What has been marked so far. A visit that only has the older list of done tasks counts those as done. */
-export function taskMarks(visit: Visit): Record<string, TaskMark> {
-  if (visit.tasks) return visit.tasks;
-  return Object.fromEntries((visit.adls ?? []).map((name) => [name, { status: 'done' as const }]));
-}
-
-/** How many of the visit's care tasks still have no mark. */
+/** How many of the visit's required ADLs or Tasks still have no mark. */
 export function tasksLeft(visit: Visit) {
+  const t = templateFor(visit);
   const marks = taskMarks(visit);
-  return visitTasks(visit).filter((name) => !marks[name]).length;
+  return t.groups.flatMap((g) => g.tasks).filter((name) => !t.optional.includes(name) && !marks[name]).length;
 }
 
 /**
@@ -109,6 +105,8 @@ export function evvExceptions(visit: Visit): string[] {
   if (visit.status === 'missing_clock_out') list.push('Missing clock-out');
   if (visit.status === 'no_clock_in') list.push('No clock-in');
   if (visit.confirmation?.by === 'nobody') list.push('Not confirmed by client');
+  if (visit.confirmation?.remote?.status === 'disputed') list.push('Sign-off disputed');
+  if (visit.clockOutNoPlace) list.push('No location at clock-out');
   if (visit.status === 'correction_pending') list.push('Clock time correction sent');
   return list;
 }
@@ -120,9 +118,9 @@ export function evvExceptions(visit: Visit): string[] {
 export function docsMissing(visit: Visit): string[] {
   if (visit.callOff || visit.status === 'scheduled' || visit.status === 'in_progress') return [];
   const missing: string[] = [];
-  if (visit.needsNote) missing.push('Care note');
+  if (visit.needsNote && templateFor(visit).notes) missing.push('Care note');
   const left = tasksLeft(visit);
-  if (left) missing.push(`${left} ${left === 1 ? 'ADL or Service Task' : 'ADLs and Service Tasks'}`);
+  if (left) missing.push(`${left} ${templateFor(visit).listTitle}`);
   if (visit.status === 'missing_clock_out') missing.push('Clock-out time');
   if (visit.status === 'no_clock_in') missing.push('Clock-in time');
   return missing;

@@ -17,6 +17,7 @@ import { Badge, FLOAT } from '@/components/List';
 import { CardArt } from '@/components/OnboardingArt';
 import { FadeIn, softWhite, Tap, Text } from '@/components/ui';
 import { callNumber } from '@/components/visit';
+import { careGroups, optionalTasks } from '@/data/careConfig';
 import { carePlans } from '@/data/carePlans';
 import { howTaken, medList, medRole } from '@/data/medications';
 import { services, type ServiceLine } from '@/data/services';
@@ -46,6 +47,10 @@ export function PlanBody({
   const plan = carePlans[name];
   const shownLine = line && lines.includes(line) ? line : lines[0];
   const info = services[shownLine];
+  // Skilled care lists ADLs, unskilled care lists Tasks: what is on the list is set for this person.
+  const listTitle = info.care === 'skilled' ? 'ADLs' : 'Tasks';
+  const groups = careGroups(name, shownLine, '');
+  const optional = optionalTasks(name, shownLine);
   const givesMeds = lines.some((l) => services[l].meds);
   const meds = medList(name);
 
@@ -53,7 +58,7 @@ export function PlanBody({
   const parts: { key: Part; label: string; icon: LucideIcon }[] = [
     ...(plan ? [{ key: 'careful' as const, label: 'Be careful', icon: ShieldAlert }] : []),
     ...(plan ? [{ key: 'goals' as const, label: 'Goals', icon: Target }] : []),
-    { key: 'tasks' as const, label: 'ADLs and Service Tasks', icon: ClipboardCheck },
+    { key: 'tasks' as const, label: listTitle, icon: ClipboardCheck },
     ...(meds.length ? [{ key: 'meds' as const, label: 'Medications', icon: Pill }] : []),
     ...(plan ? [{ key: 'likes' as const, label: 'Likes', icon: Heart }] : []),
     ...(plan ? [{ key: 'contacts' as const, label: 'Who to call', icon: UserRound }] : []),
@@ -164,8 +169,8 @@ export function PlanBody({
         on={shown === 'tasks'}
         icon={ClipboardCheck}
         tone="green"
-        title="ADLs and Service Tasks"
-        line={`${info.name} · ${info.role}`}>
+        title={listTitle}
+        line={`${info.name} · set for ${name.split(' ')[0]}`}>
         {lines.length > 1 ? (
           <View style={styles.tags} accessibilityRole="tablist">
             {lines.map((l) => {
@@ -187,7 +192,7 @@ export function PlanBody({
           </View>
         ) : null}
         <FadeIn key={shownLine} soft style={styles.groups}>
-          {info.groups.map((group) => (
+          {groups.map((group) => (
             <View key={group.title} style={styles.group}>
               <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
                 {group.title}
@@ -197,6 +202,7 @@ export function PlanBody({
                   <View key={task} style={styles.task}>
                     <Text size={type.helper} color={colors.body}>
                       {task}
+                      {optional.includes(task) ? ' · optional' : ''}
                     </Text>
                   </View>
                 ))}

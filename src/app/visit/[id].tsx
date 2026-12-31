@@ -28,7 +28,8 @@ import {
   Phone,
   Play,
   Plus,
-  Receipt,
+  Send,
+  Smartphone,
   Square,
   X,
   type LucideIcon,
@@ -87,18 +88,19 @@ import {
   statusTone,
   type BreakType,
   type HelpLevel,
+  type MedEntry,
   type IncidentSeverity,
   type TaskMark,
   type TaskStatus,
   type Visit,
 } from '@/data/mock';
-import { careName, services, vitalFields, type ServiceInfo, type VitalKey } from '@/data/services';
-import { goalsFor, medsFor } from '@/data/carePlans';
-import { doseLines } from '@/data/medications';
+import { careName, services, vitalFields, type VitalKey } from '@/data/services';
+import { goalsFor } from '@/data/carePlans';
 import { askForLocation, locationAllowed } from '@/location';
 import { useStore } from '@/store';
 import { colors, fonts, headerGradient, noOutline, space, tones, type, type Tone } from '@/theme';
 import { agencyRules, callWindow, evvExceptions, taskMarks } from '@/visitRules';
+import { doseAnswered, pendingItems, templateFor, type Pending, type VisitTemplate } from '@/visitTemplate';
 
 const native = Platform.OS !== 'web';
 
@@ -219,7 +221,7 @@ function Segmented<T extends string>({
   );
 }
 
-/** One visit: clock in and out, then record ADLs, a note, breaks, mileage, expenses and travel time. */
+/** One visit: clock in and out, and the record its template asks for (see visitTemplate). */
 export default function VisitScreen() {
   const { id, open } = useLocalSearchParams<{ id: string; open?: string }>();
   const { visits } = useStore();
@@ -241,6 +243,12 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
   const router = useRouter();
   const save = (change: Partial<Visit>) => updateVisit(v.id, change);
   const info = services[v.line];
+  // What this visit shows and asks for: set by its service, the kind of visit and the client's plan.
+  const t = templateFor(v);
+  const pending = pendingItems(v);
+  // Rows are marked "Required" while the record is being made: during the visit, or on an open daily log.
+  const recording = v.daily ? v.status !== 'logged' : v.status === 'in_progress';
+  const owes = (key: Pending['key']) => recording && pending.some((p) => p.key === key);
   // Which row of the list has its sheet open.
   const [open, setOpen] = useState<string | null>(startOpen ?? null);
   const fold = (key: string): Fold => ({
@@ -290,7 +298,7 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
   );
 
   return (
-    <Screen back art="bloom" hero={hero} footer={visitFooter(v, router, save)}>
+    <Screen back art="bloom" hero={hero} footer={visitFooter(v, router, save, t, pending)}>
       {tab === 'plan' ? <PlanBody key="plan" summary name={v.client} lines={[v.line]} /> : null}
 
       {/* How the visit stands, in one sentence, like the Schedule tab says the day. */}
@@ -336,7 +344,11 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
             icon={Wallet}
             label="Program"
             value={
-              v.waiver === info.short ? `${info.name} (${info.short})` : v.waiver ? `${info.short} · ${v.waiver} waiver` : info.short
+              v.waiver === info.short
+                ? `${info.name} (${info.short})`
+                : v.waiver
+                  ? `${info.short} · ${v.waiver} waiver`
+                  : info.short
             }
           />
           <View style={styles.factRule} />
@@ -382,106 +394,81 @@ function VisitBody({ visit: v, startOpen }: { visit: Visit; startOpen?: string }
       {tab === 'details' ? <SectionLabel>From earlier visits</SectionLabel> : null}
       {tab === 'details' ? (
         <View key="past" style={styles.group}>
-          <PastNotesCard fold={fold('past')} visit={v} me={me.name} />
+          <PastNotesCard fold={fold('past')} visit={v} me={me.name} notes={!!t.notes} />
         </View>
       ) : null}
 
       {/* Everything else is one short list. Each row shows what is saved and opens a sheet to fill it in. */}
-      {record ? <SectionLabel>Visit record</SectionLabel> : null}
+      {record ? (
+        <SectionLabel>
+          {recording && pending.length ? `Visit record · ${pending.length} required left` : 'Visit record'}
+        </SectionLabel>
+      ) : null}
       {record ? (
         <View key="record" style={styles.group}>
-          {/* Daily living activities and the other tasks of the service are two separate lists. */}
-          {info.groups.some((g) => g.adl) ? (
-            <AdlCard key={`adl-${v.id}`} kind="adl" info={info} fold={fold('adls')} visit={v} onSave={save} />
-          ) : null}
-          {info.groups.some((g) => !g.adl) ? (
-            <AdlCard key={`svc-${v.id}`} kind="service" info={info} fold={fold('tasks')} visit={v} onSave={save} />
-          ) : null}
-          {info.vitals ? (
-            <>
-              <VitalsCard key={`vitals-${v.id}`} fold={fold('vitals')} visit={v} onSave={save} />
-            </>
-          ) : null}
-          {/* Roles that only remind still record it: which doses they reminded about, and which were not taken. */}
-          {!info.meds &&
-          info.groups.some((g) => g.tasks.includes('Medication reminder')) &&
-          doseLines(v.client).length ? (
-            <PickCard
-              fold={fold('meds')}
-              icon={Pill}
-              tone="blue"
-              title="Medication reminders"
-              items={doseLines(v.client)}
-              yes="Reminded"
-              no="Not taken"
-              value={v.meds ?? {}}
-              onChange={(meds) => save({ meds })}
+          {/* Skilled care records ADLs, unskilled care records Tasks: one list, set for this client. */}
+          {t.groups.length ? (
+            <CareCard
+              key={`care-${v.id}`}
+              template={t}
+              fold={fold('tasks')}
+              visit={v}
+              onSave={save}
+              required={owes('tasks')}
             />
           ) : null}
-          {info.meds ? (
-            <>
-              <PickCard
-                fold={fold('meds')}
-                icon={Pill}
-                tone="blue"
-                title="Medications"
-                items={medsFor(v.client)}
-                yes="Given"
-                no="Not given"
-                value={v.meds ?? {}}
-                onChange={(meds) => save({ meds })}
-              />
-            </>
+          {t.vitals ? (
+            <VitalsCard
+              key={`vitals-${v.id}`}
+              fold={fold('vitals')}
+              visit={v}
+              onSave={save}
+              required={owes('vitals')}
+            />
           ) : null}
-          {info.goals ? (
-            <>
-              <GoalsCard
-                fold={fold('goals')}
-                goals={goalsFor(v.client)}
-                done={v.goals ?? []}
-                onChange={(goals) => save({ goals })}
-              />
-            </>
+          {/* A reminder is only confirmed. A medication that is given is logged with its time. */}
+          {t.meds ? (
+            <MedsCard
+              key={`meds-${v.id}`}
+              template={t}
+              fold={fold('meds')}
+              visit={v}
+              onSave={save}
+              required={owes('meds')}
+            />
           ) : null}
-          {v.confirmation || (v.clockIn && !v.clockOut) ? <ConfirmationCard fold={fold('sign')} visit={v} /> : null}
-          <NoteCard visit={v} />
-          {v.daily ? null : (
-            <>
-              <BreakCard fold={fold('breaks')} visit={v} onSave={save} />
-            </>
-          )}
-          <AmountCard
-            key={`miles-${v.id}`}
-            fold={fold('miles')}
-            icon={Gauge}
-            tone="blue"
-            title="Mileage"
-            unit="miles"
-            steps={[1, 5, 10]}
-            value={v.miles}
-            onSave={(miles) => save({ miles })}
-          />
-          <AmountCard
-            key={`cost-${v.id}`}
-            fold={fold('cost')}
-            icon={Receipt}
-            tone="amber"
-            title="Expenses"
-            unit="$"
-            unitFirst
-            value={v.expenses}
-            onSave={(expenses) => save({ expenses })}
-          />
-          {v.daily ? null : (
-            <>
-              <TravelCard
-                key={`travel-${v.id}-${v.travelMinutes ?? 0}`}
-                fold={fold('travel')}
-                visit={v}
-                onSave={save}
-              />
-            </>
-          )}
+          {t.goals ? (
+            <GoalsCard
+              fold={fold('goals')}
+              goals={goalsFor(v.client)}
+              done={v.goals ?? []}
+              required={owes('goals')}
+              onChange={(goals) => save({ goals })}
+            />
+          ) : null}
+          {/* Care notes, with dictation and the note coach, only where the service asks for them. */}
+          {t.notes ? <NoteCard visit={v} due={t.notes} required={owes('note')} /> : null}
+          {t.signOff && (v.confirmation || (v.clockIn && !v.clockOut)) ? (
+            <ConfirmationCard fold={fold('sign')} visit={v} template={t} onSave={save} />
+          ) : null}
+          {/* Breaks and mileage are switched on per service by office staff. */}
+          {t.breaks ? <BreakCard fold={fold('breaks')} visit={v} onSave={save} /> : null}
+          {t.mileage ? (
+            <AmountCard
+              key={`miles-${v.id}`}
+              fold={fold('miles')}
+              icon={Gauge}
+              tone="blue"
+              title="Mileage"
+              unit="miles"
+              steps={[1, 5, 10]}
+              value={v.miles}
+              onSave={(miles) => save({ miles })}
+            />
+          ) : null}
+          {t.mileage && !v.daily ? (
+            <TravelCard key={`travel-${v.id}-${v.travelMinutes ?? 0}`} fold={fold('travel')} visit={v} onSave={save} />
+          ) : null}
         </View>
       ) : null}
 
@@ -775,7 +762,21 @@ function CalledOff({ visit: v, onUndo }: { visit: Visit; onUndo: () => void }) {
  * The last care notes for this person, newest first. Anything the last caregivers flagged is shown
  * on the visit itself, so it is seen without opening the list.
  */
-function PastNotesCard({ visit: v, me, fold }: { visit: Visit; me: string; fold: Fold }) {
+/**
+ * What earlier visits found. The handover flag is shown on every service; the care notes themselves
+ * only where the service keeps care notes.
+ */
+function PastNotesCard({
+  visit: v,
+  me,
+  fold,
+  notes: withNotes,
+}: {
+  visit: Visit;
+  me: string;
+  fold: Fold;
+  notes: boolean;
+}) {
   const notes = pastNotes(v, me);
   const flagged = notes.find((n) => n.flag);
   return (
@@ -793,44 +794,46 @@ function PastNotesCard({ visit: v, me, fold }: { visit: Visit; me: string; fold:
           </View>
         </View>
       ) : null}
-      <Section
-        icon={History}
-        tone="purple"
-        title="Past care notes"
-        fold={fold}
-        empty={`${notes.length} notes · last on ${formatDay(notes[0].day)}`}>
-        <Text size={type.helper} color={colors.secondary}>
-          Read these before you start, so you know how {v.client.split(' ')[0]} has been.
-        </Text>
-        {notes.map((n) => (
-          <View key={n.id} style={styles.past}>
-            <View style={styles.pastTop}>
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text weight="bold" size={type.body} color={colors.text}>
-                  {formatDay(n.day)}
-                </Text>
-                <Text size={type.label} color={colors.secondary}>
-                  {n.hours} · {n.by === me ? 'You' : n.by}
-                </Text>
+      {!withNotes ? null : (
+        <Section
+          icon={History}
+          tone="purple"
+          title="Past care notes"
+          fold={fold}
+          empty={`${notes.length} notes · last on ${formatDay(notes[0].day)}`}>
+          <Text size={type.helper} color={colors.secondary}>
+            Read these before you start, so you know how {v.client.split(' ')[0]} has been.
+          </Text>
+          {notes.map((n) => (
+            <View key={n.id} style={styles.past}>
+              <View style={styles.pastTop}>
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text weight="bold" size={type.body} color={colors.text}>
+                    {formatDay(n.day)}
+                  </Text>
+                  <Text size={type.label} color={colors.secondary}>
+                    {n.hours} · {n.by === me ? 'You' : n.by}
+                  </Text>
+                </View>
               </View>
+              {n.flag ? (
+                <View style={styles.pastHeads}>
+                  <TriangleAlert size={14} color={tones.amber.fg} />
+                  <Text weight="semibold" size={type.helper} color={tones.amber.fg} style={{ flex: 1 }}>
+                    {n.flag}
+                  </Text>
+                </View>
+              ) : null}
+              <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
+                {n.text}
+              </Text>
             </View>
-            {n.flag ? (
-              <View style={styles.pastHeads}>
-                <TriangleAlert size={14} color={tones.amber.fg} />
-                <Text weight="semibold" size={type.helper} color={tones.amber.fg} style={{ flex: 1 }}>
-                  {n.flag}
-                </Text>
-              </View>
-            ) : null}
-            <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
-              {n.text}
-            </Text>
-          </View>
-        ))}
-        <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
-          Demo: these notes are made up. Past notes cannot be changed here.
-        </Text>
-      </Section>
+          ))}
+          <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
+            Demo: these notes are made up. Past notes cannot be changed here.
+          </Text>
+        </Section>
+      )}
     </>
   );
 }
@@ -848,8 +851,11 @@ function Section({
   fold,
   link,
   empty,
+  required,
   children,
 }: {
+  /** Must be finished before the visit can be closed. Shown until the row is done. */
+  required?: boolean;
   /** What the row says while nothing is saved. */
   empty?: string;
   icon: LucideIcon;
@@ -888,6 +894,13 @@ function Section({
             </Text>
           </Pop>
         </View>
+        {required && !done ? (
+          <View style={styles.must}>
+            <Text weight="bold" size={10} color={tones.amber.fg} style={styles.caps}>
+              Required
+            </Text>
+          </View>
+        ) : null}
         {done ? <DoneMark /> : <Chevron />}
       </Tap>
       {link ? null : (
@@ -910,17 +923,20 @@ function visitFooter(
   v: Visit,
   router: ReturnType<typeof useRouter>,
   save: (change: Partial<Visit>) => void,
+  t: VisitTemplate,
+  pending: Pending[],
 ): ReactNode {
   if (v.daily) {
     if (v.status === 'logged') return null;
-    const picked = v.adls?.length ?? 0;
+    // The log is handed in once, so everything it requires has to be there first.
     return (
       <Dock
         icon={ClipboardCheck}
-        label="Daily log"
-        value={picked ? `${picked} ${picked === 1 ? 'task' : 'tasks'} ticked` : 'Tick a task first'}
+        warn={pending.length > 0}
+        label={pending.length ? `${pending.length} required left` : 'Daily log'}
+        value={pending.length ? pending[0].title : 'Ready to submit'}
         action="Submit log"
-        disabled={picked === 0}
+        disabled={pending.length > 0}
         onPress={() => save({ status: 'logged' })}
       />
     );
@@ -954,21 +970,25 @@ function visitFooter(
   return (
     // Pausing starts a break; resuming stops it and adds it to the visit's breaks.
     <Dock
-      icon={paused ? Play : Pause}
+      icon={paused ? Play : t.breaks ? Pause : Clock}
       iconLabel={paused ? 'Resume the visit' : 'Pause for a break'}
-      onIcon={() =>
-        save(
-          paused
-            ? {
-                breaks: [
-                  ...(v.breaks ?? []),
-                  { type: v.breakType ?? 'Rest break', minutes: minutesSince(v.breakStartedAt!) },
-                ],
-                breakStartedAt: undefined,
-                breakType: undefined,
-              }
-            : { breakStartedAt: Date.now(), breakType: 'Rest break' },
-        )
+      onIcon={
+        // A break can only be started where office staff switched breaks on for the service.
+        !paused && !t.breaks
+          ? undefined
+          : () =>
+              save(
+                paused
+                  ? {
+                      breaks: [
+                        ...(v.breaks ?? []),
+                        { type: v.breakType ?? 'Rest break', minutes: minutesSince(v.breakStartedAt!) },
+                      ],
+                      breakStartedAt: undefined,
+                      breakType: undefined,
+                    }
+                  : { breakStartedAt: Date.now(), breakType: 'Rest break' },
+              )
       }
       live={!paused}
       warn={paused}
@@ -1260,29 +1280,33 @@ function ClockCard({ visit: v, today, now }: { visit: Visit; today: Date; now: n
   );
 }
 
-/** What was done during the visit, ticked off in the groups its service line uses. */
-function AdlCard({
-  kind,
-  info,
+/**
+ * The care list of the visit. Skilled care calls it ADLs and unskilled care calls it Tasks; what is
+ * on it comes from the service, the kind of visit and this client's own plan.
+ */
+function CareCard({
+  template: t,
   visit: v,
   onSave,
   fold,
+  required,
 }: {
-  /** Which half of the visit's tasks this list holds. */
-  kind: 'adl' | 'service';
-  info: ServiceInfo;
+  template: VisitTemplate;
   visit: Visit;
   onSave: (change: Partial<Visit>) => void;
   fold: Fold;
+  required?: boolean;
 }) {
-  const groups = info.groups.filter((g) => !!g.adl === (kind === 'adl'));
+  const groups = t.groups;
   const names = groups.flatMap((g) => g.tasks);
+  const must = names.filter((n) => !t.optional.includes(n));
   const total = names.length;
-  const adl = kind === 'adl';
+  const skilled = t.care === 'skilled';
   const [marks, setMarks] = useState<Record<string, TaskMark>>(() => taskMarks(v));
   const savedMarks = taskMarks(v);
   const saved = names.filter((n) => savedMarks[n]).length;
   const marked = names.filter((n) => marks[n]).length;
+  const first = v.client.split(' ')[0];
   // A refusal has to say why, so the office knows what happened.
   const needsReason = names.some((n) => marks[n]?.status === 'refused' && !marks[n]?.reason?.trim());
 
@@ -1296,18 +1320,23 @@ function AdlCard({
 
   return (
     <Section
-      icon={adl ? HandHeart : ClipboardCheck}
-      tone={adl ? 'green' : 'teal'}
-      title={adl ? 'ADLs' : 'Service Tasks'}
-      empty={adl ? 'Daily living: bathing, dressing, eating' : 'Meals, laundry, housekeeping and the like'}
+      icon={skilled ? HandHeart : ClipboardCheck}
+      tone={skilled ? 'green' : 'teal'}
+      title={t.listTitle}
+      empty={skilled ? `Skilled care set for ${first}` : `Tasks set for ${first}`}
       fold={fold}
-      done={saved === total}
+      required={required}
+      done={must.every((n) => savedMarks[n])}
       summary={saved ? `${saved} of ${total} marked` : undefined}>
       <Text size={type.helper} color={colors.secondary}>
-        {adl
-          ? 'Activities of daily living. Mark each one: done, refused, or not needed today.'
-          : 'Service Tasks, such as meals and laundry. Mark each one: done, refused, or not needed today.'}
-        {agencyRules.tasksBeforeClockOut ? ' Your agency asks for this before you clock out.' : ''}
+        {skilled
+          ? `The ADLs in ${first}’s plan for this service. Mark each one: done, refused, or not needed today.`
+          : `The Tasks in ${first}’s plan for this service. Mark each one: done, refused, or not needed today.`}
+        {agencyRules.tasksBeforeClockOut
+          ? v.daily
+            ? ' All but the optional ones are needed before you submit the log.'
+            : ' All but the optional ones are needed before you clock out.'
+          : ''}
       </Text>
 
       {/* How far along the list is. */}
@@ -1340,21 +1369,27 @@ function AdlCard({
             </Text>
           ) : null}
           {group.tasks.map((name) => (
-            <TaskRow key={name} name={name} mark={marks[name]} onChange={(next) => change(name, next)} />
+            <TaskRow
+              key={name}
+              name={name}
+              optional={t.optional.includes(name)}
+              mark={marks[name]}
+              onChange={(next) => change(name, next)}
+            />
           ))}
         </View>
       ))}
 
       {needsReason ? (
         <Text weight="semibold" size={type.helper} color={tones.amber.fg}>
-          Say why for each refused task before you save.
+          Say why for each refused one before you save.
         </Text>
       ) : null}
       <SaveButton
-        label={adl ? 'Save ADLs' : 'Save Service Tasks'}
+        label={`Save ${t.listTitle}`}
         disabled={needsReason}
         onSave={() => {
-          // Keep what the other list saved, and replace only this list's marks.
+          // Marks for anything outside this list are kept as they are.
           const all: Record<string, TaskMark> = Object.fromEntries(
             Object.entries(savedMarks).filter(([n]) => !names.includes(n)),
           );
@@ -1383,10 +1418,13 @@ const HELP_LEVELS: { key: HelpLevel; label: string }[] = [
  */
 function TaskRow({
   name,
+  optional,
   mark,
   onChange,
 }: {
   name: string;
+  /** May be left unmarked: it does not hold up clock-out. */
+  optional?: boolean;
   mark?: TaskMark;
   onChange: (next: TaskMark | null) => void;
 }) {
@@ -1395,6 +1433,11 @@ function TaskRow({
       style={[styles.tk, mark && { borderColor: tones[TASK_STATUSES.find((s) => s.key === mark.status)!.tone].edge }]}>
       <Text weight="semibold" size={13} color={colors.text}>
         {name}
+        {optional ? (
+          <Text size={type.label} color={colors.secondary}>
+            {'  '}Optional
+          </Text>
+        ) : null}
       </Text>
       <View style={styles.tkChips} accessibilityRole="radiogroup">
         {TASK_STATUSES.map((s) => {
@@ -1465,7 +1508,9 @@ function VitalsCard({
   visit: v,
   onSave,
   fold,
+  required,
 }: {
+  required?: boolean;
   visit: Visit;
   onSave: (change: Partial<Visit>) => void;
   fold: Fold;
@@ -1480,7 +1525,8 @@ function VitalsCard({
       tone="red"
       title="Vital signs"
       fold={fold}
-      done={saved > 0}
+      required={required}
+      done={saved === vitalFields.length}
       summary={filled ? `${filled}/${vitalFields.length}` : undefined}>
       <View style={styles.vitals}>
         {vitalFields.map((f) => (
@@ -1504,61 +1550,223 @@ function VitalsCard({
   );
 }
 
-/** A list where each line gets one of two answers, for example a medication: given, or not given. */
-function PickCard({
-  icon,
-  tone,
-  title,
-  items,
-  yes,
-  no,
-  value,
-  onChange,
+/** "8:05 AM": what a time of giving has to look like. */
+const CLOCK_TIME = /^(1[0-2]|0?[1-9]):[0-5]\d\s?(AM|PM)$/i;
+
+/**
+ * Medications, in the one of two forms the service allows.
+ *
+ * Reminding: the caregiver only confirms each reminder they gave, with one tap. Nothing else is
+ * asked, because they do not give the medication.
+ *
+ * Giving (host home providers and nurses): each medication is logged by name with the time it was
+ * given, or with the reason it was not. One taken only when needed can be logged the same way.
+ */
+function MedsCard({
+  template: t,
+  visit: v,
+  onSave,
   fold,
+  required,
 }: {
-  icon: LucideIcon;
-  tone: Tone;
-  title: string;
-  items: string[];
-  yes: string;
-  no: string;
-  value: Record<string, string>;
-  onChange: (next: Record<string, string>) => void;
+  template: VisitTemplate;
+  visit: Visit;
+  onSave: (change: Partial<Visit>) => void;
   fold: Fold;
+  required?: boolean;
 }) {
-  const answered = items.filter((name) => value[name]).length;
-  return (
-    <Section
-      icon={icon}
-      tone={tone}
-      title={title}
-      fold={fold}
-      done={answered > 0}
-      summary={answered ? `${answered}/${items.length}` : undefined}>
-      {items.map((name) => (
-        <View key={name} style={styles.pick}>
-          <Text size={type.helper} color={colors.text} style={{ flex: 1 }}>
-            {name}
+  const now = useNowMinutes();
+  const remind = t.meds === 'remind';
+  const due = t.doses.filter((d) => d.due);
+  const later = t.doses.filter((d) => !d.due && d.time);
+  const asNeeded = t.doses.filter((d) => !d.time);
+  const answered = due.filter((d) => doseAnswered(v, t, d)).length;
+  const extra = asNeeded.filter((d) => v.medLog?.[d.key]).length;
+  const [log, setLog] = useState<Record<string, MedEntry>>(v.medLog ?? {});
+  const first = v.client.split(' ')[0];
+
+  const set = (key: string, next: MedEntry | null) =>
+    setLog((all) => {
+      const copy = { ...all };
+      if (next) copy[key] = next;
+      else delete copy[key];
+      return copy;
+    });
+  // An entry is finished when a given one has a proper time and a not-given one has its reason.
+  const unfinished = Object.values(log).some((e) =>
+    e.status === 'given' ? !CLOCK_TIME.test(e.at?.trim() ?? '') : !e.reason?.trim(),
+  );
+
+  const laterList = later.length ? (
+    <View style={{ gap: 2 }}>
+      <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+        Not during this visit
+      </Text>
+      {later.map((d) => (
+        <Text key={d.key} size={type.helper} color={colors.secondary}>
+          {d.name} · {d.time}
+        </Text>
+      ))}
+    </View>
+  ) : null;
+
+  if (remind) {
+    const confirmed = v.meds ?? {};
+    return (
+      <Section
+        icon={Pill}
+        tone="blue"
+        title="Medication reminders"
+        fold={fold}
+        required={required}
+        done={due.length > 0 && answered === due.length}
+        empty={due.length ? 'Confirm each reminder you gave' : 'None due during this visit'}
+        summary={answered ? `${answered} of ${due.length} confirmed` : undefined}>
+        <Text size={type.helper} color={colors.secondary}>
+          You remind only: {first} takes the medication. Confirm each reminder you gave, and that is all. If one was not
+          taken, tell your office with “Report an incident”.
+        </Text>
+        {due.map((d) => {
+          const on = !!confirmed[d.key];
+          return (
+            <Tap
+              key={d.key}
+              onPress={() => {
+                const next = { ...confirmed };
+                if (on) delete next[d.key];
+                else next[d.key] = 'reminded';
+                onSave({ meds: next });
+              }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={`Reminder given: ${d.name}, ${d.time}`}
+              style={[styles.goal, on && styles.adlOn]}>
+              <Pop on={on} style={[styles.tick, on && styles.tickOn]}>
+                {on ? <Check size={11} color={colors.white} strokeWidth={3.5} /> : null}
+              </Pop>
+              <View style={{ flex: 1, gap: 1, paddingVertical: 6 }}>
+                <Text weight="semibold" size={type.helper} color={on ? colors.tealDark : colors.text}>
+                  {d.name} · {d.time}
+                </Text>
+                <Text size={type.label} color={colors.secondary}>
+                  {on ? 'Reminder confirmed' : 'Tap to confirm you reminded'}
+                </Text>
+              </View>
+            </Tap>
+          );
+        })}
+        {laterList}
+      </Section>
+    );
+  }
+
+  const entryRow = (d: (typeof due)[number]) => {
+    const e = log[d.key];
+    // Two doses of one medication differ only by their time, so the time is part of every label.
+    const what = d.time ? `${d.name}, ${d.time}` : d.name;
+    const badTime = e?.status === 'given' && !CLOCK_TIME.test(e.at?.trim() ?? '');
+    return (
+      <View key={d.key} style={[styles.tk, e && { borderColor: tones[e.status === 'given' ? 'teal' : 'amber'].edge }]}>
+        <View style={{ gap: 1 }}>
+          <Text weight="semibold" size={13} color={colors.text}>
+            {d.name}
           </Text>
-          {[yes, no].map((answer) => {
-            const on = value[name] === answer.toLowerCase();
-            const bad = answer === no;
+          <Text size={type.label} color={colors.secondary}>
+            {d.how} · {d.time ? `due ${d.time}` : 'only when needed'}
+          </Text>
+        </View>
+        <View style={styles.tkChips} accessibilityRole="radiogroup">
+          {(d.time ? (['given', 'not_given'] as const) : (['given'] as const)).map((status) => {
+            const on = e?.status === status;
+            const label = status === 'given' ? 'Given' : 'Not given';
             return (
               <Tap
-                key={answer}
-                onPress={() => onChange({ ...value, [name]: answer.toLowerCase() })}
+                key={status}
+                onPress={() =>
+                  set(d.key, on ? null : status === 'given' ? { status, at: formatTime(now) } : { status })
+                }
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={`${name}: ${answer}`}
-                style={[styles.pickChip, on && (bad ? styles.pickChipNo : styles.pickChipYes)]}>
-                <Text weight="semibold" size={type.label} color={on ? colors.white : colors.body}>
-                  {answer}
+                accessibilityLabel={`${what}: ${label}`}
+                style={[styles.tkChip, on && (status === 'given' ? styles.pickChipYes : styles.pickChipNo)]}>
+                <Text weight={on ? 'bold' : 'medium'} size={type.helper} color={on ? colors.white : colors.body}>
+                  {label}
                 </Text>
               </Tap>
             );
           })}
         </View>
-      ))}
+        {e?.status === 'given' ? (
+          <FadeIn soft style={styles.tkMore}>
+            <Text size={type.label} color={badTime ? tones.amber.fg : colors.secondary}>
+              Time given{badTime ? ': write it like 8:05 AM' : ''}
+            </Text>
+            <View style={styles.pick}>
+              <Box
+                value={e.at ?? ''}
+                onChangeText={(at) => set(d.key, { ...e, at: at.slice(0, 8) })}
+                placeholder="8:05 AM"
+                autoCapitalize="characters"
+                accessibilityLabel={`Time given: ${what}`}
+                style={{ flex: 1 }}
+              />
+              <Tap
+                onPress={() => set(d.key, { ...e, at: formatTime(now) })}
+                accessibilityLabel={`Set time given to now: ${what}`}
+                style={styles.pickChip}>
+                <Text weight="semibold" size={type.label} color={colors.tealDark}>
+                  Now
+                </Text>
+              </Tap>
+            </View>
+          </FadeIn>
+        ) : null}
+        {e?.status === 'not_given' ? (
+          <FadeIn soft style={styles.tkMore}>
+            <Box
+              value={e.reason ?? ''}
+              onChangeText={(reason) => set(d.key, { ...e, reason })}
+              placeholder="Why? For example: refused, asleep"
+              accessibilityLabel={`Why not given: ${what}`}
+            />
+          </FadeIn>
+        ) : null}
+      </View>
+    );
+  };
+
+  return (
+    <Section
+      icon={Pill}
+      tone="blue"
+      title="Medications"
+      fold={fold}
+      required={required}
+      done={due.length > 0 && answered === due.length}
+      empty={due.length ? 'Log each one with the time given' : 'None due during this visit'}
+      summary={
+        answered || extra ? `${answered} of ${due.length} logged${extra ? ` · ${extra} as needed` : ''}` : undefined
+      }>
+      <Text size={type.helper} color={colors.secondary}>
+        You give these. Log each medication with the time you gave it. If one was not given, say why: your nurse is
+        told.
+      </Text>
+      {due.map(entryRow)}
+      {asNeeded.length ? (
+        <View style={styles.group2}>
+          <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+            Only when needed
+          </Text>
+          {asNeeded.map(entryRow)}
+        </View>
+      ) : null}
+      {laterList}
+      {unfinished ? (
+        <Text weight="semibold" size={type.helper} color={tones.amber.fg}>
+          Each one needs its time, or the reason it was not given.
+        </Text>
+      ) : null}
+      <SaveButton label="Save medication log" disabled={unfinished} onSave={() => onSave({ medLog: log })} />
     </Section>
   );
 }
@@ -1569,7 +1777,9 @@ function GoalsCard({
   done,
   onChange,
   fold,
+  required,
 }: {
+  required?: boolean;
   /** The goals in this person’s service plan. */
   goals: string[];
   done: string[];
@@ -1582,6 +1792,7 @@ function GoalsCard({
       tone="purple"
       title="Plan goals"
       fold={fold}
+      required={required}
       done={done.length > 0}
       summary={done.length ? `${done.length}/${goals.length}` : undefined}>
       <Text size={type.label} color={colors.secondary}>
@@ -1748,32 +1959,109 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Who confirmed the visit at clock-out. It is given there, once, and only shown here. */
-function ConfirmationCard({ visit: v, fold }: { visit: Visit; fold: Fold }) {
+/**
+ * Who confirmed the visit at clock-out. It is given there, once, and only shown here. A remote
+ * sign-off stays open after clock-out: it shows who was asked, lets the caregiver remind them, and
+ * turns to "Signed" once the responsible party has signed on their own phone.
+ */
+function ConfirmationCard({
+  visit: v,
+  fold,
+  template: t,
+  onSave,
+}: {
+  visit: Visit;
+  fold: Fold;
+  template: VisitTemplate;
+  onSave: (change: Partial<Visit>) => void;
+}) {
+  const router = useRouter();
   const c = v.confirmation;
   const nobody = c?.by === 'nobody';
+  const remote = c?.remote;
+  const [nudged, setNudged] = useState(false);
+  const firstName = c?.name?.split(' ')[0] ?? '';
   return (
     <Section
-      icon={PenLine}
-      tone={nobody ? 'amber' : 'teal'}
-      title="Client confirmation"
+      icon={remote ? Smartphone : PenLine}
+      tone={nobody || remote?.status === 'disputed' ? 'amber' : remote?.status === 'requested' ? 'blue' : 'teal'}
+      title="Visit sign-off"
       fold={fold}
-      done={!!c && !nobody}
-      empty="Asked for when you clock out"
-      summary={c ? (nobody ? 'Not confirmed' : c.signature ? 'Signed' : 'Confirmed') : undefined}>
+      done={!!c && !nobody && (!remote || remote.status === 'signed')}
+      empty={
+        t.remote ? 'In person at clock-out, or sent to ' + t.remote.name.split(' ')[0] : 'Asked for when you clock out'
+      }
+      summary={
+        !c
+          ? undefined
+          : nobody
+            ? 'Not confirmed'
+            : remote
+              ? remote.status === 'signed'
+                ? `Signed remotely by ${firstName}`
+                : remote.status === 'disputed'
+                  ? `${firstName} did not agree`
+                  : `Waiting for ${firstName}`
+              : c.signature
+                ? 'Signed'
+                : 'Confirmed'
+      }>
       {c ? (
         <>
           {nobody ? (
             <Fact label="Why nobody confirmed" value={c.reason ?? ''} />
+          ) : remote ? (
+            <>
+              <Fact label={`Responsible party · ${remote.relation}`} value={c.name ?? ''} />
+              <Fact
+                label="Request sent"
+                value={`${remote.sentAt} · to their LiliPad OS app and by text to ${remote.phone}${remote.reminders ? ` · ${remote.reminders} ${remote.reminders === 1 ? 'reminder' : 'reminders'}` : ''}`}
+              />
+              <Fact
+                label="Status"
+                value={
+                  remote.status === 'signed'
+                    ? `Signed at ${c.at}`
+                    : remote.status === 'disputed'
+                      ? 'Did not agree. Your office follows up.'
+                      : 'Waiting for their signature'
+                }
+              />
+              {remote.note ? <Fact label="What they wrote" value={remote.note} /> : null}
+            </>
           ) : (
             <Fact label={c.by === 'client' ? 'Client' : 'Representative'} value={c.name ?? ''} />
           )}
-          <Fact label="Time" value={c.at} />
+          {remote ? null : <Fact label="Time" value={c.at} />}
           {c.signature ? <SignatureImage value={c.signature} /> : null}
+          {remote?.status === 'requested' ? (
+            <>
+              <Button
+                label={nudged ? 'Reminder sent' : 'Send a reminder'}
+                icon={nudged ? Check : Send}
+                kind="soft"
+                disabled={nudged}
+                onPress={() => {
+                  setNudged(true);
+                  onSave({ confirmation: { ...c, remote: { ...remote, reminders: (remote.reminders ?? 0) + 1 } } });
+                }}
+              />
+              <LinkChip
+                label={`Demo: open what ${firstName} sees`}
+                onPress={() => {
+                  fold.onToggle();
+                  router.navigate({ pathname: '/sign-off/[id]', params: { id: v.id } });
+                }}
+              />
+            </>
+          ) : null}
         </>
       ) : (
         <Text size={type.helper} color={colors.secondary}>
           The client, or their representative, checks the times and care and signs when you clock out.
+          {t.remote
+            ? ` If they are not there, the request can go to ${t.remote.name} (${t.remote.relation.toLowerCase()}), who signs from their own phone.`
+            : ''}
         </Text>
       )}
     </Section>
@@ -1806,8 +2094,11 @@ function DailyCard({ visit: v }: { visit: Visit }) {
   );
 }
 
-/** The Notes row. It does not open in place: tapping it goes to the Visit notes screen. */
-function NoteCard({ visit: v }: { visit: Visit }) {
+/**
+ * The care note row, drawn only where the service asks for a note. It does not open in place:
+ * tapping it goes to the note screen, with dictation and the note coach.
+ */
+function NoteCard({ visit: v, due, required }: { visit: Visit; due: 'clock_out' | 'late'; required?: boolean }) {
   const router = useRouter();
   const words = v.note?.trim() ? v.note.trim().split(/\s+/).length : 0;
   const files = v.attachments?.length ?? 0;
@@ -1822,10 +2113,18 @@ function NoteCard({ visit: v }: { visit: Visit }) {
     <Section
       icon={NotebookPen}
       tone="purple"
-      title="Notes"
+      title="Care note"
       link
+      required={required}
+      empty={
+        due === 'late'
+          ? `Dictate or type. Due within ${agencyRules.lateChartingDays} days`
+          : v.daily
+            ? 'Dictate or type. Needed before you submit'
+            : 'Dictate or type. Needed before you clock out'
+      }
       fold={{ open: false, onToggle: () => router.navigate({ pathname: '/visit-notes/[id]', params: { id: v.id } }) }}
-      done={words > 0 || files > 0}
+      done={words > 0}
       summary={summary || undefined}>
       {null}
     </Section>
@@ -2298,6 +2597,13 @@ const styles = StyleSheet.create({
   vitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   vital: { width: '47%', flexGrow: 1, gap: 4 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  must: {
+    height: 20,
+    paddingHorizontal: 7,
+    borderRadius: 10,
+    justifyContent: 'center',
+    backgroundColor: tones.amber.bg,
+  },
   pickChip: {
     minHeight: 36,
     paddingHorizontal: 10,

@@ -120,7 +120,7 @@ const ANSWERS: { words: string[]; answer: string }[] = [
   {
     words: ['note', 'care note', 'document', 'adl', 'task'],
     answer:
-      'Open the visit. Mark the ADLs and Service Tasks, then add the care note. The Visits tab lists every visit that still has something missing.',
+      'Open the visit. Finish every row marked “Required”: the ADLs or Tasks, and whatever else your service asks for. The Visits tab lists every visit that still has something missing.',
   },
   {
     words: ['emergency', '911', 'fall', 'hurt'],

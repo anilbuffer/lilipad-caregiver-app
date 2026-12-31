@@ -26,12 +26,31 @@ export type ServiceInfo = {
   name: string;
   /** Who does this work. */
   role: string;
-  /** What can be ticked off during the visit, in groups. */
+  /**
+   * Skilled care is given by a nurse or nurse aide and records ADLs. Unskilled care is given by an
+   * attendant, family caregiver or host home provider and records Tasks.
+   */
+  care: 'skilled' | 'unskilled';
+  /**
+   * Everything the service can ask for, in groups. What one client's visit actually asks for is set
+   * per client and service in careConfig.
+   */
   groups: TaskGroup[];
   /** Blood pressure, pulse and so on are recorded. */
   vitals?: boolean;
-  /** Medications are given and recorded, not only reminded. */
+  /** Medications are given, and each one is logged with the time it was given. */
   meds?: boolean;
+  /** The caregiver only reminds, and confirms that they did. */
+  reminders?: boolean;
+  /**
+   * A care note is part of the record. 'clock_out' means it must be written before the visit is
+   * closed; 'late' means it may follow within the agency's late-charting window.
+   */
+  notes?: 'clock_out' | 'late';
+  /** Set by office staff: breaks are recorded on visits of this service. */
+  breaks?: boolean;
+  /** Set by office staff: miles driven and travel time are recorded on visits of this service. */
+  mileage?: boolean;
   /** The visit works toward goals from the person's service plan. */
   goals?: boolean;
   /** A report that can be sent during the visit, and what it is called. */
@@ -58,7 +77,7 @@ const HOMEMAKER: TaskGroup = {
 };
 const HEALTH_MAINTENANCE: TaskGroup = {
   title: 'Health maintenance',
-  tasks: ['Medication reminder', 'Skin care', 'Range-of-motion exercises'],
+  tasks: ['Skin care', 'Range-of-motion exercises'],
 };
 
 export const services: Record<ServiceLine, ServiceInfo> = {
@@ -66,6 +85,9 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     short: 'CNA',
     name: 'Certified Nurse Aide',
     role: 'Certified nurse aide',
+    care: 'skilled',
+    notes: 'late',
+    breaks: true,
     groups: [
       {
         adl: true,
@@ -95,7 +117,15 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     short: 'PDN',
     name: 'Private Duty Nursing',
     role: 'Nurse (RN or LPN)',
+    care: 'skilled',
+    notes: 'clock_out',
+    breaks: true,
     groups: [
+      {
+        adl: true,
+        title: 'Daily living',
+        tasks: ['Bathing and hygiene', 'Positioning and transfers', 'Diaper or toileting care'],
+      },
       {
         title: 'Nursing care',
         tasks: [
@@ -119,12 +149,18 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     short: 'CFC',
     name: 'Community First Choice',
     role: 'Attendant',
+    care: 'unskilled',
+    reminders: true,
+    breaks: true,
+    mileage: true,
     groups: [PERSONAL_CARE, HOMEMAKER, HEALTH_MAINTENANCE],
   },
   IHSS: {
     short: 'IHSS',
     name: 'In-Home Support Services',
     role: 'Attendant',
+    care: 'unskilled',
+    reminders: true,
     groups: [PERSONAL_CARE, HOMEMAKER, HEALTH_MAINTENANCE],
     selfDirected: true,
   },
@@ -132,6 +168,9 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     short: 'HCBS',
     name: 'Home and Community Based Services',
     role: 'Family caregiver',
+    care: 'unskilled',
+    notes: 'clock_out',
+    mileage: true,
     groups: [
       { title: 'Daily living', tasks: ['Personal care', 'Meal preparation', 'Household tasks'] },
       { title: 'Community', tasks: ['Community outing', 'Appointments or errands', 'Social activity'] },
@@ -144,6 +183,9 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     short: 'IRSS',
     name: 'Individual Residential Services and Supports',
     role: 'Family caregiver or host home provider',
+    care: 'unskilled',
+    notes: 'clock_out',
+    mileage: true,
     groups: [
       {
         title: 'Daily supports',

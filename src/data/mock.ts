@@ -1,4 +1,5 @@
 // Mock data only. No real patient or caregiver details belong in this file.
+import { careTasks, noteRule } from '@/data/careConfig';
 import { serviceLabel, type ServiceLine, type VitalKey, type Waiver, services } from '@/data/services';
 import type { Tone } from '@/theme';
 
@@ -104,7 +105,19 @@ export type Signature = {
 
 /** The check made at clock-out: the client, or their representative, agrees the visit took place. */
 export type VisitConfirmation = {
-  by: 'client' | 'representative' | 'nobody';
+  /** 'remote' is the client's responsible party signing from their own phone, after the visit. */
+  by: 'client' | 'representative' | 'remote' | 'nobody';
+  /** Set for a remote sign-off: who was asked, and how it stands. */
+  remote?: {
+    status: 'requested' | 'signed' | 'disputed';
+    relation: string;
+    phone: string;
+    /** When the request went out, and how many reminders followed. */
+    sentAt: string;
+    reminders?: number;
+    /** What the responsible party wrote when they did not agree. */
+    note?: string;
+  };
   /** Who confirmed. */
   name?: string;
   signature?: Signature;
@@ -159,15 +172,20 @@ export type Visit = {
   /** The kind of break the running timer is for. */
   breakType?: BreakType;
   miles?: number;
-  expenses?: number;
   /** Minutes spent traveling to this visit from the one before. */
   travelMinutes?: number;
   /** Set while the travel timer is running: when it started, in milliseconds. */
   travelStartedAt?: number;
   /** Vital signs, typed as text. */
   vitals?: Partial<Record<VitalKey, string>>;
-  /** Each medication due, and whether it was given. */
+  /** Medication reminders the caregiver confirmed, by dose. */
   meds?: Record<string, string>;
+  /** Medications given (or not), by dose, each with the time or the reason. */
+  medLog?: Record<string, MedEntry>;
+  /** Where the phone was at clock-out. */
+  clockOutPlace?: VisitPlace;
+  /** Why no location could be captured at clock-out. The office sees it as an exception. */
+  clockOutNoPlace?: string;
   /** Service plan goals worked on during the visit. */
   goals?: string[];
   /** A change-in-condition or incident report, and whether it was sent. */
@@ -182,6 +200,12 @@ export type Visit = {
   /** Changed while the phone was offline, and not sent yet. */
   pendingSync?: boolean;
 };
+
+/** One medication given during a visit: the time it was given, or why it was not. */
+export type MedEntry = { status: 'given' | 'not_given'; at?: string; reason?: string };
+
+/** A reading of the phone's location. */
+export type VisitPlace = { latitude: number; longitude: number; accuracy: number | null; at: string };
 
 /** A photo or file the caregiver added to a visit note. It stays on the phone in this demo. */
 export type Attachment = { kind: 'photo' | 'document'; name: string; uri: string };
@@ -326,7 +350,8 @@ export function buildVisits(today: Date, now = new Date(), line: ServiceLine = '
   const last = addDays(monday, 13);
   const visits: Visit[] = [];
   // Earlier visits were fully recorded at the time: every care task is marked done.
-  const everyTask = services[line].groups.flatMap((g) => g.tasks);
+  const done = (client: string, service: string) => careTasks(client, line, service);
+  const note = (client: string, wanted: boolean) => wanted && !!noteRule(client, line);
 
   for (let day = first; day <= last; day = addDays(day, 1)) {
     const diff = Math.round((day.getTime() - t.getTime()) / 86400000);
@@ -345,8 +370,8 @@ export function buildVisits(today: Date, now = new Date(), line: ServiceLine = '
         start: 0,
         end: 24 * 60 - 1,
         status: diff < 0 ? 'logged' : 'scheduled',
-        adls: diff < 0 ? everyTask : undefined,
-        needsNote: diff === -1,
+        adls: diff < 0 ? done(who.client, scene.service) : undefined,
+        needsNote: note(who.client, diff === -1),
         address: who.home,
         phone: who.phone,
       });
@@ -365,8 +390,8 @@ export function buildVisits(today: Date, now = new Date(), line: ServiceLine = '
       status: diff < 0 ? 'evv_verified' : diff === 0 ? 'in_progress' : 'scheduled',
       clockIn: diff < 0 ? '8:00 AM' : diff === 0 ? formatTime(startedAt + 2) : undefined,
       clockOut: diff < 0 ? '12:00 PM' : undefined,
-      adls: diff < 0 ? everyTask : undefined,
-      needsNote: diff === -3 || diff === 0,
+      adls: diff < 0 ? done(who.client, scene.service) : undefined,
+      needsNote: note(who.client, diff === -3 || diff === 0),
       address: who.home,
       phone: who.phone,
     });
@@ -401,7 +426,7 @@ export function buildVisits(today: Date, now = new Date(), line: ServiceLine = '
         end: 19 * 60,
         status: 'missing_clock_out',
         clockIn: '3:01 PM',
-        needsNote: true,
+        needsNote: note(who.client, true),
         address: who.home,
         phone: who.phone,
       });

@@ -7,7 +7,7 @@
 
 import { incidentPlaces, toldChoices, type IncidentKind, type Seriousness } from '@/data/incident';
 import type { Visit } from '@/data/mock';
-import { services } from '@/data/services';
+import { careTasks } from '@/data/careConfig';
 
 const first = (name: string) => name.split(' ')[0];
 const sentences = (text: string) =>
@@ -212,7 +212,7 @@ export function checkNote(visit: Visit, raw: string): NoteCheck[] {
   const who = first(visit.client);
   const marks = visit.tasks ?? {};
   const out: NoteCheck[] = [];
-  const offered = services[visit.line].groups.flatMap((g) => g.tasks);
+  const offered = careTasks(visit.client, visit.line, visit.service);
 
   // Missing documentation
   if (raw.trim().length < 40)
@@ -314,7 +314,7 @@ export function checkNote(visit: Visit, raw: string): NoteCheck[] {
 /** Care tasks the caregiver mentioned out loud, so they can be ticked after a look. */
 export function tasksHeard(visit: Visit, raw: string): string[] {
   const text = raw.toLowerCase();
-  const offered = services[visit.line].groups.flatMap((g) => g.tasks);
+  const offered = careTasks(visit.client, visit.line, visit.service);
   return offered.filter((t) => TASK_WORDS[t]?.test(text) && visit.tasks?.[t]?.status !== 'done');
 }
 

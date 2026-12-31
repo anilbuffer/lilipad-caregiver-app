@@ -23,6 +23,7 @@ import {
   type TimeOff,
   type Visit,
   type VisitConfirmation,
+  type VisitPlace,
 } from '@/data/mock';
 import {
   assistantAnswer,
@@ -34,6 +35,7 @@ import {
   type Issue,
 } from '@/data/chat';
 import { caregivers, type Caregiver } from '@/data/roles';
+import { noteRule } from '@/data/careConfig';
 import { services, type ServiceLine } from '@/data/services';
 import {
   buildCourses,
@@ -171,8 +173,15 @@ type Store = {
   /** Visits that are started but not finished: clocked in, not clocked out. */
   drafts: Visit[];
   clockIn: (id: string) => string;
-  /** Closes the visit, with who confirmed it or why nobody could. */
-  clockOut: (id: string, confirmation: Omit<VisitConfirmation, 'at'>) => string;
+  /**
+   * Closes the visit, with who confirmed it (or why nobody could) and where the phone was: a
+   * location reading, or the reason there is none.
+   */
+  clockOut: (
+    id: string,
+    confirmation: Omit<VisitConfirmation, 'at'>,
+    where?: { place?: VisitPlace; noPlace?: string },
+  ) => string;
   /**
    * Adds a visit that was not on the schedule, starting now, and tells the agency. Returns its id.
    */
@@ -199,7 +208,11 @@ const stamp = (d: Date) => `${formatShortDay(d)} · ${formatClock(d)}`;
 function seedNotes(visits: Visit[]): { visits: Visit[]; records: Record<string, NoteRecord> } {
   const today = startOfDay(new Date());
   const done = visits.filter(
-    (v) => v.day < today && !v.needsNote && (v.status === 'evv_verified' || v.status === 'logged'),
+    (v) =>
+      v.day < today &&
+      !v.needsNote &&
+      !!noteRule(v.client, v.line) &&
+      (v.status === 'evv_verified' || v.status === 'logged'),
   );
   const [returned, approved] = [done[done.length - 1], done[done.length - 2]];
   const records: Record<string, NoteRecord> = {};
@@ -547,9 +560,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const clockOut = useCallback<Store['clockOut']>(
-    (id, confirmation) => {
+    (id, confirmation, where) => {
       const at = formatClock(new Date());
-      patch(id, { status: 'evv_verified', clockOut: at, confirmation: { ...confirmation, at } });
+      patch(id, {
+        status: 'evv_verified',
+        clockOut: at,
+        confirmation: { ...confirmation, at },
+        clockOutPlace: where?.place,
+        clockOutNoPlace: where?.place ? undefined : (where?.noPlace ?? 'Location was not read'),
+      });
       return at;
     },
     [patch],
@@ -570,7 +589,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             start,
             end: Math.min(start + minutes, 24 * 60 - 1),
             status: 'scheduled' as const,
-            needsNote: true,
+            needsNote: !!noteRule(from.client, from.line),
             ...(plain
               ? null
               : { unscheduled: { reason, note, approval: 'pending' as const, sentAt: formatClock(at) } }),

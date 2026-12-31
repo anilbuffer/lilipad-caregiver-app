@@ -42,7 +42,9 @@ import {
   tasksHeard,
   visitSpeech,
 } from '@/data/assistant';
+import { noteRule } from '@/data/careConfig';
 import { formatDay, formatRange, type Attachment, type TaskMark, type Visit } from '@/data/mock';
+import { services } from '@/data/services';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, space, tones, type } from '@/theme';
 
@@ -66,6 +68,19 @@ export default function VisitNotes() {
     return (
       <Screen back eyebrow="Visit notes" title="Visit not found">
         <Message icon={X} tone="red" title="This visit could not be opened." line="Go back and pick it again." />
+      </Screen>
+    );
+  }
+  // A service that asks for no care note has no note screen: nothing to dictate, nothing to coach.
+  if (!noteRule(visit.client, visit.line)) {
+    return (
+      <Screen back eyebrow="Care note" title="No note for this service">
+        <Message
+          icon={X}
+          tone="grey"
+          title={`${services[visit.line].short} visits are recorded with Tasks, not a care note.`}
+          line="If something happened that the office should know, use “Report an incident” on the visit."
+        />
       </Screen>
     );
   }

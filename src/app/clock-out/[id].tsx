@@ -10,6 +10,9 @@ import {
   MapPin,
   NotebookPen,
   Paperclip,
+  Pill,
+  Activity,
+  Target,
   UserCheck,
   X,
 } from 'lucide-react-native';
@@ -22,10 +25,11 @@ import { asHours, Avatar, useNowMinutes } from '@/components/visit';
 import { VisitConfirm } from '@/components/VisitConfirm';
 import { MapArt, Row, Status } from '@/components/VisitFlow';
 import { formatDay, formatTime, type Visit } from '@/data/mock';
-import { askForLocation, locationAllowed } from '@/location';
+import { askForLocation, locationAllowed, readPlace } from '@/location';
 import { useStore } from '@/store';
 import { colors, space, type } from '@/theme';
-import { agencyRules, callWindow, tasksLeft, visitTasks } from '@/visitRules';
+import { agencyRules, callWindow } from '@/visitRules';
+import { pendingItems, templateFor, type Pending } from '@/visitTemplate';
 
 const native = Platform.OS !== 'web';
 
@@ -37,8 +41,10 @@ function clockMinutes(text?: string) {
 }
 
 /**
- * Clocking out of a visit in two steps: the caregiver's own checks (location, note, tasks), then the
- * client confirms the visit and signs. Then a summary. The clock-out can be done once and cannot be
+ * Clocking out of a visit in two steps. First the caregiver's own checks: everything the visit's
+ * template requires must be recorded, and nothing continues while an item is pending. Then the
+ * client confirms the visit and signs, in person or remotely. As the visit closes, the phone's
+ * location is read and kept with the record. Then a summary. The clock-out can be done once and cannot be
  * changed. Opened with `then=logout` from the logout prompt, the summary offers to log out.
  */
 export default function ClockOutFlow() {
@@ -73,6 +79,9 @@ function Flow({ visit: v }: { visit: Visit }) {
   const [confirming, setConfirming] = useState(false);
   const stopConfirming = useCallback(() => setConfirming(false), []);
   const [located, setLocated] = useState<boolean | null>(null);
+  // True while the phone's position is being read for the record.
+  const [closing, setClosing] = useState(false);
+  const t = templateFor(v);
 
   useEffect(() => {
     let live = true;
@@ -91,13 +100,32 @@ function Flow({ visit: v }: { visit: Visit }) {
   const noted = !!v.note?.trim();
 
   if (!done) {
-    const total = visitTasks(v).length;
-    const left = tasksLeft(v);
-    const marked = total - left;
-    // The agency can ask for every care task to be marked before the visit is closed.
-    const tasksOk = !agencyRules.tasksBeforeClockOut || left === 0;
-    // Location off does not block clocking out: the caregiver is reminded instead.
-    const ready = located !== null && gate.ok && tasksOk;
+    // Everything this visit's template requires. Clock-out stays shut while any of it is pending.
+    const pending = pendingItems(v);
+    const waits = (key: Pending['key']) => pending.find((p) => p.key === key);
+    const parts: { key: Pending['key']; title: string; icon: typeof Pill; ok: string }[] = [
+      ...(t.groups.length
+        ? [{ key: 'tasks' as const, title: t.listTitle, icon: ClipboardCheck, ok: 'All marked' }]
+        : []),
+      ...(t.vitals ? [{ key: 'vitals' as const, title: 'Vital signs', icon: Activity, ok: 'Recorded' }] : []),
+      ...(t.meds && t.doses.some((d) => d.due)
+        ? [
+            t.meds === 'remind'
+              ? { key: 'meds' as const, title: 'Medication reminders', icon: Pill, ok: 'Confirmed' }
+              : { key: 'meds' as const, title: 'Medications', icon: Pill, ok: 'Logged with times' },
+          ]
+        : []),
+      ...(t.goals ? [{ key: 'goals' as const, title: 'Plan goals', icon: Target, ok: 'Recorded' }] : []),
+      ...(t.notes === 'clock_out'
+        ? [{ key: 'note' as const, title: 'Care note', icon: NotebookPen, ok: 'Written' }]
+        : []),
+    ];
+    const open = (key: Pending['key']) =>
+      key === 'note'
+        ? router.navigate({ pathname: '/visit-notes/[id]', params: { id: v.id } })
+        : router.navigate({ pathname: '/visit/[id]', params: { id: v.id, open: key } });
+    // Location off does not block clocking out: the caregiver is reminded, and the visit is flagged.
+    const ready = located !== null && gate.ok && pending.length === 0;
 
     if (confirming) {
       return (
@@ -107,9 +135,29 @@ function Flow({ visit: v }: { visit: Visit }) {
           now={now}
           worked={worked}
           gate={gate}
+          remote={t.remote}
+          busy={closing}
           onBack={stopConfirming}
-          onConfirm={(confirmation) => {
-            clockOut(v.id, confirmation);
+          onConfirm={async (confirmation) => {
+            if (closing) return;
+            setClosing(true);
+            // The position is read at the moment of clocking out, and kept with the visit.
+            const place = await readPlace();
+            clockOut(
+              v.id,
+              confirmation,
+              place.ok
+                ? {
+                    place: {
+                      latitude: place.latitude,
+                      longitude: place.longitude,
+                      accuracy: place.accuracy,
+                      at: formatTime(now),
+                    },
+                  }
+                : { noPlace: place.why },
+            );
+            setClosing(false);
             setDone(true);
           }}
         />
@@ -153,8 +201,8 @@ function Flow({ visit: v }: { visit: Visit }) {
             <Text size={type.label} color={colors.secondary} style={styles.center}>
               {!gate.ok
                 ? gate.line
-                : !tasksOk
-                  ? `Mark ${left === 1 ? 'the last ADL or Service Task' : `the ${left} ADLs and Service Tasks left`} first. Your agency asks for this.`
+                : pending.length
+                  ? `${pending.length} required ${pending.length === 1 ? 'item is' : 'items are'} still pending. Finish ${pending.length === 1 ? 'it' : 'them'} to clock out.`
                   : ready
                     ? `Next, ${v.client.split(' ')[0]} or their representative confirms the visit.`
                     : 'Clock out unlocks when location is on.'}
@@ -173,8 +221,8 @@ function Flow({ visit: v }: { visit: Visit }) {
               located === null
                 ? 'This takes a moment.'
                 : located
-                  ? 'Demo: the distance to the client’s home is not checked yet.'
-                  : 'Your state requires location for this service. You can still clock out; the visit is marked “no location”.'
+                  ? 'Your position is captured and saved with the visit when you clock out.'
+                  : 'Your state requires location for this service. You can still clock out; the visit is flagged “no location at clock-out” for your office.'
             }
           />
           {located === false ? (
@@ -187,23 +235,34 @@ function Flow({ visit: v }: { visit: Visit }) {
           ) : null}
         </View>
 
-        {/* The two things worth a look before leaving. Each row opens where it is filled in. */}
-        <SectionLabel>Before you go</SectionLabel>
+        {/* What this service requires before the visit can be closed. Each row opens where it is filled in. */}
+        <SectionLabel>
+          {pending.length ? `Required before clock-out · ${pending.length} pending` : 'Required before clock-out'}
+        </SectionLabel>
         <Group>
-          <ListRow
-            left={<Badge icon={NotebookPen} tone={noted ? 'green' : 'amber'} />}
-            title="Visit note"
-            line={noted ? 'Saved' : 'Not added yet. Tap to write it'}
-            right={noted ? <DoneMark /> : null}
-            onPress={() => router.navigate({ pathname: '/visit-notes/[id]', params: { id: v.id } })}
-          />
-          <ListRow
-            left={<Badge icon={ClipboardCheck} tone={left === 0 ? 'green' : 'amber'} />}
-            title="ADLs and Service Tasks"
-            line={left === 0 ? `All ${total} marked` : `${marked} of ${total} marked. Tap to finish`}
-            right={left === 0 ? <DoneMark /> : null}
-            onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
-          />
+          {parts.map((p) => {
+            const wait = waits(p.key);
+            return (
+              <ListRow
+                key={p.key}
+                left={<Badge icon={p.icon} tone={wait ? 'amber' : 'green'} />}
+                title={p.title}
+                line={wait ? `${wait.line}. Tap to finish` : p.ok}
+                right={wait ? null : <DoneMark />}
+                onPress={() => open(p.key)}
+              />
+            );
+          })}
+          {/* A note that may follow later does not hold up clock-out, but it is still owed. */}
+          {t.notes === 'late' ? (
+            <ListRow
+              left={<Badge icon={NotebookPen} tone={noted ? 'green' : 'grey'} />}
+              title="Care note"
+              line={noted ? 'Written' : `Can follow within ${agencyRules.lateChartingDays} days. Tap to write it now`}
+              right={noted ? <DoneMark /> : null}
+              onPress={() => open('note')}
+            />
+          ) : null}
         </Group>
       </Screen>
     );
@@ -236,7 +295,7 @@ function Flow({ visit: v }: { visit: Visit }) {
           <View style={styles.rule} />
           <Row
             icon={ClipboardCheck}
-            label="ADLs and Service Tasks"
+            label={t.listTitle}
             value={adls ? `${adls} recorded` : 'None recorded'}
             done={adls > 0}
           />
@@ -245,16 +304,40 @@ function Flow({ visit: v }: { visit: Visit }) {
             <>
               <Row
                 icon={UserCheck}
-                label={confirmed.by === 'nobody' ? 'Not confirmed' : confirmed.signature ? 'Signed by' : 'Confirmed by'}
+                label={
+                  confirmed.by === 'nobody'
+                    ? 'Not confirmed'
+                    : confirmed.remote && confirmed.remote.status !== 'signed'
+                      ? 'Sign-off sent to'
+                      : confirmed.signature
+                        ? 'Signed by'
+                        : 'Confirmed by'
+                }
                 value={confirmed.name ?? confirmed.reason ?? ''}
                 stacked
-                done={confirmed.by !== 'nobody'}
+                done={confirmed.by !== 'nobody' && (!confirmed.remote || confirmed.remote.status === 'signed')}
               />
               <View style={styles.rule} />
             </>
           ) : null}
-          <Row icon={NotebookPen} label="Note" value={hasNote ? 'Saved' : 'Not added'} done={hasNote} />
+          <Row
+            icon={MapPin}
+            label="Location at clock-out"
+            value={
+              v.clockOutPlace
+                ? `Captured · ${v.clockOutPlace.latitude.toFixed(4)}, ${v.clockOutPlace.longitude.toFixed(4)}${v.clockOutPlace.accuracy != null ? ` · within ${Math.round(v.clockOutPlace.accuracy)} m` : ''}`
+                : `Not captured${v.clockOutNoPlace ? `: ${v.clockOutNoPlace.toLowerCase()}` : ''}`
+            }
+            stacked
+            done={!!v.clockOutPlace}
+          />
           <View style={styles.rule} />
+          {t.notes ? (
+            <>
+              <Row icon={NotebookPen} label="Care note" value={hasNote ? 'Saved' : 'Not added'} done={hasNote} />
+              <View style={styles.rule} />
+            </>
+          ) : null}
           <Row
             icon={Paperclip}
             label="Photos and files"

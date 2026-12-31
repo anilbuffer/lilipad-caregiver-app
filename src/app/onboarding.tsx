@@ -45,7 +45,7 @@ const slides: Slide[] = [
     key: 'care',
     lead: 'Care,',
     accent: 'tick by tick',
-    body: 'Mark ADLs and Service Tasks as you go. Add a note. Done.',
+    body: 'Mark your ADLs or Tasks as you go. Get it signed. Done.',
   },
   {
     key: 'team',

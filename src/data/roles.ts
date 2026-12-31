@@ -92,16 +92,20 @@ export function accessFor(line: ServiceLine): Access[] {
   const s = services[line];
   return [
     { label: s.daily ? 'Submit one daily log for each day' : 'Clock in and out with a location check', allowed: true },
-    { label: `Mark ADLs and Service Tasks (${s.groups.map((g) => g.title.toLowerCase()).join(', ')})`, allowed: true },
-    { label: 'Write visit notes and add photos or files', allowed: true },
+    {
+      label: `Mark ${s.care === 'skilled' ? 'ADLs' : 'Tasks'} (${s.groups.map((g) => g.title.toLowerCase()).join(', ')})`,
+      allowed: true,
+    },
+    { label: 'Write care notes, with dictation and the note coach', allowed: !!s.notes },
     { label: 'See the care plan of the people supported', allowed: true },
-    { label: 'Record mileage and expenses', allowed: true },
+    { label: 'Record mileage and travel time', allowed: !!s.mileage },
     { label: 'Record vital signs', allowed: !!s.vitals },
-    { label: 'Record medications given', allowed: !!s.meds },
+    { label: 'Log medications given, with the time', allowed: !!s.meds },
+    { label: 'Confirm medication reminders', allowed: !!s.reminders },
     { label: 'Track service plan goals', allowed: !!s.goals },
-    { label: 'Collect the client’s signature at clock-out', allowed: !s.daily },
+    { label: 'Collect a signature at clock-out, in person or remotely', allowed: !s.daily },
     { label: 'Report an incident', allowed: true },
-    { label: 'Breaks and travel time', allowed: !s.daily },
+    { label: 'Record breaks', allowed: !!s.breaks && !s.daily },
     { label: 'Pick up open visits', allowed: !s.daily },
   ];
 }
@@ -124,8 +128,8 @@ export type Dashboard = {
 export const dashboards: Record<ServiceLine, Dashboard> = {
   CFC: {
     kind: 'Agency attendant · scheduled visits',
-    line: 'Your agency sets your visits. Clock in at each home, mark ADLs and Service Tasks, and get the client’s signature.',
-    focus: ['Scheduled visits', 'ADLs and Service Tasks', 'Client signature'],
+    line: 'Your agency sets your visits. Clock in at each home, mark your Tasks, and get the visit signed off.',
+    focus: ['Scheduled visits', 'Tasks', 'Visit sign-off'],
     action: { label: 'Open my next visit', to: 'visit' },
   },
   IHSS: {
