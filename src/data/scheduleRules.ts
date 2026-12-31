@@ -25,6 +25,8 @@ export type OpenRule = {
   known: boolean;
   /** Hide the client's name and address until the office confirms the match. */
   mask: boolean;
+  /** With a mask: the general cross streets shown in place of the address. */
+  cross?: string;
   /** What a caregiver new to this client must read and accept before taking a visit. */
   protocols: string[];
   /** Training the office requires for this client, and whether it is on this caregiver's record. */
@@ -38,6 +40,7 @@ const rules: Record<string, Partial<OpenRule>> = {
     eligible: 'listed',
     onList: true,
     mask: true,
+    cross: 'Near Russell St & S 3rd St W',
     protocols: ['Uses a walker: stay within arm’s reach on stairs', 'Diabetic: meals at set times, never skipped'],
     training: { name: 'Safe transfers', done: true },
   },
@@ -52,6 +55,7 @@ const rules: Record<string, Partial<OpenRule>> = {
   },
   'Theo Barnes': {
     mask: true,
+    cross: 'Near Reserve St & Mullan Rd',
     protocols: ['Service dog in the home: do not feed or move it', 'Latex allergy: nitrile gloves only'],
   },
 };
@@ -93,7 +97,7 @@ export function openLabel(o: OpenVisit, confirmed: boolean) {
       .split(' ')
       .map((p) => `${p[0]}.`)
       .join('')}`,
-    address: `${[town, zip].filter(Boolean).join(' ')} area · exact address after the office confirms`,
+    address: `${r.cross ? `${r.cross} · ` : ''}${[town, zip].filter(Boolean).join(' ')} area · exact address after the office confirms`,
     masked: true,
   };
 }

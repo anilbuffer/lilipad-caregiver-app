@@ -63,7 +63,7 @@ export type Supervisory = {
   due: Date;
   nurse: string;
   /** A time the caregiver asked for, until the nurse confirms it. */
-  request?: { slot: string; sentAt: string };
+  request?: { slot: string; sentAt: string; day?: Date };
 };
 export const SUPERVISORY_EVERY_DAYS = 90;
 

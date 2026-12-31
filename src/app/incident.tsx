@@ -163,7 +163,7 @@ export default function IncidentScreen() {
   // What this client's reports ask for, as the office set it.
   const cfg = incidentConfigFor(client);
   const need = (field: (typeof cfg.required)[number]) => cfg.required.includes(field);
-  const mark = (field: (typeof cfg.required)[number]) => (need(field) ? ' · required' : ' · optional');
+  const mark = (field: (typeof cfg.required)[number]) => (need(field) ? ' *' : ' · optional');
   const noticed = cfg.features.caseManager;
 
   // The notice window runs from discovery, not from when the incident happened.
@@ -542,6 +542,12 @@ export default function IncidentScreen() {
             </Tap>
           </View>
 
+          <Text size={type.label} color={colors.secondary}>
+            <Text weight="bold" size={13} color="#DC2626">
+              *{' '}
+            </Text>
+            Required by your office for this client
+          </Text>
           <SectionLabel right={ai('where') ? <AiMark /> : undefined}>{`Where?${mark('where')}`}</SectionLabel>
           <Chips options={incidentPlaces} value={where} onPick={(p) => setWhere(p === where ? '' : p)} name="Place" />
           <Field
@@ -626,6 +632,12 @@ export default function IncidentScreen() {
             placeholder="What you saw, step by step"
             accessibilityLabel="What happened"
           />
+          <Text size={type.label} color={colors.secondary}>
+            <Text weight="bold" size={13} color="#DC2626">
+              *{' '}
+            </Text>
+            Required by your office for this client
+          </Text>
           <SectionLabel right={ai('injury') ? <AiMark /> : undefined}>{`Any injury?${mark('injury')}`}</SectionLabel>
           <Field
             value={injury}
@@ -718,6 +730,12 @@ export default function IncidentScreen() {
           <SectionLabel>Also tell someone in the office</SectionLabel>
           <Chips options={officeChoices} value={office} onPick={setOffice} name="Office" />
 
+          <Text size={type.label} color={colors.secondary}>
+            <Text weight="bold" size={13} color="#DC2626">
+              *{' '}
+            </Text>
+            Required by your office for this client
+          </Text>
           <SectionLabel right={ai('told') ? <AiMark /> : undefined}>{`Who else was told?${mark('told')}`}</SectionLabel>
           <Chips
             options={toldChoices}

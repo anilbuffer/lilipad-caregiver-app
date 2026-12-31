@@ -95,6 +95,7 @@ export default function Schedule() {
     visits: allVisits,
     restricted,
     serviceBlock,
+    supervisory,
     me,
     selfDirected,
   } = useStore();
@@ -299,6 +300,23 @@ export default function Schedule() {
         </FadeIn>
       ) : (
         <FadeIn key={`calendar-${week}-${picked}`} soft style={styles.stack}>
+          {/* A supervisory visit the caregiver asked for stays in view until the nurse answers. */}
+          {supervisory.request ? (
+            <Tap
+              onPress={() => router.navigate({ pathname: '/training', params: { supervisory: '1' } })}
+              accessibilityLabel={`Supervisory visit requested for ${supervisory.request.slot}. Waiting for the nurse`}
+              style={styles.optIn}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text weight="bold" size={13} color={colors.text}>
+                  Supervisory visit requested
+                </Text>
+                <Text size={type.helper} color={colors.secondary}>
+                  {supervisory.request.slot} · waiting for {supervisory.nurse} to confirm
+                </Text>
+              </View>
+              <ChevronRight size={18} color={colors.tealDark} />
+            </Tap>
+          ) : null}
           {/* The day in one sentence, like a person would say it. */}
           <View style={styles.dayTop}>
             <Text weight="bold" size={15} color={colors.text} style={styles.dayLine} accessibilityRole="header">

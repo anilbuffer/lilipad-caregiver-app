@@ -2,8 +2,9 @@ import { useMemo } from 'react';
 
 import { asHours, useNowMinutes } from '@/components/visit';
 import { caseManager } from '@/data/incident';
-import { announcements, officeMessages } from '@/data/messages';
+import { announcementsFor, officeMessages } from '@/data/messages';
 import { formatDay, formatRange, formatShortDay, formatTime, statusLabel } from '@/data/mock';
+import { signReminder } from '@/data/work';
 import { useStore } from '@/store';
 import type { Tone } from '@/theme';
 import { agencyRules } from '@/visitRules';
@@ -30,6 +31,8 @@ export type Alert = {
   body?: string;
   /** Critical: it is also sent as a push notification and a text message when those are on. */
   critical?: boolean;
+  /** The office asked for this to be acknowledged: still needed, or done. */
+  ack?: 'needed' | 'done';
   /** A message that has not been opened yet. */
   unread?: boolean;
   /** Needs doing now: it counts toward the number on the Alerts tab. */
@@ -63,6 +66,9 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     courses,
     lessonsDone,
     compliance,
+    today,
+    me,
+    acknowledged,
   } = useStore();
   const now = useNowMinutes();
 
@@ -304,7 +310,7 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
         kind: 'cert',
         tone: 'amber',
         title: d.status === 'to_sign' ? `Sign: ${d.name}` : `Upload: ${d.name}`,
-        line: `Due ${formatShortDay(d.date)}`,
+        line: `Due ${formatShortDay(d.date)}${signReminder(d, today)?.count ? ` · reminder ${signReminder(d, today)?.count}, repeats until signed` : ''}`,
         go: { to: 'documents' },
       });
     }
@@ -332,16 +338,18 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
       });
     }
 
-    for (const n of announcements) {
+    for (const n of announcementsFor(me.line)) {
       alerts.push({
         id: n.id,
         kind: 'news',
         tone: 'purple',
         title: n.title,
-        line: n.from,
+        line: `${n.from} · to ${n.audience}`,
         when: n.when,
         body: n.body,
         unread: !readMessages.includes(n.id),
+        ack: n.ack ? (acknowledged.includes(n.id) ? 'done' : 'needed') : undefined,
+        urgent: !!n.ack && !acknowledged.includes(n.id),
       });
     }
 
@@ -355,6 +363,8 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
         when: m.when,
         body: m.body,
         unread: !readMessages.includes(m.id),
+        ack: m.ack ? (acknowledged.includes(m.id) ? 'done' : 'needed') : undefined,
+        urgent: !!m.ack && !acknowledged.includes(m.id),
       });
     }
 
@@ -377,6 +387,9 @@ export function useAlerts(): { alerts: Alert[]; badge: number } {
     courses,
     lessonsDone,
     compliance,
+    today,
+    me.line,
+    acknowledged,
     now,
   ]);
 }

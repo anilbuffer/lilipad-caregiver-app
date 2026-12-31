@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import {
   Award,
   BellRing,
+  Check,
   CalendarClock,
   CalendarPlus,
   Clock,
@@ -44,7 +45,7 @@ const kinds: { id: AlertKind; label: string; title: string; icon: LucideIcon }[]
 export default function Alerts() {
   const router = useRouter();
   const { alerts, badge } = useAlerts();
-  const { readMessage, notify } = useStore();
+  const { readMessage, notify, acknowledge } = useStore();
   // How a critical alert reaches the caregiver besides this list.
   const sentBy = [notify.push ? 'push' : null, notify.sms ? 'text message' : null].filter(Boolean).join(' and ');
   const [filter, setFilter] = useState<Filter>('all');
@@ -195,7 +196,8 @@ export default function Alerts() {
       </Text>
 
       <MessageSheet
-        message={reading}
+        message={reading ? (alerts.find((a) => a.id === reading.id) ?? reading) : null}
+        onAck={() => reading && acknowledge(reading.id)}
         sentBy={reading?.critical ? sentBy : ''}
         onClose={() => setReading(null)}
         onReply={() => {
@@ -276,7 +278,9 @@ function MessageSheet({
   sentBy,
   onClose,
   onReply,
+  onAck,
 }: {
+  onAck: () => void;
   message: Alert | null;
   sentBy: string;
   onClose: () => void;
@@ -301,6 +305,15 @@ function MessageSheet({
           <Smartphone size={12} color={colors.secondary} />
           <Text size={type.label} color={colors.secondary}>
             Critical: also sent by {sentBy}
+          </Text>
+        </View>
+      ) : null}
+      {message?.ack === 'needed' ? <Button label="I have read this" icon={Check} onPress={onAck} /> : null}
+      {message?.ack === 'done' ? (
+        <View style={styles.from}>
+          <Check size={15} color={colors.tealDark} strokeWidth={3} />
+          <Text weight="semibold" size={type.helper} color={colors.tealDark} style={{ flex: 1 }}>
+            Acknowledged. Your office can see that you have read it.
           </Text>
         </View>
       ) : null}

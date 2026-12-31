@@ -24,7 +24,8 @@ import { Badge, FLOAT, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/c
 import { Button, Glass, GlassTile, Screen, softWhite, Stats, StatusTag, Tap, Text, useCountUp } from '@/components/ui';
 import { callNumber } from '@/components/visit';
 import { courseStatus, type ComplianceItem, type CourseStatus } from '@/compliance';
-import { addDays, formatShortDay, inService, officePhone, type Credential } from '@/data/mock';
+import { MonthPicker } from '@/components/MonthPicker';
+import { addDays, formatRange, formatShortDay, inService, officePhone, sameDay, type Credential } from '@/data/mock';
 import { lmsMigration, trainingMaterials, type Course, type Material } from '@/data/work';
 import { useStore } from '@/store';
 import { colors, tones, type } from '@/theme';
@@ -39,7 +40,8 @@ export default function Training() {
   const { credentials, restricted, expiredDemo, setExpiredDemo, sendCertificate } = useStore();
   const { courses, lessonsDone, finishLesson, trainingHours, today } = useStore();
   const { compliance, serviceBlock, chartingBlock, supervisory, requestSupervisory } = useStore();
-  const { complianceDemo, setComplianceDemo } = useStore();
+  const { complianceDemo, setComplianceDemo, visits } = useStore();
+  const [askDay, setAskDay] = useState<Date | null>(null);
   // A link from an alert or the reminder on Home names one credential or one course to open.
   const params = useLocalSearchParams<{ cred?: string; course?: string; supervisory?: string }>();
   const [course, setCourse] = useState<Course | null>(() => courses.find((c) => c.id === params.course) ?? null);
@@ -67,10 +69,26 @@ export default function Training() {
     else if (i.go.supervisory) setAsking(true);
   };
   // Times the nurse can come: she joins a visit, so the choices are the caregiver's coming days.
-  const slots = [2, 4, 7].map(
-    (n, i) => `${formatShortDay(addDays(today, n))}, ${['morning', 'afternoon', 'morning'][i]}`,
-  );
+  // The nurse joins a visit, so a day can be picked when the caregiver works on it. Someone with no
+  // set visits picks any weekday. Up to 60 days ahead.
+  const mine = visits.filter((v) => v.day > today && !v.callOff && v.status === 'scheduled');
+  const canAsk = (d: Date) =>
+    d > today &&
+    d <= addDays(today, 60) &&
+    (mine.length ? mine.some((v) => sameDay(v.day, d)) : d.getDay() !== 0 && d.getDay() !== 6);
+  const onDay = askDay ? mine.filter((v) => sameDay(v.day, askDay)) : [];
+  const slots = !askDay
+    ? []
+    : onDay.length
+      ? onDay.map(
+          (v) =>
+            `${formatShortDay(askDay)} · ${v.daily ? 'during the day' : formatRange(v)} with ${v.client.split(' ')[0]}`,
+        )
+      : ['morning', 'afternoon'].map((p) => `${formatShortDay(askDay)} · ${p}`);
   const supLate = supervisory.due < today;
+  // Expired first, then overdue, expiring and still to do; finished courses last.
+  const rank = { expired: 0, overdue: 1, expiring: 2, due: 3, valid: 4 };
+  const ordered = [...courses].sort((a, b) => rank[standing(a).state] - rank[standing(b).state]);
   const [problem, setProblem] = useState('');
   // Picks the new certificate from the phone's files and sends it to the agency.
   const upload = async (c: Credential) => {
@@ -275,8 +293,24 @@ export default function Training() {
         icon={Stethoscope}
         tone="teal">
         <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
-          Pick a time that suits you. This is a request: your nurse confirms it or offers another time.
+          Pick a day you are working, then the visit she should join. This is a request: your nurse confirms it or
+          offers another time.
         </Text>
+        <MonthPicker
+          today={today}
+          value={askDay}
+          onPick={(d) => {
+            setAskDay(d);
+            setSlot('');
+          }}
+          can={canAsk}
+          marked={(d) => mine.some((v) => sameDay(v.day, d))}
+        />
+        {askDay ? null : (
+          <Text size={type.helper} color={colors.secondary} style={{ textAlign: 'center' }}>
+            {mine.length ? 'Days with a dot are days you have a visit.' : 'Pick any weekday in the next 60 days.'}
+          </Text>
+        )}
         {slots.map((s) => {
           const on = slot === s;
           return (
@@ -301,7 +335,7 @@ export default function Training() {
           icon={CalendarClock}
           disabled={!slot}
           onPress={() => {
-            requestSupervisory(slot);
+            requestSupervisory(slot, askDay ?? undefined);
             setAsking(false);
           }}
         />
@@ -379,7 +413,7 @@ export default function Training() {
           came with them.
         </Text>
       </View>
-      {courses.map((c) => {
+      {ordered.map((c) => {
         const st = standing(c);
         const total = c.lessons.length;
         // A course finished in the earlier system has no lessons ticked here: it shows as whole.

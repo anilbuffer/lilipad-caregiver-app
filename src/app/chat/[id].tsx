@@ -75,7 +75,7 @@ export default function Chat() {
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
         <Text size={type.label} color={colors.secondary} style={styles.center}>
           {contact.bot
-            ? 'Demo: set answers, matched on plain words. Not a real assistant yet.'
+            ? 'Answers come only from documents your agency approved, and fit your role. Demo: set answers, not a real assistant yet.'
             : 'Demo: nobody is on the other end. A set reply comes back.'}
         </Text>
         {list.map((m) => (
@@ -86,6 +86,7 @@ export default function Chat() {
               </Text>
             </View>
             <Text size={11} color={colors.secondary}>
+              {m.source ? `Source: ${m.source} · ` : ''}
               {m.at}
             </Text>
           </View>

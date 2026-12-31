@@ -13,7 +13,7 @@ import {
   Ticket,
 } from 'lucide-react-native';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 
 import {
   AuthShell,
@@ -60,7 +60,7 @@ export default function Activate() {
   const [step, setStep] = useState<Step>(1);
   const [tried, setTried] = useState(false);
 
-  const { me } = useStore();
+  const { me, extraHours, setExtraHours } = useStore();
   const [email, setEmail] = useState(me.email);
   const [invite, setInvite] = useState('');
   const [password, setPassword] = useState('');
@@ -207,6 +207,24 @@ export default function Activate() {
                   </Tap>
                 );
               })}
+            </View>
+            {/* Asked once here, and changeable at any time under Schedule, Open visits. */}
+            <View style={[styles.choice, { marginBottom: 18, paddingVertical: 10 }]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text weight="semibold" size={type.body} color={colors.text}>
+                  Offer me extra hours
+                </Text>
+                <Text size={type.helper} color={colors.secondary}>
+                  Visits with clients you have not worked with yet. You can change this later in Schedule.
+                </Text>
+              </View>
+              <Switch
+                value={extraHours}
+                onValueChange={setExtraHours}
+                accessibilityLabel="Offer me extra hours with new clients"
+                trackColor={{ false: colors.empty, true: colors.teal }}
+                thumbColor={colors.white}
+              />
             </View>
             <PrimaryButton label="Continue" onPress={next} />
           </>

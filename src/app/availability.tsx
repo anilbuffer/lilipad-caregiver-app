@@ -82,7 +82,12 @@ export default function AvailabilityScreen() {
   const hero = (
     <>
       <Stats style={styles.tiles}>
-        <GlassTile label="Free" value={String(freeDays)} line="Days a week" icon={CalendarClock} />
+        {/* A live-in provider has no weekly hours, so the tile says so in place of a count. */}
+        {scope.weekly ? (
+          <GlassTile label="Free" value={String(freeDays)} line="Days a week" icon={CalendarClock} />
+        ) : (
+          <GlassTile label="Schedule" value="24/7" line="Live-in care" icon={CalendarClock} />
+        )}
         <GlassTile
           label="Waiting"
           value={String(waiting)}

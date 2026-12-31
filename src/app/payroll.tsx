@@ -31,6 +31,9 @@ import {
   correctionReasons,
   discrepancyKinds,
   OVERTIME_AFTER,
+  payrollProvider,
+  taxForms,
+  type TaxForm,
   type PayQuery,
   type PayQueryStatus,
   type PayStub,
@@ -57,7 +60,9 @@ const queryLabel: Record<PayQueryStatus, string> = { sent: 'Sent', review: 'In r
  */
 export default function Payroll() {
   const router = useRouter();
-  const { pay, visits, today, payQueries, timesToFix } = useStore();
+  const { pay, visits, today, payQueries, timesToFix, me } = useStore();
+  const [tax, setTax] = useState<TaxForm | null>(null);
+  const forms = taxForms(today, me.line);
   const [part, setPart] = useState<Part>('pay');
   const [open, setOpen] = useState<PayStub | null>(null);
   const [at, setAt] = useState(0);
@@ -85,10 +90,10 @@ export default function Payroll() {
   const approved = now.units - pending;
 
   const total = {
-    gross: pay.reduce((sum, p) => sum + p.gross + p.mileage, 0),
-    net: pay.reduce((sum, p) => sum + p.net, 0),
-    paid: past.reduce((sum, p) => sum + p.net, 0),
-    units: pay.reduce((sum, p) => sum + p.units, 0),
+    // Only closed periods have amounts: nothing is estimated for the period still being worked.
+    gross: past.reduce((sum, p) => sum + p.gross + p.mileage, 0),
+    net: past.reduce((sum, p) => sum + p.net, 0),
+    units: past.reduce((sum, p) => sum + p.units, 0),
   };
   const waiting = payQueries.filter((q) => q.status !== 'answered').length;
   const shown = pay[at];
@@ -96,7 +101,7 @@ export default function Payroll() {
   const hero = (
     <Glass style={styles.hero}>
       <Text weight="semibold" size={type.label} color={colors.mint} style={styles.caps}>
-        Total earnings · last {pay.length} pay periods
+        Paid · last {past.length} pay periods
       </Text>
       <Text weight="bold" size={24} color={colors.white} style={styles.big}>
         {formatMoney(total.gross)}
@@ -108,9 +113,6 @@ export default function Payroll() {
         <CalendarCheck size={15} color={colors.mint} />
         <Text weight="medium" size={type.helper} color={colors.white} style={{ flex: 1 }}>
           Next pay day: {formatDay(now.payDay)}
-        </Text>
-        <Text weight="semibold" size={type.helper} color={colors.mint} style={styles.number}>
-          ≈ {formatMoney(now.net)}
         </Text>
       </View>
     </Glass>
@@ -134,9 +136,29 @@ export default function Payroll() {
         {part === 'pay' ? (
           <Rise key="pay" style={styles.stack}>
             <SectionLabel>Current pay period</SectionLabel>
-            <Breakdown stub={now} />
+            <View style={styles.card}>
+              <View style={styles.cardTop}>
+                <View style={{ flex: 1 }}>
+                  <Text weight="bold" size={type.cardTitle} color={colors.text}>
+                    {period(now)}
+                  </Text>
+                  <Text size={type.helper} color={colors.secondary}>
+                    Closes {formatShortDay(now.to)} · paid {formatShortDay(now.payDay)}
+                  </Text>
+                </View>
+                <StatusTag label="Open" tone="blue" />
+              </View>
+              <Line icon={Clock} label="Recorded so far" value={amount(now.units, unit)} />
+              <Line icon={Check} label="Approved" value={amount(approved, unit)} />
+              {pending ? <Line icon={Hourglass} label="Waiting for the office" value={amount(pending, unit)} /> : null}
+              {now.overtime ? (
+                <Line icon={TrendingUp} label="Overtime hours" value={amount(now.overtime, 'hour')} />
+              ) : null}
+              {now.miles ? <Line icon={Car} label="Mileage" value={`${now.miles} miles`} /> : null}
+            </View>
             <Text size={type.helper} color={colors.secondary}>
-              An estimate until the period closes on {formatDay(now.to)}. It is paid on {formatDay(now.payDay)}.
+              No amount is shown yet. Payroll works out your pay after the period closes, and the pay stub appears here
+              on pay day.
             </Text>
 
             <SectionLabel>Previous pay periods</SectionLabel>
@@ -161,9 +183,9 @@ export default function Payroll() {
             <View style={styles.sum}>
               <Sum label="Earned before tax" value={formatMoney(total.gross)} />
               <View style={styles.sumRule} />
-              <Sum label="Already paid" value={formatMoney(total.paid)} />
+              <Sum label="Take-home paid" value={formatMoney(total.net)} />
               <View style={styles.sumRule} />
-              <Sum label="Coming" value={formatMoney(now.net)} />
+              <Sum label="Next pay day" value={formatShortDay(now.payDay)} />
             </View>
           </Rise>
         ) : null}
@@ -261,7 +283,9 @@ export default function Payroll() {
                     {shown.unit === 'day'
                       ? 'You are paid a daily rate, so there is no overtime.'
                       : shown.overtime
-                        ? `Paid at time and a half: + ${formatMoney(shown.overtimePay)}`
+                        ? shown.open
+                          ? 'Paid at time and a half.'
+                          : `Paid at time and a half: + ${formatMoney(shown.overtimePay)}`
                         : `Hours over ${OVERTIME_AFTER} in one week are paid at time and a half.`}
                   </Text>
                 </View>
@@ -274,13 +298,13 @@ export default function Payroll() {
 
         {part === 'statements' ? (
           <Rise key="statements" style={styles.stack}>
-            <SectionLabel>Pay statements</SectionLabel>
+            <SectionLabel>Pay stubs</SectionLabel>
             <Group>
               {past.map((p) => (
                 <ListRow
                   key={p.id}
                   left={<Badge icon={Receipt} tone="teal" />}
-                  title={`Statement ${p.statement}`}
+                  title={`Pay stub ${p.statement}`}
                   line={`${period(p)} · ${formatMoney(p.net)}`}
                   label={`Pay statement ${p.statement}, ${period(p)}, ${formatMoney(p.net)}`}
                   onPress={() => setOpen(p)}
@@ -288,14 +312,33 @@ export default function Payroll() {
               ))}
             </Group>
             <Text size={type.helper} color={colors.secondary}>
-              The statement for this period is ready on {formatDay(now.payDay)}.
+              The pay stub for this period is ready on {formatDay(now.payDay)}.
+            </Text>
+
+            {/* Year-end tax forms come from the payroll provider. */}
+            <SectionLabel>Tax forms</SectionLabel>
+            <Group>
+              {forms.map((t) => (
+                <ListRow
+                  key={t.id}
+                  left={<Badge icon={Landmark} tone={t.ready ? 'purple' : 'grey'} />}
+                  title={`${t.form} · ${t.year}`}
+                  line={t.line}
+                  right={<StatusTag label={t.ready ? 'Ready' : 'Not yet'} tone={t.ready ? 'green' : 'grey'} />}
+                  label={`${t.form} for ${t.year}. ${t.line}`}
+                  onPress={() => setTax(t)}
+                />
+              ))}
+            </Group>
+            <Text size={type.helper} color={colors.secondary}>
+              Pay stubs and tax forms are provided through {payrollProvider}.
             </Text>
 
             <SectionLabel>Payment history</SectionLabel>
             <View style={styles.card}>
               <Payment
                 when={formatShortDay(now.payDay)}
-                value={`≈ ${formatMoney(now.net)}`}
+                value="After closing"
                 method={now.method}
                 tag="Scheduled"
                 tone="blue"
@@ -407,6 +450,27 @@ export default function Payroll() {
 
       <AskSheet kind={form} onClose={() => setForm(null)} onSent={() => setPart('help')} />
 
+      <Sheet
+        open={!!tax}
+        onClose={() => setTax(null)}
+        title={tax ? `${tax.form} · ${tax.year}` : ''}
+        line={tax?.line}
+        icon={Landmark}
+        tone="purple">
+        <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
+          {tax?.ready
+            ? tax.form === 'W-2'
+              ? 'Your wage and tax statement for the year. You need it to file your tax return.'
+              : 'What you were paid as a contractor for the year. You need it to file your tax return.'
+            : 'This form is not ready yet. You get an alert here when it is.'}
+        </Text>
+        {tax?.ready ? (
+          <Button label={`Open in ${payrollProvider}`} icon={Landmark} onPress={() => setTax(null)} />
+        ) : null}
+        <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
+          Demo: the link to {payrollProvider} is not connected in this prototype, so the form itself cannot be opened.
+        </Text>
+      </Sheet>
       <Sheet
         open={!!query}
         onClose={() => setQuery(null)}
@@ -581,10 +645,10 @@ function Breakdown({ stub: p }: { stub: PayStub }) {
             {period(p)}
           </Text>
           <Text size={type.helper} color={colors.secondary}>
-            {p.open ? 'So far this period' : `Paid ${formatShortDay(p.payDay)}`}
+            Paid {formatShortDay(p.payDay)}
           </Text>
         </View>
-        <StatusTag label={p.open ? 'Estimate' : 'Paid'} tone={p.open ? 'amber' : 'green'} />
+        <StatusTag label="Paid" tone="green" />
       </View>
       <Line
         icon={Clock}
@@ -604,7 +668,7 @@ function Breakdown({ stub: p }: { stub: PayStub }) {
       ))}
       <View style={styles.total}>
         <Text weight="semibold" size={type.body} color={colors.text} style={{ flex: 1 }}>
-          {p.open ? 'Estimated take-home' : 'Take-home pay'}
+          Take-home pay
         </Text>
         <Text weight="bold" size={16} color={colors.tealDark} style={styles.number}>
           {formatMoney(p.net)}

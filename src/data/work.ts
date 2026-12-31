@@ -1,6 +1,6 @@
 // Mock data only: the caregiver's courses, pay and paperwork. Every name, date and amount here is
 // made up for the demo. No real pay or personnel details belong in this file.
-import { addDays, startOfWeek } from '@/data/mock';
+import { addDays, formatShortDay, startOfWeek } from '@/data/mock';
 import type { ServiceLine } from '@/data/services';
 
 /** A short course the agency assigned. Finishing it adds to the year's in-service hours. */
@@ -110,7 +110,7 @@ export type PayStub = {
   from: Date;
   to: Date;
   payDay: Date;
-  /** Still being worked: the amounts are estimates until the period closes. */
+  /** Still being worked: payroll works out the pay after the period closes, so no amount is shown. */
   open: boolean;
   unit: 'hour' | 'day';
   units: number;
@@ -130,6 +130,24 @@ export type PayStub = {
   /** How it is paid. */
   method: string;
 };
+
+/** Where pay stubs and tax forms come from. DRAFT: the payroll provider is still to be confirmed. */
+export const payrollProvider = 'ADP';
+
+export type TaxForm = { id: string; form: 'W-2' | '1099-NEC'; year: number; ready: boolean; line: string };
+
+/**
+ * The year-end tax forms. Employees get a W-2; a host home provider is paid as a contractor and
+ * gets a 1099-NEC. Last year's is ready; this year's comes by the end of January.
+ */
+export function taxForms(today: Date, line: ServiceLine): TaxForm[] {
+  const form = line === 'IRSS' ? '1099-NEC' : 'W-2';
+  const year = today.getFullYear();
+  return [
+    { id: `${form}-${year}`, form, year, ready: false, line: `Ready by Jan 31, ${year + 1}` },
+    { id: `${form}-${year - 1}`, form, year: year - 1, ready: true, line: `Issued Jan 28, ${year}` },
+  ];
+}
 
 /** Hours over this many in one week are overtime. */
 export const OVERTIME_AFTER = 40;
@@ -299,7 +317,47 @@ export type WorkDoc = {
   date: Date;
   /** The name of the file the caregiver uploaded for a requested paper. */
   file?: string;
+  /** When the office sent it for a signature. */
+  sentOn?: Date;
+  /** A reminder goes out every this many days until it is signed. Set by the office. */
+  remindEvery?: number;
 };
+
+/** The reminders a form waiting for a signature has had, and when the next one comes. */
+export function signReminder(d: WorkDoc, today: Date) {
+  if (d.status !== 'to_sign' || !d.sentOn || !d.remindEvery) return undefined;
+  const days = Math.max(0, Math.round((today.getTime() - d.sentOn.getTime()) / 86400000));
+  const count = Math.floor(days / d.remindEvery);
+  const next = addDays(d.sentOn, (count + 1) * d.remindEvery);
+  return {
+    count,
+    next,
+    line: `${count ? `Reminder ${count} sent` : 'First reminder'}${count ? ' · next' : ''} ${formatShortDay(next)} · repeats every ${d.remindEvery} days until signed`,
+  };
+}
+
+/** One person's line in the office's report on a document. */
+export type DocReceipt = { who: string; role: string; received: string; opened?: string; acknowledged?: string };
+
+/**
+ * The office's report on one document: who received it, who opened it and who acknowledged it.
+ * The signed-in caregiver's line is real; the others are made up for the demo.
+ */
+export function docReport(
+  d: WorkDoc,
+  me: { name: string; role: string },
+  opened?: string,
+  signed?: string,
+): DocReceipt[] {
+  const sent = formatShortDay(d.sentOn ?? d.date);
+  return [
+    { who: me.name, role: me.role, received: sent, opened, acknowledged: signed },
+    { who: 'Angela Ruiz', role: 'Attendant', received: sent, opened: sent, acknowledged: sent },
+    { who: 'Devon Carter', role: 'Certified nurse aide', received: sent, opened: sent },
+    { who: 'Hana Kim', role: 'Nurse (RN or LPN)', received: sent, opened: sent, acknowledged: sent },
+    { who: 'Tom Becker', role: 'Attendant', received: sent },
+  ];
+}
 
 /** Something to read or watch for training: a guide, a video or a poster. */
 export type Material = { id: string; title: string; kind: 'Guide' | 'Video' | 'Poster'; length: string; about: string };
@@ -341,6 +399,8 @@ export const buildDocs = (today: Date): WorkDoc[] => [
     about: 'The updated handbook. Read it and sign to say you have.',
     status: 'to_sign',
     date: addDays(today, 7),
+    sentOn: addDays(today, -5),
+    remindEvery: 2,
   },
   {
     id: 'evv',
@@ -348,6 +408,8 @@ export const buildDocs = (today: Date): WorkDoc[] => [
     about: 'How clocking in and out works, and what to do when it fails.',
     status: 'to_sign',
     date: addDays(today, 12),
+    sentOn: addDays(today, -1),
+    remindEvery: 2,
   },
   {
     id: 'insurance',

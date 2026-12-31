@@ -100,6 +100,9 @@ type Store = {
   /** Ids of office messages this caregiver has opened. */
   readMessages: string[];
   readMessage: (id: string) => void;
+  /** Alerts and announcements the caregiver has confirmed reading, where the office asks for that. */
+  acknowledged: string[];
+  acknowledge: (id: string) => void;
   /** The caregiver's certificates and evaluations, with anything they sent in to renew. */
   credentials: Credential[];
   /** The out-of-date credential that stops this caregiver from working, if there is one. */
@@ -124,7 +127,7 @@ type Store = {
   chartingBlock?: ComplianceItem;
   /** The supervising nurse's quarterly visit, and the time the caregiver asked for. */
   supervisory: Supervisory;
-  requestSupervisory: (slot: string) => void;
+  requestSupervisory: (slot: string, day?: Date) => void;
   /** Demo only: shows an overdue course, or a supervisory visit that is late or far too late. */
   complianceDemo: { course: boolean; supervisory: 'soon' | 'late' | 'stopped' };
   setComplianceDemo: (next: { course: boolean; supervisory: 'soon' | 'late' | 'stopped' }) => void;
@@ -144,6 +147,9 @@ type Store = {
   /** The caregiver's papers with the agency, with anything signed here marked signed. */
   documents: WorkDoc[];
   signDocument: (id: string) => void;
+  /** When the caregiver first opened each document, for the office's receipt report. */
+  docOpened: Record<string, string>;
+  openDocument: (id: string) => void;
   /** Uploads the paper the agency asked for. It then counts as submitted. */
   submitDocument: (id: string, fileName: string) => void;
   /** Names of files the caregiver sent to the agency. */
@@ -416,7 +422,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     );
     return { last: addDays(due, -SUPERVISORY_EVERY_DAYS), due, nurse: reviewer, request: supervisoryAsk };
   }, [today, complianceDemo.supervisory, supervisoryAsk]);
-  const requestSupervisory = useCallback((slot: string) => setSupervisoryAsk({ slot, sentAt: stamp(new Date()) }), []);
+  const requestSupervisory = useCallback(
+    (slot: string, day?: Date) => setSupervisoryAsk({ slot, day, sentAt: stamp(new Date()) }),
+    [],
+  );
   // A course being taken again still counts from its earlier completion until the retake is done.
   const compliance = useMemo(
     () => complianceItems({ today, credentials, courses, lessonsDone, supervisory }),
@@ -467,28 +476,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const submitDocument = useCallback((id: string, name: string) => setSubmitted((all) => ({ ...all, [id]: name })), []);
   const signDocument = useCallback((id: string) => setSigned((list) => [...list, id]), []);
+  const [docOpened, setDocOpened] = useState<Record<string, string>>({});
+  const openDocument = useCallback(
+    (id: string) => setDocOpened((all) => (all[id] ? all : { ...all, [id]: stamp(new Date()) })),
+    [],
+  );
   const [sentDocuments, setSentDocuments] = useState<string[]>([]);
   const sendDocument = useCallback((name: string) => setSentDocuments((list) => [name, ...list]), []);
 
   const [chats, setChats] = useState<Record<ChatId, ChatMessage[]>>(firstMessages);
   const [unreadChats, setUnreadChats] = useState<ChatId[]>(['supervisor']);
   const openChat = useCallback((id: ChatId) => setUnreadChats((list) => list.filter((c) => c !== id)), []);
-  const sendChat = useCallback((to: ChatId, text: string) => {
-    const add = (mine: boolean, body: string) =>
-      setChats((all) => ({
-        ...all,
-        [to]: [
-          ...all[to],
-          { id: `${to}-${Date.now()}-${mine ? 'me' : 'them'}`, mine, text: body, at: formatClock(new Date()) },
-        ],
-      }));
-    add(true, text);
-    // Demo only: nobody is on the other end, so a scripted answer arrives after a moment.
-    setTimeout(
-      () => add(false, to === 'assistant' ? assistantAnswer(text) : cannedReply[to]),
-      to === 'assistant' ? 700 : 1600,
-    );
-  }, []);
+  const sendChat = useCallback(
+    (to: ChatId, text: string) => {
+      const add = (mine: boolean, body: string, source?: string) =>
+        setChats((all) => ({
+          ...all,
+          [to]: [
+            ...all[to],
+            {
+              id: `${to}-${Date.now()}-${mine ? 'me' : 'them'}`,
+              mine,
+              text: body,
+              at: formatClock(new Date()),
+              source,
+            },
+          ],
+        }));
+      add(true, text);
+      // Demo only: nobody is on the other end, so a scripted answer arrives after a moment.
+      setTimeout(
+        () => {
+          const answer =
+            to === 'assistant' ? assistantAnswer(text, role) : { text: cannedReply[to], source: undefined };
+          add(false, answer.text, answer.source);
+        },
+        to === 'assistant' ? 700 : 1600,
+      );
+    },
+    [role],
+  );
   const [issues, setIssues] = useState<Issue[]>([]);
   const reportIssue = useCallback(
     (issue: Omit<Issue, 'id' | 'sentAt'>) =>
@@ -603,6 +630,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const [acknowledged, setAcknowledged] = useState<string[]>([]);
+  const acknowledge = useCallback(
+    (id: string) => setAcknowledged((list) => (list.includes(id) ? list : [...list, id])),
+    [],
+  );
+
   // Another role is another person: their own visits, their own open visits, nothing carried over.
   const setRole = useCallback(
     (next: ServiceLine) => {
@@ -615,6 +648,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setPayQueries(buildPayQueries(today, buildPay(today, next)));
       setIncidents([]);
       setReadMessages([]);
+      setAcknowledged([]);
       setAllOpen(buildOpenVisits(today, next));
       setRequested([]);
       setAssigned([]);
@@ -627,6 +661,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setLessonsDone({ infection: 2 });
       setTrainingReminded(false);
       setSigned([]);
+      setDocOpened({});
       setSubmitted({});
       setSentDocuments([]);
       setChats(firstMessages);
@@ -878,6 +913,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       showHiddenOpenVisits,
       readMessages,
       readMessage,
+      acknowledged,
+      acknowledge,
       credentials,
       restricted: restriction(credentials),
       expiredDemo,
@@ -904,6 +941,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       submitNote,
       documents,
       signDocument,
+      docOpened,
+      openDocument,
       submitDocument,
       sentDocuments,
       sendDocument,
@@ -966,6 +1005,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     showHiddenOpenVisits,
     readMessages,
     readMessage,
+    acknowledged,
+    acknowledge,
     credentials,
     expiredDemo,
     sendCertificate,
@@ -988,6 +1029,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     submitNote,
     documents,
     signDocument,
+    docOpened,
+    openDocument,
     submitDocument,
     sentDocuments,
     sendDocument,

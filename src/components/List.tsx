@@ -39,12 +39,23 @@ export const FLOAT = '0 1px 2px rgba(11,59,60,0.04), 0 10px 24px -10px rgba(11,5
 /** True for rows inside a Group, which draw flat because the group is the card. */
 const InGroup = createContext(false);
 
-/** A small grey label above a group. */
+/** A small grey label above a group. A label that ends in " *" is a required field: the star is red. */
 export function SectionLabel({ children, right }: { children: string; right?: ReactNode }) {
+  const required = children.endsWith(' *');
   return (
     <View style={styles.label}>
-      <Text weight="semibold" size={type.label} color={colors.secondary} style={styles.caps}>
-        {children}
+      <Text
+        weight="semibold"
+        size={type.label}
+        color={colors.secondary}
+        style={styles.caps}
+        accessibilityLabel={required ? `${children.slice(0, -2)}, required` : undefined}>
+        {required ? children.slice(0, -2) : children}
+        {required ? (
+          <Text weight="bold" size={13} color="#DC2626">
+            {' *'}
+          </Text>
+        ) : null}
       </Text>
       {right}
     </View>

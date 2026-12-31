@@ -1,12 +1,13 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { FileCheck, FileClock, FilePen, FileText, FolderOpen, PenLine, Upload } from 'lucide-react-native';
+import { BellRing, FileCheck, FileClock, FilePen, FileText, FolderOpen, PenLine, Upload } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Badge, FLOAT, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { Button, GlassTile, Screen, Stats, StatusTag, Text } from '@/components/ui';
 import { formatShortDay } from '@/data/mock';
-import type { WorkDoc } from '@/data/work';
+import { docReport, signReminder, type WorkDoc } from '@/data/work';
+import { services } from '@/data/services';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, tones, type } from '@/theme';
 
@@ -18,6 +19,8 @@ const dated = (d: Date) => `${formatShortDay(d)}, ${d.getFullYear()}`;
  */
 export default function Documents() {
   const { documents, signDocument, submitDocument, sentDocuments, sendDocument, me } = useStore();
+  const { docOpened, openDocument, today } = useStore();
+  const [report, setReport] = useState(false);
   const [open, setOpen] = useState<WorkDoc | null>(null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
@@ -42,6 +45,9 @@ export default function Documents() {
 
   const show = (d: WorkDoc) => {
     setName('');
+    setReport(false);
+    // Opening it is recorded: the office sees who has received, opened and acknowledged each one.
+    openDocument(d.id);
     setOpen(d);
   };
 
@@ -95,6 +101,14 @@ export default function Documents() {
               </Text>
             </View>
           </View>
+          {signReminder(d, today) ? (
+            <View style={styles.remind}>
+              <BellRing size={14} color={tones.amber.fg} />
+              <Text size={type.label} color={colors.body} style={{ flex: 1 }}>
+                {signReminder(d, today)?.line}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.dueFoot}>
             <StatusTag
               label={`${d.status === 'requested' ? 'Upload' : 'Sign'} by ${formatShortDay(d.date)}`}
@@ -198,6 +212,49 @@ export default function Documents() {
               </Text>
             </View>
 
+            {/* What the office sees for this caregiver: received, opened, acknowledged. */}
+            {doc.sentOn ? (
+              <View style={styles.paper}>
+                <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
+                  Receipt record
+                </Text>
+                <Step label="Received" value={dated(doc.sentOn)} done />
+                <Step label="Opened" value={docOpened[doc.id] ?? 'Not yet'} done={!!docOpened[doc.id]} />
+                <Step
+                  label="Acknowledged"
+                  value={doc.status === 'signed' ? `Signed ${dated(doc.date)}` : 'Not yet: sign below'}
+                  done={doc.status === 'signed'}
+                />
+                <LinkChip
+                  label={report ? 'Hide office report' : 'Office report · demo'}
+                  onPress={() => setReport(!report)}
+                />
+                {report
+                  ? docReport(
+                      doc,
+                      { name: plainName, role: services[me.line].role },
+                      docOpened[doc.id],
+                      doc.status === 'signed' ? formatShortDay(doc.date) : undefined,
+                    ).map((r) => (
+                      <View key={r.who} style={styles.person}>
+                        <View style={{ flex: 1 }}>
+                          <Text weight="semibold" size={type.helper} color={colors.text}>
+                            {r.who}
+                          </Text>
+                          <Text size={type.label} color={colors.secondary}>
+                            {r.role} · received {r.received}
+                          </Text>
+                        </View>
+                        <StatusTag
+                          label={r.acknowledged ? 'Acknowledged' : r.opened ? 'Opened' : 'Not opened'}
+                          tone={r.acknowledged ? 'green' : r.opened ? 'blue' : 'amber'}
+                        />
+                      </View>
+                    ))
+                  : null}
+              </View>
+            ) : null}
+
             {doc.status === 'to_sign' ? (
               <>
                 <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
@@ -242,7 +299,39 @@ export default function Documents() {
   );
 }
 
+function Step({ label, value, done }: { label: string; value: string; done?: boolean }) {
+  return (
+    <View style={styles.step}>
+      <View style={[styles.dot, done && { backgroundColor: colors.teal }]} />
+      <Text weight="semibold" size={type.helper} color={colors.text} style={{ width: 96 }}>
+        {label}
+      </Text>
+      <Text size={type.helper} color={done ? colors.body : tones.amber.fg} style={{ flex: 1 }}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  remind: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    padding: 8,
+    borderRadius: 12,
+    backgroundColor: tones.amber.bg,
+  },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.empty },
+  person: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
   caps: { textTransform: 'uppercase', letterSpacing: 1.1 },
   center: { textAlign: 'center' },
   tiles: { marginTop: 16 },

@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import {
   BellRing,
+  Check,
   Bot,
   Building2,
   CalendarSync,
@@ -17,10 +18,10 @@ import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
 import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { GlassTile, Screen, Stats, Tap, Text } from '@/components/ui';
+import { Button, GlassTile, Screen, Stats, StatusTag, Tap, Text } from '@/components/ui';
 import { callNumber } from '@/components/visit';
 import { chatContacts, criticalAlerts, emergencyContacts, type ChatId } from '@/data/chat';
-import { announcements, type Announcement } from '@/data/messages';
+import { announcementsFor, type Announcement } from '@/data/messages';
 import { notifyTopics } from '@/data/work';
 import { incidentStatusLabel, incidentStatusTone } from '@/data/incident';
 import { useStore } from '@/store';
@@ -45,6 +46,9 @@ export default function Communication() {
     setNotify,
     readMessages,
     readMessage,
+    acknowledged,
+    acknowledge,
+    me,
     mutedTopics,
     toggleTopic,
   } = useStore();
@@ -126,12 +130,13 @@ export default function Communication() {
 
       <SectionLabel>Company announcements</SectionLabel>
       <Group>
-        {announcements.map((n) => (
+        {announcementsFor(me.line).map((n) => (
           <ListRow
             key={n.id}
             left={<Badge icon={Megaphone} tone="purple" dot={!readMessages.includes(n.id)} />}
             title={n.title}
-            line={`${n.pinned ? 'Pinned · ' : ''}${n.when}`}
+            line={`${n.pinned ? 'Pinned · ' : ''}${n.when} · to ${n.audience}`}
+            right={n.ack && !acknowledged.includes(n.id) ? <StatusTag label="Confirm" tone="amber" /> : undefined}
             label={`Announcement: ${n.title}${readMessages.includes(n.id) ? '' : '. Unread'}`}
             onPress={() => {
               readMessage(n.id);
@@ -292,6 +297,17 @@ export default function Communication() {
         <Text size={type.body} color={colors.text} style={{ lineHeight: 19 }}>
           {news?.body}
         </Text>
+        <Text size={type.label} color={colors.secondary}>
+          Sent to: {news?.audience}
+        </Text>
+        {news?.ack && !acknowledged.includes(news.id) ? (
+          <Button label="I have read this" icon={Check} onPress={() => acknowledge(news.id)} />
+        ) : null}
+        {news?.ack && acknowledged.includes(news.id) ? (
+          <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+            Acknowledged. Your office can see that you have read it.
+          </Text>
+        ) : null}
       </Sheet>
     </Screen>
   );

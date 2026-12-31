@@ -87,7 +87,6 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     role: 'Certified nurse aide',
     care: 'skilled',
     notes: 'late',
-    breaks: true,
     groups: [
       {
         adl: true,
@@ -151,7 +150,6 @@ export const services: Record<ServiceLine, ServiceInfo> = {
     role: 'Attendant',
     care: 'unskilled',
     reminders: true,
-    breaks: true,
     mileage: true,
     groups: [PERSONAL_CARE, HOMEMAKER, HEALTH_MAINTENANCE],
   },

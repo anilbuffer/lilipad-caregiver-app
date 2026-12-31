@@ -118,6 +118,7 @@ export default function Today() {
   // What stops work besides a credential: required training or the nurse's quarterly visit.
   const stop = restricted ? undefined : (serviceBlock ?? chartingBlock);
   const supervisoryDue = compliance.find((i) => i.key === 'supervisory');
+  const unsigned = documents.filter((d) => d.status === 'to_sign');
   // Only while Home is the screen in front: it must never pop up over another screen.
   const focused = useIsFocused();
   // Forms to sign and papers the agency asked for come up in the same reminder.
@@ -239,6 +240,26 @@ export default function Today() {
             </Text>
           </View>
           <ChevronRight size={18} color="#B91C1C" />
+        </Tap>
+      ) : null}
+      {/* Forms waiting for a signature: the reminder stays here, and repeats, until they are signed. */}
+      {unsigned.length ? (
+        <Tap
+          onPress={() => router.navigate('/documents')}
+          accessibilityLabel={`${unsigned.length} ${unsigned.length === 1 ? 'form' : 'forms'} to sign. Open documents`}
+          style={[styles.restricted, { backgroundColor: '#FFFBEB', borderColor: 'rgba(245,158,11,0.45)' }]}>
+          <FilePen size={19} color="#B45309" strokeWidth={2.2} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="bold" size={type.body} color="#B45309">
+              {unsigned.length} {unsigned.length === 1 ? 'form' : 'forms'} to sign
+            </Text>
+            <Text size={type.helper} color={colors.body}>
+              {unsigned[0].name}
+              {unsigned.length > 1 ? ` and ${unsigned.length - 1} more` : ''}. You are reminded until{' '}
+              {unsigned.length === 1 ? 'it is' : 'they are'} signed.
+            </Text>
+          </View>
+          <ChevronRight size={18} color="#B45309" />
         </Tap>
       ) : null}
       {stop ? (
