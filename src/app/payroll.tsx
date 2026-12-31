@@ -24,7 +24,7 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { Tabs } from '@/components/Tabs';
-import { Button, Glass, Screen, softWhite, StatusTag, Tap, Text } from '@/components/ui';
+import { Button, Glass, Screen, softWhite, StatusTag, Tap, Text, Swap } from '@/components/ui';
 import { callNumber, Rise } from '@/components/visit';
 import { formatDay, formatMoney, formatShortDay, officePhone, statusLabel } from '@/data/mock';
 import {
@@ -129,245 +129,248 @@ export default function Payroll() {
         ]}
       />
 
-      {part === 'pay' ? (
-        <Rise key="pay" style={styles.stack}>
-          <SectionLabel>Current pay period</SectionLabel>
-          <Breakdown stub={now} />
-          <Text size={type.helper} color={colors.secondary}>
-            An estimate until the period closes on {formatDay(now.to)}. It is paid on {formatDay(now.payDay)}.
-          </Text>
+      {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
+      <Swap id={part}>
+        {part === 'pay' ? (
+          <Rise key="pay" style={styles.stack}>
+            <SectionLabel>Current pay period</SectionLabel>
+            <Breakdown stub={now} />
+            <Text size={type.helper} color={colors.secondary}>
+              An estimate until the period closes on {formatDay(now.to)}. It is paid on {formatDay(now.payDay)}.
+            </Text>
 
-          <SectionLabel>Previous pay periods</SectionLabel>
-          <Group>
-            {past.map((p) => (
-              <ListRow
-                key={p.id}
-                left={<Badge icon={Banknote} tone="green" />}
-                title={period(p)}
-                line={`${amount(p.units, p.unit)}${p.overtime ? ` · ${short(p.overtime)} overtime` : ''} · paid ${formatShortDay(p.payDay)}`}
-                right={
-                  <Text weight="semibold" size={type.body} color={colors.text} style={styles.number}>
-                    {formatMoney(p.net)}
-                  </Text>
-                }
-                label={`Pay period ${period(p)}, ${formatMoney(p.net)}. Open the statement`}
-                onPress={() => setOpen(p)}
-              />
-            ))}
-          </Group>
-
-          <View style={styles.sum}>
-            <Sum label="Earned before tax" value={formatMoney(total.gross)} />
-            <View style={styles.sumRule} />
-            <Sum label="Already paid" value={formatMoney(total.paid)} />
-            <View style={styles.sumRule} />
-            <Sum label="Coming" value={formatMoney(now.net)} />
-          </View>
-        </Rise>
-      ) : null}
-
-      {part === 'hours' ? (
-        <Rise key="hours" style={styles.stack}>
-          <Chips
-            options={pay.map((p, i) => (i === 0 ? 'This period' : period(p)))}
-            value={at === 0 ? 'This period' : period(shown)}
-            onPick={(label) =>
-              setAt(
-                Math.max(
-                  0,
-                  pay.findIndex((p, i) => (i === 0 ? 'This period' : period(p)) === label),
-                ),
-              )
-            }
-            name="Pay period"
-          />
-
-          <SectionLabel>Recorded working hours</SectionLabel>
-          <View style={styles.card}>
-            <View style={styles.cardTop}>
-              <View style={{ flex: 1 }}>
-                <Text weight="bold" size={20} color={colors.text} style={styles.bigDark}>
-                  {amount(shown.units, shown.unit)}
-                </Text>
-                <Text size={type.helper} color={colors.secondary}>
-                  {period(shown)} · from your clock times
-                </Text>
-              </View>
-              <StatusTag label={shown.open ? 'Open' : 'Closed'} tone={shown.open ? 'blue' : 'grey'} />
-            </View>
-            {shown.weeks.map((w, i) => (
-              <Week key={i} label={`Week ${i + 1}`} value={w} unit={shown.unit} />
-            ))}
-          </View>
-
-          <SectionLabel>Approved and pending</SectionLabel>
-          <View style={styles.pair}>
-            <Tile
-              icon={Check}
-              tone="green"
-              label="Approved"
-              value={short(at === 0 ? approved : shown.units)}
-              line={at === 0 ? 'Will be paid' : 'Paid'}
-            />
-            <Tile
-              icon={Hourglass}
-              tone="amber"
-              label="Pending"
-              value={short(at === 0 ? pending : 0)}
-              line={at === 0 && pending ? 'Waiting for the office' : 'Nothing waiting'}
-            />
-          </View>
-          {at === 0 && held.length ? (
+            <SectionLabel>Previous pay periods</SectionLabel>
             <Group>
-              {held.map((v) => (
+              {past.map((p) => (
                 <ListRow
-                  key={v.id}
-                  left={<Badge icon={ClockAlert} tone="amber" />}
-                  title={`${v.client} · ${formatShortDay(v.day)}`}
-                  line={
-                    v.unscheduled?.approval === 'pending'
-                      ? 'Unscheduled visit, waiting for approval'
-                      : statusLabel[v.status]
+                  key={p.id}
+                  left={<Badge icon={Banknote} tone="green" />}
+                  title={period(p)}
+                  line={`${amount(p.units, p.unit)}${p.overtime ? ` · ${short(p.overtime)} overtime` : ''} · paid ${formatShortDay(p.payDay)}`}
+                  right={
+                    <Text weight="semibold" size={type.body} color={colors.text} style={styles.number}>
+                      {formatMoney(p.net)}
+                    </Text>
                   }
-                  onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
+                  label={`Pay period ${period(p)}, ${formatMoney(p.net)}. Open the statement`}
+                  onPress={() => setOpen(p)}
                 />
               ))}
             </Group>
-          ) : null}
-          {at === 0 && timesToFix.length ? (
-            <ListRow
-              left={<Badge icon={TimerReset} tone="red" />}
-              title="Fix my clock times"
-              line={`${timesToFix.length} missing. Hours are not paid until they are fixed`}
-              onPress={() => router.navigate('/time-corrections')}
-            />
-          ) : null}
 
-          <SectionLabel>Overtime</SectionLabel>
-          <View style={styles.card}>
-            <View style={styles.line}>
-              <Badge icon={TrendingUp} tone={shown.overtime ? 'purple' : 'grey'} />
-              <View style={{ flex: 1 }}>
-                <Text weight="semibold" size={type.body} color={colors.text}>
-                  {shown.unit === 'day'
-                    ? 'Does not apply'
-                    : shown.overtime
-                      ? `${amount(shown.overtime, 'hour')} of overtime`
-                      : 'No overtime this period'}
-                </Text>
-                <Text size={type.helper} color={colors.secondary}>
-                  {shown.unit === 'day'
-                    ? 'You are paid a daily rate, so there is no overtime.'
-                    : shown.overtime
-                      ? `Paid at time and a half: + ${formatMoney(shown.overtimePay)}`
-                      : `Hours over ${OVERTIME_AFTER} in one week are paid at time and a half.`}
-                </Text>
-              </View>
+            <View style={styles.sum}>
+              <Sum label="Earned before tax" value={formatMoney(total.gross)} />
+              <View style={styles.sumRule} />
+              <Sum label="Already paid" value={formatMoney(total.paid)} />
+              <View style={styles.sumRule} />
+              <Sum label="Coming" value={formatMoney(now.net)} />
             </View>
-          </View>
+          </Rise>
+        ) : null}
 
-          <Button label="Ask to correct my hours" kind="soft" icon={Clock} onPress={() => setForm('hours')} />
-        </Rise>
-      ) : null}
-
-      {part === 'statements' ? (
-        <Rise key="statements" style={styles.stack}>
-          <SectionLabel>Pay statements</SectionLabel>
-          <Group>
-            {past.map((p) => (
-              <ListRow
-                key={p.id}
-                left={<Badge icon={Receipt} tone="teal" />}
-                title={`Statement ${p.statement}`}
-                line={`${period(p)} · ${formatMoney(p.net)}`}
-                label={`Pay statement ${p.statement}, ${period(p)}, ${formatMoney(p.net)}`}
-                onPress={() => setOpen(p)}
-              />
-            ))}
-          </Group>
-          <Text size={type.helper} color={colors.secondary}>
-            The statement for this period is ready on {formatDay(now.payDay)}.
-          </Text>
-
-          <SectionLabel>Payment history</SectionLabel>
-          <View style={styles.card}>
-            <Payment
-              when={formatShortDay(now.payDay)}
-              value={`≈ ${formatMoney(now.net)}`}
-              method={now.method}
-              tag="Scheduled"
-              tone="blue"
+        {part === 'hours' ? (
+          <Rise key="hours" style={styles.stack}>
+            <Chips
+              options={pay.map((p, i) => (i === 0 ? 'This period' : period(p)))}
+              value={at === 0 ? 'This period' : period(shown)}
+              onPick={(label) =>
+                setAt(
+                  Math.max(
+                    0,
+                    pay.findIndex((p, i) => (i === 0 ? 'This period' : period(p)) === label),
+                  ),
+                )
+              }
+              name="Pay period"
             />
-            {past.map((p) => (
-              <Payment
-                key={p.id}
-                when={formatShortDay(p.payDay)}
-                value={formatMoney(p.net)}
-                method={p.method}
-                tag="Paid"
-                tone="green"
-              />
-            ))}
-          </View>
-        </Rise>
-      ) : null}
 
-      {part === 'help' ? (
-        <Rise key="help" style={styles.stack}>
-          <SectionLabel>Something wrong?</SectionLabel>
-          <Group>
-            <ListRow
-              left={<Badge icon={FileQuestion} tone="amber" />}
-              title="My pay looks wrong"
-              line="Raise a payroll discrepancy"
-              onPress={() => setForm('wrong')}
-            />
-            <ListRow
-              left={<Badge icon={Clock} tone="blue" />}
-              title="My hours are wrong"
-              line="Ask for working hours to be corrected"
-              onPress={() => setForm('hours')}
-            />
-            <ListRow
-              left={<Badge icon={Phone} tone="teal" />}
-              title="Call payroll"
-              line="Mon to Fri, 8 AM to 5 PM"
-              label="Call the payroll office"
-              onPress={() => callNumber(officePhone)}
-            />
-          </Group>
-
-          <SectionLabel
-            right={
-              <Text weight="semibold" size={type.label} color={colors.secondary}>
-                {payQueries.length}
-              </Text>
-            }>
-            My payroll questions
-          </SectionLabel>
-          {payQueries.map((q) => (
-            <Tap
-              key={q.id}
-              onPress={() => setQuery(q)}
-              accessibilityLabel={`${q.kind}, ${q.about}. ${queryLabel[q.status]}. Open`}
-              style={styles.card}
-              pressedStyle={{ backgroundColor: colors.tealRow }}>
+            <SectionLabel>Recorded working hours</SectionLabel>
+            <View style={styles.card}>
               <View style={styles.cardTop}>
                 <View style={{ flex: 1 }}>
-                  <Text weight="semibold" size={type.body} color={colors.text}>
-                    {q.about}
+                  <Text weight="bold" size={20} color={colors.text} style={styles.bigDark}>
+                    {amount(shown.units, shown.unit)}
                   </Text>
                   <Text size={type.helper} color={colors.secondary}>
-                    {q.id} · {q.kind} · sent {q.sentOn}
+                    {period(shown)} · from your clock times
                   </Text>
                 </View>
-                <StatusTag label={queryLabel[q.status]} tone={queryTone[q.status]} />
+                <StatusTag label={shown.open ? 'Open' : 'Closed'} tone={shown.open ? 'blue' : 'grey'} />
               </View>
-              <Track status={q.status} />
-            </Tap>
-          ))}
-        </Rise>
-      ) : null}
+              {shown.weeks.map((w, i) => (
+                <Week key={i} label={`Week ${i + 1}`} value={w} unit={shown.unit} />
+              ))}
+            </View>
+
+            <SectionLabel>Approved and pending</SectionLabel>
+            <View style={styles.pair}>
+              <Tile
+                icon={Check}
+                tone="green"
+                label="Approved"
+                value={short(at === 0 ? approved : shown.units)}
+                line={at === 0 ? 'Will be paid' : 'Paid'}
+              />
+              <Tile
+                icon={Hourglass}
+                tone="amber"
+                label="Pending"
+                value={short(at === 0 ? pending : 0)}
+                line={at === 0 && pending ? 'Waiting for the office' : 'Nothing waiting'}
+              />
+            </View>
+            {at === 0 && held.length ? (
+              <Group>
+                {held.map((v) => (
+                  <ListRow
+                    key={v.id}
+                    left={<Badge icon={ClockAlert} tone="amber" />}
+                    title={`${v.client} · ${formatShortDay(v.day)}`}
+                    line={
+                      v.unscheduled?.approval === 'pending'
+                        ? 'Unscheduled visit, waiting for approval'
+                        : statusLabel[v.status]
+                    }
+                    onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
+                  />
+                ))}
+              </Group>
+            ) : null}
+            {at === 0 && timesToFix.length ? (
+              <ListRow
+                left={<Badge icon={TimerReset} tone="red" />}
+                title="Fix my clock times"
+                line={`${timesToFix.length} missing. Hours are not paid until they are fixed`}
+                onPress={() => router.navigate('/time-corrections')}
+              />
+            ) : null}
+
+            <SectionLabel>Overtime</SectionLabel>
+            <View style={styles.card}>
+              <View style={styles.line}>
+                <Badge icon={TrendingUp} tone={shown.overtime ? 'purple' : 'grey'} />
+                <View style={{ flex: 1 }}>
+                  <Text weight="semibold" size={type.body} color={colors.text}>
+                    {shown.unit === 'day'
+                      ? 'Does not apply'
+                      : shown.overtime
+                        ? `${amount(shown.overtime, 'hour')} of overtime`
+                        : 'No overtime this period'}
+                  </Text>
+                  <Text size={type.helper} color={colors.secondary}>
+                    {shown.unit === 'day'
+                      ? 'You are paid a daily rate, so there is no overtime.'
+                      : shown.overtime
+                        ? `Paid at time and a half: + ${formatMoney(shown.overtimePay)}`
+                        : `Hours over ${OVERTIME_AFTER} in one week are paid at time and a half.`}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <Button label="Ask to correct my hours" kind="soft" icon={Clock} onPress={() => setForm('hours')} />
+          </Rise>
+        ) : null}
+
+        {part === 'statements' ? (
+          <Rise key="statements" style={styles.stack}>
+            <SectionLabel>Pay statements</SectionLabel>
+            <Group>
+              {past.map((p) => (
+                <ListRow
+                  key={p.id}
+                  left={<Badge icon={Receipt} tone="teal" />}
+                  title={`Statement ${p.statement}`}
+                  line={`${period(p)} · ${formatMoney(p.net)}`}
+                  label={`Pay statement ${p.statement}, ${period(p)}, ${formatMoney(p.net)}`}
+                  onPress={() => setOpen(p)}
+                />
+              ))}
+            </Group>
+            <Text size={type.helper} color={colors.secondary}>
+              The statement for this period is ready on {formatDay(now.payDay)}.
+            </Text>
+
+            <SectionLabel>Payment history</SectionLabel>
+            <View style={styles.card}>
+              <Payment
+                when={formatShortDay(now.payDay)}
+                value={`≈ ${formatMoney(now.net)}`}
+                method={now.method}
+                tag="Scheduled"
+                tone="blue"
+              />
+              {past.map((p) => (
+                <Payment
+                  key={p.id}
+                  when={formatShortDay(p.payDay)}
+                  value={formatMoney(p.net)}
+                  method={p.method}
+                  tag="Paid"
+                  tone="green"
+                />
+              ))}
+            </View>
+          </Rise>
+        ) : null}
+
+        {part === 'help' ? (
+          <Rise key="help" style={styles.stack}>
+            <SectionLabel>Something wrong?</SectionLabel>
+            <Group>
+              <ListRow
+                left={<Badge icon={FileQuestion} tone="amber" />}
+                title="My pay looks wrong"
+                line="Raise a payroll discrepancy"
+                onPress={() => setForm('wrong')}
+              />
+              <ListRow
+                left={<Badge icon={Clock} tone="blue" />}
+                title="My hours are wrong"
+                line="Ask for working hours to be corrected"
+                onPress={() => setForm('hours')}
+              />
+              <ListRow
+                left={<Badge icon={Phone} tone="teal" />}
+                title="Call payroll"
+                line="Mon to Fri, 8 AM to 5 PM"
+                label="Call the payroll office"
+                onPress={() => callNumber(officePhone)}
+              />
+            </Group>
+
+            <SectionLabel
+              right={
+                <Text weight="semibold" size={type.label} color={colors.secondary}>
+                  {payQueries.length}
+                </Text>
+              }>
+              My payroll questions
+            </SectionLabel>
+            {payQueries.map((q) => (
+              <Tap
+                key={q.id}
+                onPress={() => setQuery(q)}
+                accessibilityLabel={`${q.kind}, ${q.about}. ${queryLabel[q.status]}. Open`}
+                style={styles.card}
+                pressedStyle={{ backgroundColor: colors.tealRow }}>
+                <View style={styles.cardTop}>
+                  <View style={{ flex: 1 }}>
+                    <Text weight="semibold" size={type.body} color={colors.text}>
+                      {q.about}
+                    </Text>
+                    <Text size={type.helper} color={colors.secondary}>
+                      {q.id} · {q.kind} · sent {q.sentOn}
+                    </Text>
+                  </View>
+                  <StatusTag label={queryLabel[q.status]} tone={queryTone[q.status]} />
+                </View>
+                <Track status={q.status} />
+              </Tap>
+            ))}
+          </Rise>
+        ) : null}
+      </Swap>
 
       <Text size={type.label} color={colors.empty} style={styles.center}>
         Demo: every amount, rate, hour and date here is made up. No payroll system is connected.

@@ -9,10 +9,11 @@ import {
   UsersRound,
   type LucideIcon,
 } from 'lucide-react-native';
-import type { ComponentProps } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { Text } from '@/components/ui';
+import { prefersReducedMotion, Text } from '@/components/ui';
 import { useStore } from '@/store';
 import { colors, noOutline } from '@/theme';
 import { docsMissing } from '@/visitRules';
@@ -56,8 +57,69 @@ export default function TabLayout() {
  * under it, and the chosen tab is teal. It keeps clear of the phone's home bar.
  */
 function NavBar({ state, descriptors, navigateToTab, insets }: TabBarProps) {
+  const [width, setWidth] = useState(0);
+  const each = width / state.routes.length;
+  // The soft pill behind the chosen icon. Its two edges move on their own springs, the leading
+  // one faster, so it stretches toward the new tab like a drop of liquid and then settles.
+  const [left] = useState(() => new Animated.Value(0));
+  const [right] = useState(() => new Animated.Value(0));
+  const [sheen] = useState(() => new Animated.Value(1));
+  const placed = useRef(false);
+  const index = state.index;
+
+  useEffect(() => {
+    if (!each) return;
+    const from = index * each + (each - PILL) / 2;
+    if (!placed.current || prefersReducedMotion()) {
+      placed.current = true;
+      left.setValue(from);
+      right.setValue(from + PILL);
+      return;
+    }
+    left.stopAnimation((now) => {
+      const forward = from >= now;
+      const quick = { stiffness: 380, damping: 28, mass: 0.8, useNativeDriver: false };
+      const soft = { stiffness: 170, damping: 21, mass: 0.9, useNativeDriver: false };
+      Animated.parallel([
+        Animated.spring(left, { toValue: from, ...(forward ? soft : quick) }),
+        Animated.spring(right, { toValue: from + PILL, ...(forward ? quick : soft) }),
+      ]).start();
+      sheen.setValue(0);
+      Animated.timing(sheen, {
+        toValue: 1,
+        duration: 640,
+        delay: 110,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start();
+    });
+  }, [index, each, left, right, sheen]);
+
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
+    <View
+      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 6) }]}
+      accessibilityRole="tablist"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {each ? (
+        <Animated.View pointerEvents="none" style={[styles.pill, { left, width: Animated.subtract(right, left) }]}>
+          <View style={styles.gloss} />
+          <Animated.View
+            style={[
+              styles.sheen,
+              {
+                opacity: sheen.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }),
+                transform: [{ translateX: sheen.interpolate({ inputRange: [0, 1], outputRange: [-40, 90] }) }],
+              },
+            ]}>
+            <LinearGradient
+              colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.95)', 'rgba(255,255,255,0)']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={{ flex: 1 }}
+            />
+          </Animated.View>
+        </Animated.View>
+      ) : null}
       {state.routes.map((route, i) => {
         const { options } = descriptors[route.key];
         return (
@@ -92,6 +154,16 @@ function NavItem({
   onPress: () => void;
 }) {
   const tint = focused ? colors.tealDark : colors.secondary;
+  // The icon gives a small bounce as its tab is chosen.
+  const [pop] = useState(() => new Animated.Value(1));
+  const was = useRef(focused);
+  useEffect(() => {
+    if (focused && !was.current && !prefersReducedMotion()) {
+      pop.setValue(0.82);
+      Animated.spring(pop, { toValue: 1, stiffness: 320, damping: 14, mass: 0.7, useNativeDriver: native }).start();
+    }
+    was.current = focused;
+  }, [focused, pop]);
   return (
     <Pressable
       onPress={onPress}
@@ -100,7 +172,7 @@ function NavItem({
       accessibilityLabel={badge ? `${label}, ${badge} to do` : label}
       android_ripple={{ color: 'rgba(14,163,131,0.14)', borderless: true, radius: 36 }}
       style={({ pressed }) => [styles.item, pressed && Platform.OS === 'ios' && { opacity: 0.6 }]}>
-      <View>
+      <Animated.View style={{ transform: [{ scale: pop }] }}>
         <Icon size={23} color={tint} strokeWidth={focused ? 2.3 : 1.9} />
         {badge ? (
           <View style={styles.badge}>
@@ -109,7 +181,7 @@ function NavItem({
             </Text>
           </View>
         ) : null}
-      </View>
+      </Animated.View>
       <Text weight={focused ? 'semibold' : 'medium'} size={11} color={tint} numberOfLines={1}>
         {label}
       </Text>
@@ -117,7 +189,28 @@ function NavItem({
   );
 }
 
+const native = Platform.OS !== 'web';
+/** How wide the pill behind the chosen icon is when it is at rest. */
+const PILL = 54;
+
 const styles = StyleSheet.create({
+  pill: {
+    position: 'absolute',
+    top: 7,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#DDF3EC',
+    overflow: 'hidden',
+  },
+  gloss: {
+    position: 'absolute',
+    top: 1,
+    left: 9,
+    right: 9,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+  },
+  sheen: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 40 },
   bar: {
     position: 'absolute',
     left: 0,

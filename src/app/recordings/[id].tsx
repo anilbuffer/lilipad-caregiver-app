@@ -20,7 +20,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { DoneMark, Group, ListRow, Sheet } from '@/components/List';
 import { CameraPreview, Chips } from '@/components/Recording';
 import { Tabs } from '@/components/Tabs';
-import { Button, Screen, StatusTag, Tap, Text } from '@/components/ui';
+import { Button, Screen, StatusTag, Tap, Text, Swap } from '@/components/ui';
 import { asClock, asLength, dueChoices, teammates, type Line, type Shot, type Suggestion } from '@/data/recordings';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
@@ -115,187 +115,190 @@ export default function RecordingDetail() {
         />
       )}
 
-      {tab === 'summary' ? (
-        <View style={styles.card}>
-          <View style={styles.cardTop}>
-            <Sparkles size={15} color={colors.tealDark} />
-            <Text weight="semibold" size={type.label} color={colors.tealDark} style={[styles.caps, { flex: 1 }]}>
-              Made by the assistant
-            </Text>
-            {own ? (
-              <Tap
-                onPress={() => {
-                  if (editing) {
-                    change(rec.id, {
-                      summary: summary.trim(),
-                      points: points
-                        .split('\n')
-                        .map((p) => p.trim())
-                        .filter(Boolean),
-                    });
-                  } else {
-                    setSummary(rec.summary);
-                    setPoints(rec.points.join('\n'));
-                  }
-                  setEditing((e) => !e);
-                }}
-                accessibilityLabel={editing ? 'Save summary' : 'Change summary'}
-                hitSlop={8}
-                style={styles.edit}>
-                {editing ? <Check size={13} color={colors.tealDark} /> : <Pencil size={13} color={colors.tealDark} />}
-                <Text weight="semibold" size={type.label} color={colors.tealDark}>
-                  {editing ? 'Save' : 'Change'}
-                </Text>
-              </Tap>
-            ) : null}
-          </View>
-          {editing ? (
-            <>
-              <TextInput
-                value={summary}
-                onChangeText={setSummary}
-                multiline
-                accessibilityLabel="Summary"
-                style={[styles.input, styles.area]}
-              />
-              <Text size={type.label} color={colors.secondary}>
-                Main points, one on each line
+      {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
+      <Swap id={tab}>
+        {tab === 'summary' ? (
+          <View style={styles.card}>
+            <View style={styles.cardTop}>
+              <Sparkles size={15} color={colors.tealDark} />
+              <Text weight="semibold" size={type.label} color={colors.tealDark} style={[styles.caps, { flex: 1 }]}>
+                Made by the assistant
               </Text>
-              <TextInput
-                value={points}
-                onChangeText={setPoints}
-                multiline
-                accessibilityLabel="Main points"
-                style={[styles.input, styles.area]}
-              />
-            </>
-          ) : (
-            <>
-              <Text size={type.body} color={colors.text} style={{ lineHeight: 19 }}>
-                {rec.summary}
-              </Text>
-              {rec.points.map((p) => (
-                <View key={p} style={styles.point}>
-                  <View style={styles.dot} />
-                  <Text size={type.body} color={colors.body} style={{ flex: 1, lineHeight: 18 }}>
-                    {p}
-                  </Text>
-                </View>
-              ))}
-            </>
-          )}
-        </View>
-      ) : null}
-
-      {tab === 'words' ? (
-        <>
-          <View style={styles.search}>
-            <Search size={16} color={colors.secondary} />
-            <TextInput
-              value={find}
-              onChangeText={setFind}
-              placeholder="Search the transcript"
-              placeholderTextColor={colors.empty}
-              accessibilityLabel="Search the transcript"
-              style={styles.searchInput}
-            />
-            {find ? (
-              <Tap onPress={() => setFind('')} accessibilityLabel="Clear search" hitSlop={10}>
-                <X size={16} color={colors.secondary} />
-              </Tap>
-            ) : null}
-          </View>
-          {shown.length ? (
-            <View style={styles.card}>
-              {shown.map((l) => (
+              {own ? (
                 <Tap
-                  key={l.at}
-                  disabled={!own}
                   onPress={() => {
-                    setFixing(l);
-                    setFixText(l.text);
+                    if (editing) {
+                      change(rec.id, {
+                        summary: summary.trim(),
+                        points: points
+                          .split('\n')
+                          .map((p) => p.trim())
+                          .filter(Boolean),
+                      });
+                    } else {
+                      setSummary(rec.summary);
+                      setPoints(rec.points.join('\n'));
+                    }
+                    setEditing((e) => !e);
                   }}
-                  accessibilityLabel={`${asClock(l.at)}, ${l.who}: ${l.text}${own ? '. Correct this line' : ''}`}
-                  style={styles.line}>
-                  <Text weight="medium" size={type.label} color={colors.tealDark} style={styles.at}>
-                    {asClock(l.at)}
+                  accessibilityLabel={editing ? 'Save summary' : 'Change summary'}
+                  hitSlop={8}
+                  style={styles.edit}>
+                  {editing ? <Check size={13} color={colors.tealDark} /> : <Pencil size={13} color={colors.tealDark} />}
+                  <Text weight="semibold" size={type.label} color={colors.tealDark}>
+                    {editing ? 'Save' : 'Change'}
                   </Text>
-                  <View style={{ flex: 1 }}>
-                    <Text weight="semibold" size={type.helper} color={colors.text}>
-                      {l.who}
-                    </Text>
-                    <Text size={type.body} color={colors.body} style={{ lineHeight: 18 }}>
-                      {l.text}
+                </Tap>
+              ) : null}
+            </View>
+            {editing ? (
+              <>
+                <TextInput
+                  value={summary}
+                  onChangeText={setSummary}
+                  multiline
+                  accessibilityLabel="Summary"
+                  style={[styles.input, styles.area]}
+                />
+                <Text size={type.label} color={colors.secondary}>
+                  Main points, one on each line
+                </Text>
+                <TextInput
+                  value={points}
+                  onChangeText={setPoints}
+                  multiline
+                  accessibilityLabel="Main points"
+                  style={[styles.input, styles.area]}
+                />
+              </>
+            ) : (
+              <>
+                <Text size={type.body} color={colors.text} style={{ lineHeight: 19 }}>
+                  {rec.summary}
+                </Text>
+                {rec.points.map((p) => (
+                  <View key={p} style={styles.point}>
+                    <View style={styles.dot} />
+                    <Text size={type.body} color={colors.body} style={{ flex: 1, lineHeight: 18 }}>
+                      {p}
                     </Text>
                   </View>
-                  {own ? <Pencil size={13} color={colors.empty} /> : null}
+                ))}
+              </>
+            )}
+          </View>
+        ) : null}
+
+        {tab === 'words' ? (
+          <>
+            <View style={styles.search}>
+              <Search size={16} color={colors.secondary} />
+              <TextInput
+                value={find}
+                onChangeText={setFind}
+                placeholder="Search the transcript"
+                placeholderTextColor={colors.empty}
+                accessibilityLabel="Search the transcript"
+                style={styles.searchInput}
+              />
+              {find ? (
+                <Tap onPress={() => setFind('')} accessibilityLabel="Clear search" hitSlop={10}>
+                  <X size={16} color={colors.secondary} />
+                </Tap>
+              ) : null}
+            </View>
+            {shown.length ? (
+              <View style={styles.card}>
+                {shown.map((l) => (
+                  <Tap
+                    key={l.at}
+                    disabled={!own}
+                    onPress={() => {
+                      setFixing(l);
+                      setFixText(l.text);
+                    }}
+                    accessibilityLabel={`${asClock(l.at)}, ${l.who}: ${l.text}${own ? '. Correct this line' : ''}`}
+                    style={styles.line}>
+                    <Text weight="medium" size={type.label} color={colors.tealDark} style={styles.at}>
+                      {asClock(l.at)}
+                    </Text>
+                    <View style={{ flex: 1 }}>
+                      <Text weight="semibold" size={type.helper} color={colors.text}>
+                        {l.who}
+                      </Text>
+                      <Text size={type.body} color={colors.body} style={{ lineHeight: 18 }}>
+                        {l.text}
+                      </Text>
+                    </View>
+                    {own ? <Pencil size={13} color={colors.empty} /> : null}
+                  </Tap>
+                ))}
+              </View>
+            ) : (
+              <Text size={type.helper} color={colors.secondary} style={styles.center}>
+                {q ? `Nobody said “${find.trim()}”.` : 'Nothing was said in this recording.'}
+              </Text>
+            )}
+            {own && shown.length ? (
+              <Text size={type.label} color={colors.secondary} style={styles.center}>
+                Tap a line to correct a word the assistant heard wrong.
+              </Text>
+            ) : null}
+          </>
+        ) : null}
+
+        {tab === 'todos' ? (
+          rec.suggestions.length ? (
+            <>
+              <Text size={type.helper} color={colors.secondary}>
+                The assistant only suggests. Nothing goes to anyone until you check it and give it.
+              </Text>
+              {rec.suggestions.map((s) => (
+                <SuggestionCard
+                  key={s.id}
+                  s={s}
+                  canGive={own}
+                  people={[me.name, ...teammates.map((t) => t.name)]}
+                  onGive={(to) => give(rec.id, s.id, to)}
+                  onDismiss={() => dismiss(rec.id, s.id)}
+                />
+              ))}
+            </>
+          ) : (
+            <Text size={type.helper} color={colors.secondary} style={styles.center}>
+              The assistant found no to-dos in this recording.
+            </Text>
+          )
+        ) : null}
+
+        {tab === 'shots' ? (
+          rec.shots.length ? (
+            <View style={styles.grid}>
+              {rec.shots.map((s) => (
+                <Tap
+                  key={s.at}
+                  onPress={() => setShot(s)}
+                  accessibilityLabel={`Screenshot at ${asClock(s.at)}. ${s.caption}`}
+                  style={styles.thumb}>
+                  <CameraPreview name={rec.by} height={92} bare />
+                  <View style={styles.thumbFoot}>
+                    <Text weight="semibold" size={type.label} color={colors.tealDark}>
+                      {still ? rec.when : asClock(s.at)}
+                    </Text>
+                    <Text size={type.label} color={colors.secondary} numberOfLines={2}>
+                      {s.caption}
+                    </Text>
+                  </View>
                 </Tap>
               ))}
             </View>
           ) : (
             <Text size={type.helper} color={colors.secondary} style={styles.center}>
-              {q ? `Nobody said “${find.trim()}”.` : 'Nothing was said in this recording.'}
+              No screenshots were taken. Use “Take screenshot” while a recording runs.
             </Text>
-          )}
-          {own && shown.length ? (
-            <Text size={type.label} color={colors.secondary} style={styles.center}>
-              Tap a line to correct a word the assistant heard wrong.
-            </Text>
-          ) : null}
-        </>
-      ) : null}
-
-      {tab === 'todos' ? (
-        rec.suggestions.length ? (
-          <>
-            <Text size={type.helper} color={colors.secondary}>
-              The assistant only suggests. Nothing goes to anyone until you check it and give it.
-            </Text>
-            {rec.suggestions.map((s) => (
-              <SuggestionCard
-                key={s.id}
-                s={s}
-                canGive={own}
-                people={[me.name, ...teammates.map((t) => t.name)]}
-                onGive={(to) => give(rec.id, s.id, to)}
-                onDismiss={() => dismiss(rec.id, s.id)}
-              />
-            ))}
-          </>
-        ) : (
-          <Text size={type.helper} color={colors.secondary} style={styles.center}>
-            The assistant found no to-dos in this recording.
-          </Text>
-        )
-      ) : null}
-
-      {tab === 'shots' ? (
-        rec.shots.length ? (
-          <View style={styles.grid}>
-            {rec.shots.map((s) => (
-              <Tap
-                key={s.at}
-                onPress={() => setShot(s)}
-                accessibilityLabel={`Screenshot at ${asClock(s.at)}. ${s.caption}`}
-                style={styles.thumb}>
-                <CameraPreview name={rec.by} height={92} bare />
-                <View style={styles.thumbFoot}>
-                  <Text weight="semibold" size={type.label} color={colors.tealDark}>
-                    {still ? rec.when : asClock(s.at)}
-                  </Text>
-                  <Text size={type.label} color={colors.secondary} numberOfLines={2}>
-                    {s.caption}
-                  </Text>
-                </View>
-              </Tap>
-            ))}
-          </View>
-        ) : (
-          <Text size={type.helper} color={colors.secondary} style={styles.center}>
-            No screenshots were taken. Use “Take screenshot” while a recording runs.
-          </Text>
-        )
-      ) : null}
+          )
+        ) : null}
+      </Swap>
 
       {/* One screenshot, larger, with what was being said. */}
       <Sheet

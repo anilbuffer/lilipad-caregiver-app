@@ -16,7 +16,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { Chips } from '@/components/Recording';
 import { Tabs } from '@/components/Tabs';
-import { Button, GlassTile, Screen, Stats, StatusTag, Tap, Text } from '@/components/ui';
+import { Button, GlassTile, Screen, Stats, StatusTag, Tap, Text, Swap } from '@/components/ui';
 import { LiveDot } from '@/components/visit';
 import { asClock, asLength, teammates, type Folder, type Recording } from '@/data/recordings';
 import { useRecordings } from '@/recordings';
@@ -120,77 +120,80 @@ export default function Recordings() {
         ]}
       />
 
-      {tab === 'all' || tab === 'shared' ? (
-        (tab === 'all' ? visible : shared).length ? (
-          <Group>{(tab === 'all' ? visible : shared).map(row)}</Group>
-        ) : (
-          <Text size={type.helper} color={colors.secondary} style={styles.empty}>
-            {tab === 'all' ? 'No recordings yet. Start one above.' : 'Nothing has been shared with you yet.'}
-          </Text>
-        )
-      ) : null}
+      {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
+      <Swap id={tab}>
+        {tab === 'all' || tab === 'shared' ? (
+          (tab === 'all' ? visible : shared).length ? (
+            <Group>{(tab === 'all' ? visible : shared).map(row)}</Group>
+          ) : (
+            <Text size={type.helper} color={colors.secondary} style={styles.empty}>
+              {tab === 'all' ? 'No recordings yet. Start one above.' : 'Nothing has been shared with you yet.'}
+            </Text>
+          )
+        ) : null}
 
-      {tab === 'folders' ? (
-        <>
-          <Group>
-            {folders.filter(canOpen).map((f) => (
-              <ListRow
-                key={f.id}
-                left={<Badge icon={FolderIcon} tone="amber" />}
-                title={f.name}
-                line={`${visible.filter((r) => r.folder === f.id).length} recordings · ${accessLine(f)}`}
-                onPress={() => setOpenFolder(f.id)}
-              />
-            ))}
-          </Group>
-          <Button label="New folder" kind="soft" icon={FolderPlus} onPress={() => setAdding(true)} />
-          <Text size={type.label} color={colors.secondary} style={styles.empty}>
-            A recording sits in one folder at a time. Whoever made the folder, or an Admin, decides who can open it.
-          </Text>
-        </>
-      ) : null}
-
-      {tab === 'todos' ? (
-        <>
-          <SectionLabel>Given to me</SectionLabel>
-          {forMe.length ? (
+        {tab === 'folders' ? (
+          <>
             <Group>
-              {forMe.map((t) => (
+              {folders.filter(canOpen).map((f) => (
                 <ListRow
-                  key={t.id}
-                  left={
-                    t.done ? <CircleCheck size={24} color={colors.teal} /> : <Circle size={24} color={colors.empty} />
-                  }
-                  title={t.task}
-                  line={`${t.done ? 'Done' : `Due ${t.due}`} · from ${t.from}`}
-                  label={`${t.task}. ${t.done ? 'Done. Mark as not done' : 'Mark as done'}`}
-                  onPress={() => toggleTodo(t.id)}
+                  key={f.id}
+                  left={<Badge icon={FolderIcon} tone="amber" />}
+                  title={f.name}
+                  line={`${visible.filter((r) => r.folder === f.id).length} recordings · ${accessLine(f)}`}
+                  onPress={() => setOpenFolder(f.id)}
                 />
               ))}
             </Group>
-          ) : (
-            <Text size={type.helper} color={colors.secondary} style={styles.empty}>
-              Nobody has given you a to-do.
+            <Button label="New folder" kind="soft" icon={FolderPlus} onPress={() => setAdding(true)} />
+            <Text size={type.label} color={colors.secondary} style={styles.empty}>
+              A recording sits in one folder at a time. Whoever made the folder, or an Admin, decides who can open it.
             </Text>
-          )}
-          {given.length ? (
-            <>
-              <SectionLabel>I gave to others</SectionLabel>
+          </>
+        ) : null}
+
+        {tab === 'todos' ? (
+          <>
+            <SectionLabel>Given to me</SectionLabel>
+            {forMe.length ? (
               <Group>
-                {given.map((t) => (
+                {forMe.map((t) => (
                   <ListRow
                     key={t.id}
-                    left={<Badge icon={ListTodo} tone="purple" />}
+                    left={
+                      t.done ? <CircleCheck size={24} color={colors.teal} /> : <Circle size={24} color={colors.empty} />
+                    }
                     title={t.task}
-                    line={`${t.to} · due ${t.due}`}
-                    right={<StatusTag label="On their list" tone="blue" />}
+                    line={`${t.done ? 'Done' : `Due ${t.due}`} · from ${t.from}`}
+                    label={`${t.task}. ${t.done ? 'Done. Mark as not done' : 'Mark as done'}`}
+                    onPress={() => toggleTodo(t.id)}
                   />
                 ))}
               </Group>
-            </>
-          ) : null}
-        </>
-      ) : null}
+            ) : (
+              <Text size={type.helper} color={colors.secondary} style={styles.empty}>
+                Nobody has given you a to-do.
+              </Text>
+            )}
+            {given.length ? (
+              <>
+                <SectionLabel>I gave to others</SectionLabel>
+                <Group>
+                  {given.map((t) => (
+                    <ListRow
+                      key={t.id}
+                      left={<Badge icon={ListTodo} tone="purple" />}
+                      title={t.task}
+                      line={`${t.to} · due ${t.due}`}
+                      right={<StatusTag label="On their list" tone="blue" />}
+                    />
+                  ))}
+                </Group>
+              </>
+            ) : null}
+          </>
+        ) : null}
+      </Swap>
 
       <Text size={type.label} color={colors.empty} style={styles.empty}>
         Demo: nothing is really recorded, sent or stored outside this phone.

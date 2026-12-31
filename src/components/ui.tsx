@@ -28,6 +28,7 @@ import {
   ScrollView,
   StyleSheet,
   Text as RNText,
+  useWindowDimensions,
   View,
   type StyleProp,
   type PressableProps,
@@ -999,7 +1000,161 @@ export function Label({
   );
 }
 
+/**
+ * A soft band of light that sweeps from left to right, again and again, over whatever it lies on.
+ * It is what makes a placeholder read as "loading" instead of "empty".
+ */
+export function Wave({ tint = "rgba(255,255,255,0.9)" }: { tint?: string }) {
+  const { width } = useWindowDimensions();
+  const [x] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduceMotion) return;
+    const loop = Animated.loop(
+      Animated.timing(x, {
+        toValue: 1,
+        duration: 1100,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: native,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [x]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.wave,
+        {
+          transform: [
+            { translateX: x.interpolate({ inputRange: [0, 1], outputRange: [-180, width] }) },
+          ],
+        },
+      ]}
+    >
+      <LinearGradient
+        colors={["rgba(255,255,255,0)", tint, "rgba(255,255,255,0)"]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.waveFill}
+      />
+    </Animated.View>
+  );
+}
+
+/** Placeholder cards with the wave running over them, shown for a moment while content changes. */
+export function Skeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <View style={styles.skeleton} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={styles.skeletonCard}>
+          <View style={styles.skeletonDot} />
+          <View style={styles.skeletonLines}>
+            <View style={[styles.skeletonBar, { width: i % 2 ? "52%" : "68%" }]} />
+            <View style={[styles.skeletonBar, styles.skeletonBarSmall, { width: i % 2 ? "78%" : "44%" }]} />
+          </View>
+        </View>
+      ))}
+      <Wave />
+    </View>
+  );
+}
+
+/**
+ * Content that changes when `id` changes, for example the part chosen in a row of tabs. The new
+ * content does not snap in: placeholder cards fade up with a wave of light across them, then melt
+ * away as the real cards rise into place. The first time it is shown nothing is held back.
+ */
+export function Swap({ id, children }: { id: string; children: ReactNode }) {
+  const [phase] = useState(() => new Animated.Value(1));
+  const [busy, setBusy] = useState(false);
+  const [seen, setSeen] = useState(id);
+  if (seen !== id) {
+    setSeen(id);
+    if (!reduceMotion) setBusy(true);
+  }
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (reduceMotion) return;
+    phase.setValue(0);
+    const run = Animated.timing(phase, {
+      toValue: 1,
+      duration: 620,
+      easing: Easing.linear,
+      useNativeDriver: native,
+    });
+    run.start(({ finished }) => {
+      if (finished) setBusy(false);
+    });
+    return () => run.stop();
+  }, [id, phase]);
+
+  return (
+    <View>
+      <Animated.View
+        style={[
+          styles.block,
+          {
+            opacity: phase.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0, 1] }),
+            transform: [
+              {
+                translateY: phase.interpolate({
+                  inputRange: [0, 0.5, 1],
+                  outputRange: [8, 8, 0],
+                  easing: Easing.out(Easing.cubic),
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        {children}
+      </Animated.View>
+      {busy ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.swapOver,
+            {
+              opacity: phase.interpolate({
+                inputRange: [0, 0.14, 0.5, 0.86, 1],
+                outputRange: [0, 1, 1, 0, 0],
+              }),
+            },
+          ]}
+        >
+          <Skeleton />
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
 export const styles = StyleSheet.create({
+  wave: { position: "absolute", top: 0, bottom: 0, left: 0, width: 180 },
+  waveFill: { flex: 1 },
+  skeleton: { gap: space.gap, overflow: "hidden" },
+  skeletonCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 58,
+    paddingHorizontal: space.card,
+    borderRadius: 16,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: "rgba(11,59,60,0.05)",
+  },
+  skeletonDot: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#EDE9E1" },
+  skeletonLines: { flex: 1, gap: 7 },
+  skeletonBar: { height: 10, borderRadius: 5, backgroundColor: "#EDE9E1" },
+  skeletonBarSmall: { height: 8, backgroundColor: "#F3EFE8" },
+  swapOver: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, overflow: "hidden" },
   root: { flex: 1, backgroundColor: colors.header },
   keyboard: { flex: 1 },
   headerTitle: { flex: 1 },

@@ -26,7 +26,7 @@ import { StyleSheet, View } from 'react-native';
 import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { PlanBody } from '@/components/PlanBody';
 import { Tabs } from '@/components/Tabs';
-import { Message, Screen, softWhite, Tap, Text } from '@/components/ui';
+import { Message, Screen, softWhite, Tap, Text, Swap } from '@/components/ui';
 import { Avatar, callNumber, openInMaps, Rise } from '@/components/visit';
 import { carePlans } from '@/data/carePlans';
 import { readsMedical, recordFor, type Person } from '@/data/clients';
@@ -127,240 +127,243 @@ export default function ClientRecordScreen() {
     <Screen back eyebrow="My clients" art="bloom" hero={hero}>
       <Tabs tabs={parts} value={part} onChange={setPart} />
 
-      {part === 'about' ? (
-        <Rise key="about" style={styles.stack}>
-          {next ? (
-            <ListRow
-              left={<Badge icon={ClipboardList} tone="teal" />}
-              title="Next visit"
-              line={`${formatDay(next.day)} · ${next.daily ? 'All day' : formatRange(next)}`}
-              onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: next.id } })}
-            />
-          ) : null}
-
-          <SectionLabel>Profile and contact</SectionLabel>
-          <Group>
-            <ListRow
-              left={<Badge icon={Cake} tone="purple" />}
-              title="Date of birth"
-              line={`${record.born} · ${record.age} years`}
-            />
-            <ListRow left={<Badge icon={Languages} tone="blue" />} title="Language" line={record.language} />
-            <ListRow
-              left={<Badge icon={Phone} tone="teal" />}
-              title="Phone"
-              line={phone ?? record.contactNote ?? 'Not shared with caregivers'}
-              onPress={phone ? () => callNumber(phone) : undefined}
-            />
-            {record.email ? (
-              <ListRow left={<Badge icon={Mail} tone="blue" />} title="Email" line={record.email} />
+      {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
+      <Swap id={part}>
+        {part === 'about' ? (
+          <Rise key="about" style={styles.stack}>
+            {next ? (
+              <ListRow
+                left={<Badge icon={ClipboardList} tone="teal" />}
+                title="Next visit"
+                line={`${formatDay(next.day)} · ${next.daily ? 'All day' : formatRange(next)}`}
+                onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: next.id } })}
+              />
             ) : null}
-          </Group>
-          {phone && record.contactNote ? (
-            <Text size={type.helper} color={colors.secondary}>
-              {record.contactNote}
-            </Text>
-          ) : null}
 
-          <SectionLabel>Service address</SectionLabel>
-          <View style={styles.card}>
-            <View style={styles.line}>
-              <Badge icon={MapPin} tone="green" />
-              <Text weight="medium" size={type.body} color={colors.text} style={{ flex: 1 }}>
-                {address}
+            <SectionLabel>Profile and contact</SectionLabel>
+            <Group>
+              <ListRow
+                left={<Badge icon={Cake} tone="purple" />}
+                title="Date of birth"
+                line={`${record.born} · ${record.age} years`}
+              />
+              <ListRow left={<Badge icon={Languages} tone="blue" />} title="Language" line={record.language} />
+              <ListRow
+                left={<Badge icon={Phone} tone="teal" />}
+                title="Phone"
+                line={phone ?? record.contactNote ?? 'Not shared with caregivers'}
+                onPress={phone ? () => callNumber(phone) : undefined}
+              />
+              {record.email ? (
+                <ListRow left={<Badge icon={Mail} tone="blue" />} title="Email" line={record.email} />
+              ) : null}
+            </Group>
+            {phone && record.contactNote ? (
+              <Text size={type.helper} color={colors.secondary}>
+                {record.contactNote}
               </Text>
+            ) : null}
+
+            <SectionLabel>Service address</SectionLabel>
+            <View style={styles.card}>
+              <View style={styles.line}>
+                <Badge icon={MapPin} tone="green" />
+                <Text weight="medium" size={type.body} color={colors.text} style={{ flex: 1 }}>
+                  {address}
+                </Text>
+              </View>
+              <View style={styles.note}>
+                <DoorOpen size={15} color={colors.tealDark} />
+                <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+                  {record.entry}
+                </Text>
+              </View>
+              <Tap
+                onPress={() => openInMaps(address)}
+                accessibilityLabel="Get directions"
+                style={styles.wide}
+                pressedStyle={{ backgroundColor: '#CDEEE3' }}>
+                <Navigation size={16} color={colors.tealDark} strokeWidth={2.3} />
+                <Text weight="semibold" size={type.body} color={colors.tealDark}>
+                  Get directions
+                </Text>
+              </Tap>
             </View>
-            <View style={styles.note}>
-              <DoorOpen size={15} color={colors.tealDark} />
-              <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-                {record.entry}
-              </Text>
+
+            <SectionLabel>Emergency contacts</SectionLabel>
+            <People list={record.emergency} tone="red" />
+
+            {record.instructions.length ? (
+              <>
+                <SectionLabel>Special instructions</SectionLabel>
+                <View style={styles.card}>
+                  {record.instructions.map((t) => (
+                    <View key={t} style={styles.line}>
+                      <View style={styles.dot} />
+                      <Text size={type.body} color={colors.text} style={{ flex: 1 }}>
+                        {t}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            ) : null}
+          </Rise>
+        ) : null}
+
+        {part === 'plan' ? (
+          <Rise key="plan" style={styles.stack}>
+            <SectionLabel>Authorized services</SectionLabel>
+            <View style={styles.card}>
+              {lines.map((l) => (
+                <View key={l} style={styles.line}>
+                  <Badge icon={FileBadge} tone="teal" />
+                  <View style={{ flex: 1 }}>
+                    <Text weight="semibold" size={type.body} color={colors.text}>
+                      {services[l].short} · {services[l].name}
+                    </Text>
+                    <Text size={type.helper} color={colors.secondary}>
+                      {services[l].groups.map((g) => g.title).join(', ')}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+              <View style={styles.facts}>
+                <Fact
+                  label="Program"
+                  value={
+                    waivers.length
+                      ? waivers.map((w) => (w === 'CFC' ? 'CFC benefit' : `${w} waiver`)).join(', ')
+                      : record.authorization.payer
+                  }
+                />
+                <Fact label="Authorized" value={record.authorization.hours} />
+                <Fact label="From" value={record.authorization.from} />
+                <Fact label="To" value={record.authorization.to} />
+                <Fact label="Authorization" value={record.authorization.number} />
+                <Fact label="Paid by" value={record.authorization.payer} />
+              </View>
             </View>
-            <Tap
-              onPress={() => openInMaps(address)}
-              accessibilityLabel="Get directions"
-              style={styles.wide}
-              pressedStyle={{ backgroundColor: '#CDEEE3' }}>
-              <Navigation size={16} color={colors.tealDark} strokeWidth={2.3} />
-              <Text weight="semibold" size={type.body} color={colors.tealDark}>
-                Get directions
+
+            <SectionLabel>Assigned care plan</SectionLabel>
+            <PlanBody key={name} summary name={name} lines={lines} />
+          </Rise>
+        ) : null}
+
+        {part === 'health' ? (
+          <Rise key="health" style={styles.stack}>
+            <SectionLabel>Precautions</SectionLabel>
+            <View style={[styles.card, { backgroundColor: '#FFF8E6' }]}>
+              {(plan?.precautions ?? ['Nothing listed. Ask the office if you are unsure.']).map((t) => (
+                <View key={t} style={styles.line}>
+                  <TriangleAlert size={15} color={tones.amber.fg} />
+                  <Text weight="medium" size={type.body} color={colors.text} style={{ flex: 1 }}>
+                    {t}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <SectionLabel>Allergies</SectionLabel>
+            <View style={styles.chips}>
+              {record.allergies.map((a) => (
+                <View key={a} style={[styles.chip, a.startsWith('None') ? null : styles.chipRed]}>
+                  <Text weight="medium" size={type.helper} color={a.startsWith('None') ? colors.body : tones.red.fg}>
+                    {a}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Every assigned caregiver sees the medication list: reminding needs it as much as giving. */}
+            <SectionLabel
+              right={
+                <Text weight="semibold" size={type.label} color={colors.secondary}>
+                  {meds.length}
+                </Text>
+              }>
+              Medications
+            </SectionLabel>
+            <View style={styles.may}>
+              <Pill size={16} color={colors.tealDark} style={{ marginTop: 1 }} />
+              <View style={{ flex: 1 }}>
+                <Text weight="semibold" size={type.helper} color={colors.text}>
+                  {may.title}
+                </Text>
+                <Text size={type.helper} color={colors.body}>
+                  {may.line}
+                </Text>
+              </View>
+            </View>
+            {meds.length ? (
+              <Group>
+                {meds.map((m) => (
+                  <ListRow
+                    key={m.name}
+                    left={<Badge icon={Pill} tone={m.times.length ? 'blue' : 'amber'} />}
+                    title={`${m.name} ${m.dose}`}
+                    line={`${m.purpose} · ${m.times.length ? m.times.join(', ') : 'When needed'}`}
+                    label={`${m.name} ${m.dose}, ${m.purpose}. Open details`}
+                    onPress={() => setMed(m)}
+                  />
+                ))}
+              </Group>
+            ) : (
+              <Text size={type.body} color={colors.secondary}>
+                No medications are on the care plan.
               </Text>
-            </Tap>
-          </View>
+            )}
 
-          <SectionLabel>Emergency contacts</SectionLabel>
-          <People list={record.emergency} tone="red" />
-
-          {record.instructions.length ? (
-            <>
-              <SectionLabel>Special instructions</SectionLabel>
+            <SectionLabel>Medical information</SectionLabel>
+            {medical ? (
               <View style={styles.card}>
-                {record.instructions.map((t) => (
-                  <View key={t} style={styles.line}>
+                <Text size={type.label} color={colors.secondary}>
+                  Conditions
+                </Text>
+                {(record.diagnoses.length ? record.diagnoses : ['None on file']).map((d) => (
+                  <View key={d} style={styles.line}>
                     <View style={styles.dot} />
                     <Text size={type.body} color={colors.text} style={{ flex: 1 }}>
-                      {t}
+                      {d}
                     </Text>
                   </View>
                 ))}
               </View>
-            </>
-          ) : null}
-        </Rise>
-      ) : null}
-
-      {part === 'plan' ? (
-        <Rise key="plan" style={styles.stack}>
-          <SectionLabel>Authorized services</SectionLabel>
-          <View style={styles.card}>
-            {lines.map((l) => (
-              <View key={l} style={styles.line}>
-                <Badge icon={FileBadge} tone="teal" />
+            ) : (
+              <View style={styles.locked}>
+                <Lock size={18} color={colors.secondary} />
                 <View style={{ flex: 1 }}>
                   <Text weight="semibold" size={type.body} color={colors.text}>
-                    {services[l].short} · {services[l].name}
+                    Not shown for your role
                   </Text>
                   <Text size={type.helper} color={colors.secondary}>
-                    {services[l].groups.map((g) => g.title).join(', ')}
+                    As a {services[role].name} caregiver you see precautions, allergies and medications. Conditions are
+                    for nurses. Ask the supervising nurse if you need to know more.
                   </Text>
                 </View>
               </View>
-            ))}
-            <View style={styles.facts}>
-              <Fact
-                label="Program"
-                value={
-                  waivers.length
-                    ? waivers.map((w) => (w === 'CFC' ? 'CFC benefit' : `${w} waiver`)).join(', ')
-                    : record.authorization.payer
-                }
-              />
-              <Fact label="Authorized" value={record.authorization.hours} />
-              <Fact label="From" value={record.authorization.from} />
-              <Fact label="To" value={record.authorization.to} />
-              <Fact label="Authorization" value={record.authorization.number} />
-              <Fact label="Paid by" value={record.authorization.payer} />
-            </View>
-          </View>
-
-          <SectionLabel>Assigned care plan</SectionLabel>
-          <PlanBody key={name} summary name={name} lines={lines} />
-        </Rise>
-      ) : null}
-
-      {part === 'health' ? (
-        <Rise key="health" style={styles.stack}>
-          <SectionLabel>Precautions</SectionLabel>
-          <View style={[styles.card, { backgroundColor: '#FFF8E6' }]}>
-            {(plan?.precautions ?? ['Nothing listed. Ask the office if you are unsure.']).map((t) => (
-              <View key={t} style={styles.line}>
-                <TriangleAlert size={15} color={tones.amber.fg} />
-                <Text weight="medium" size={type.body} color={colors.text} style={{ flex: 1 }}>
-                  {t}
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          <SectionLabel>Allergies</SectionLabel>
-          <View style={styles.chips}>
-            {record.allergies.map((a) => (
-              <View key={a} style={[styles.chip, a.startsWith('None') ? null : styles.chipRed]}>
-                <Text weight="medium" size={type.helper} color={a.startsWith('None') ? colors.body : tones.red.fg}>
-                  {a}
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          {/* Every assigned caregiver sees the medication list: reminding needs it as much as giving. */}
-          <SectionLabel
-            right={
-              <Text weight="semibold" size={type.label} color={colors.secondary}>
-                {meds.length}
-              </Text>
-            }>
-            Medications
-          </SectionLabel>
-          <View style={styles.may}>
-            <Pill size={16} color={colors.tealDark} style={{ marginTop: 1 }} />
-            <View style={{ flex: 1 }}>
-              <Text weight="semibold" size={type.helper} color={colors.text}>
-                {may.title}
-              </Text>
-              <Text size={type.helper} color={colors.body}>
-                {may.line}
+            )}
+            <View style={styles.line}>
+              <ShieldAlert size={14} color={colors.secondary} />
+              <Text size={type.label} color={colors.secondary} style={{ flex: 1 }}>
+                Health details are private. Do not share them outside the care team.
               </Text>
             </View>
-          </View>
-          {meds.length ? (
-            <Group>
-              {meds.map((m) => (
-                <ListRow
-                  key={m.name}
-                  left={<Badge icon={Pill} tone={m.times.length ? 'blue' : 'amber'} />}
-                  title={`${m.name} ${m.dose}`}
-                  line={`${m.purpose} · ${m.times.length ? m.times.join(', ') : 'When needed'}`}
-                  label={`${m.name} ${m.dose}, ${m.purpose}. Open details`}
-                  onPress={() => setMed(m)}
-                />
-              ))}
-            </Group>
-          ) : (
-            <Text size={type.body} color={colors.secondary}>
-              No medications are on the care plan.
+          </Rise>
+        ) : null}
+
+        {part === 'team' ? (
+          <Rise key="team" style={styles.stack}>
+            <SectionLabel>Assigned care team</SectionLabel>
+            <People list={record.team} tone="teal" />
+            <SectionLabel>Emergency contacts</SectionLabel>
+            <People list={record.emergency} tone="red" />
+            <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
+              Demo: every person and number here is made up.
             </Text>
-          )}
-
-          <SectionLabel>Medical information</SectionLabel>
-          {medical ? (
-            <View style={styles.card}>
-              <Text size={type.label} color={colors.secondary}>
-                Conditions
-              </Text>
-              {(record.diagnoses.length ? record.diagnoses : ['None on file']).map((d) => (
-                <View key={d} style={styles.line}>
-                  <View style={styles.dot} />
-                  <Text size={type.body} color={colors.text} style={{ flex: 1 }}>
-                    {d}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <View style={styles.locked}>
-              <Lock size={18} color={colors.secondary} />
-              <View style={{ flex: 1 }}>
-                <Text weight="semibold" size={type.body} color={colors.text}>
-                  Not shown for your role
-                </Text>
-                <Text size={type.helper} color={colors.secondary}>
-                  As a {services[role].name} caregiver you see precautions, allergies and medications. Conditions are
-                  for nurses. Ask the supervising nurse if you need to know more.
-                </Text>
-              </View>
-            </View>
-          )}
-          <View style={styles.line}>
-            <ShieldAlert size={14} color={colors.secondary} />
-            <Text size={type.label} color={colors.secondary} style={{ flex: 1 }}>
-              Health details are private. Do not share them outside the care team.
-            </Text>
-          </View>
-        </Rise>
-      ) : null}
-
-      {part === 'team' ? (
-        <Rise key="team" style={styles.stack}>
-          <SectionLabel>Assigned care team</SectionLabel>
-          <People list={record.team} tone="teal" />
-          <SectionLabel>Emergency contacts</SectionLabel>
-          <People list={record.emergency} tone="red" />
-          <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
-            Demo: every person and number here is made up.
-          </Text>
-        </Rise>
-      ) : null}
+          </Rise>
+        ) : null}
+      </Swap>
       <Sheet
         open={!!med}
         onClose={() => setMed(null)}
