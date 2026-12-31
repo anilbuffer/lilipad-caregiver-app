@@ -1,14 +1,15 @@
 import { useRouter } from 'expo-router';
 import { CircleCheck, Hourglass, NotebookPen, Sparkles, Undo2 } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Badge, Group, ListRow, SectionLabel } from '@/components/List';
-import { GlassTile, Message, Screen, Stats, StatusTag, Text } from '@/components/ui';
+import { Empty, Lead } from '@/components/Panels';
+import { GlassTile, Screen, Stats, StatusTag } from '@/components/ui';
 import { Rise } from '@/components/visit';
 import { noteStatusLabel, noteStatusTone, type NoteStatus } from '@/data/assistant';
 import { formatRange, formatShortDay, type Visit } from '@/data/mock';
 import { useStore } from '@/store';
-import { colors, type } from '@/theme';
+import { colors } from '@/theme';
 
 /**
  * Every visit note in one place: the ones still to write, the ones the supervising nurse sent
@@ -70,16 +71,15 @@ export default function Notes() {
 
   return (
     <Screen back eyebrow="Notes assistant" title="Visit notes" art="bloom" hero={hero}>
-      <View style={styles.tip}>
-        <Sparkles size={16} color={colors.tealDark} />
-        <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-          Type or say what happened. The assistant sorts it, tidies the wording and checks what is missing. You read it
-          and send it.
-        </Text>
-      </View>
+      <Lead
+        icon={Sparkles}
+        tone="purple"
+        title="Type it or say it"
+        line="The assistant tidies the wording and shows what is missing. You read it and send it."
+      />
 
       {nothing ? (
-        <Message icon={CircleCheck} tone="green" title="All notes are written" line="Nothing is waiting for you." />
+        <Empty title="All notes are written" line="After a visit, its note shows here until you send it." />
       ) : null}
 
       {returned.length ? (
@@ -118,5 +118,4 @@ export default function Notes() {
 const styles = StyleSheet.create({
   tiles: { marginTop: 14 },
   stack: { gap: 8 },
-  tip: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.tealSoft },
 });

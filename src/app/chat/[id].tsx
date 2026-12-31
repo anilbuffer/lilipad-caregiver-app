@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Bot, ChevronLeft, Phone, SendHorizontal } from 'lucide-react-native';
+import { Bot, Building2, ChevronLeft, Phone, SendHorizontal, Stethoscope, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,8 @@ import { callNumber } from '@/components/visit';
 import { assistantQuestions, chatContacts, type ChatId } from '@/data/chat';
 import { useStore } from '@/store';
 import { colors, fonts, headerGradient, noOutline, type } from '@/theme';
+
+const WHO: Record<ChatId, LucideIcon> = { office: Building2, supervisor: Stethoscope, assistant: Bot };
 
 /**
  * One chat, the way a phone's own messaging app shows it: who it is with at the top, the messages
@@ -22,6 +24,7 @@ export default function Chat() {
   const { chats, sendChat, openChat } = useStore();
   const contact = chatContacts.find((c) => c.id === id) ?? chatContacts[0];
   const chatId = contact.id as ChatId;
+  const Who = WHO[chatId];
   const list = chats[chatId];
   const [text, setText] = useState('');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -45,6 +48,9 @@ export default function Chat() {
         <Tap onPress={back} accessibilityLabel="Back" style={styles.headButton}>
           <ChevronLeft size={26} color={colors.white} strokeWidth={2.4} />
         </Tap>
+        <View style={styles.who}>
+          <Who size={19} color={colors.header} strokeWidth={2.1} />
+        </View>
         <View style={{ flex: 1 }}>
           <Text weight="bold" size={type.cardTitle} color={colors.white} numberOfLines={1}>
             {contact.name}
@@ -60,11 +66,7 @@ export default function Chat() {
             style={[styles.headButton, styles.headCall]}>
             <Phone size={18} color={colors.white} strokeWidth={2.2} />
           </Tap>
-        ) : (
-          <View style={[styles.headButton, styles.headCall]}>
-            <Bot size={19} color={colors.mint} />
-          </View>
-        )}
+        ) : null}
       </LinearGradient>
 
       <ScrollView
@@ -73,7 +75,7 @@ export default function Chat() {
         contentContainerStyle={styles.thread}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
-        <Text size={type.label} color={colors.secondary} style={styles.center}>
+        <Text size={type.label} color={colors.secondary} style={styles.intro}>
           {contact.bot
             ? 'Answers come only from documents your agency approved, and fit your role. Demo: set answers, not a real assistant yet.'
             : 'Demo: nobody is on the other end. A set reply comes back.'}
@@ -138,7 +140,25 @@ export default function Chat() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.page },
-  center: { textAlign: 'center', marginBottom: 6 },
+  intro: {
+    textAlign: 'center',
+    alignSelf: 'center',
+    maxWidth: 320,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(11,59,60,0.05)',
+  },
+  who: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.mint,
+  },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 8 },
   headButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   headCall: { backgroundColor: 'rgba(255,255,255,0.14)' },

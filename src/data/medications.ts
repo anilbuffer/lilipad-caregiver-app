@@ -169,6 +169,21 @@ export const doseLines = (client: string): string[] =>
     .sort((a, b) => minutes(a.time) - minutes(b.time))
     .map((d) => d.line);
 
+/** The day in order: each time something is due, with what is due then. Those taken when needed come last. */
+export function medDay(client: string): { time?: string; part: string; meds: Medication[] }[] {
+  const list = medList(client);
+  const times = [...new Set(list.flatMap((m) => m.times))].sort((a, b) => minutes(a) - minutes(b));
+  const asNeeded = list.filter((m) => !m.times.length);
+  return [
+    ...times.map((time) => ({
+      time,
+      part: minutes(time) < 12 * 60 ? 'Morning' : minutes(time) < 17 * 60 ? 'Afternoon' : 'Evening',
+      meds: list.filter((m) => m.times.includes(time)),
+    })),
+    ...(asNeeded.length ? [{ part: 'Only when needed', meds: asNeeded }] : []),
+  ];
+}
+
 /** "Tablet · by mouth · 8:00 AM and 6:00 PM", or "… · only when needed". */
 export const howTaken = (m: Medication) =>
   `${m.form} · ${m.route.toLowerCase()} · ${m.times.length ? m.times.join(' and ') : 'only when needed'}`;

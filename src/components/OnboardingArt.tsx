@@ -768,6 +768,12 @@ function DayFront() {
           <Stop offset="0" stopColor="#FFE2B0" stopOpacity={0.95} />
           <Stop offset="1" stopColor={colors.mint} stopOpacity={0.15} />
         </LinearGradient>
+        <LinearGradient id="d-melt" x1="0" y1="380" x2="0" y2="466" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={night} stopOpacity={0} />
+          <Stop offset="0.3" stopColor={night} stopOpacity={0.2} />
+          <Stop offset="0.7" stopColor={night} stopOpacity={0.8} />
+          <Stop offset="1" stopColor={night} stopOpacity={1} />
+        </LinearGradient>
       </Defs>
       <Path
         d="M-600 250 Q-160 228 -46 246 Q60 214 160 240 Q260 262 366 230 Q560 214 920 250 V520 H-600 Z"
@@ -825,7 +831,6 @@ function DayFront() {
       {/* Today's visits, one after another */}
       <Pin id="d-p3" x={170} y={246} s={0.42} from="#B4F7E0" to="#0B8F73" />
       <Pin id="d-p2" x={236} y={316} s={0.72} from="#B4F7E0" to="#0B8F73" />
-      <Pin id="d-p1" x={150} y={398} s={1.12} from="#FFD3C2" to={colors.coral} tick />
       {/* Dark grass at your feet frames the view */}
       <Path d="M-600 470 V404 Q-30 374 62 452 L70 470 Z" fill="#041B1C" opacity={0.6} />
       <Path d="M920 470 V398 Q340 380 262 454 L254 470 Z" fill="#041B1C" opacity={0.6} />
@@ -839,6 +844,10 @@ function DayFront() {
           fill="none"
         />
       ))}
+      {/* The road and the grass end at 470. On a tall phone that is above the screen's own fade, so
+          they melt into the page color here, before their cut edge can show. */}
+      <Rect x={-600} y={380} width={1520} height={1200} fill="url(#d-melt)" />
+      <Pin id="d-p1" x={150} y={398} s={1.12} from="#FFD3C2" to={colors.coral} tick />
     </>
   );
 }

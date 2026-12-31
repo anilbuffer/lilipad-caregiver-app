@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   CalendarCheck,
@@ -22,7 +23,18 @@ import { Animated, Platform, StyleSheet, Switch as Toggle, View } from 'react-na
 
 import { CareArt } from '@/components/Art';
 import { SyncTag } from '@/components/Sync';
-import { Button, Card, FadeIn, Message, prefersReducedMotion, Screen, softWhite, Tap, Text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  FadeIn,
+  GoChevrons,
+  Message,
+  prefersReducedMotion,
+  Screen,
+  softWhite,
+  Tap,
+  Text,
+} from '@/components/ui';
 import { VisitTicket } from '@/components/visit';
 import {
   addDays,
@@ -347,12 +359,26 @@ export default function Schedule() {
             <Tap
               onPress={() => router.navigate('/unscheduled')}
               accessibilityLabel={selfDirected ? 'Start a visit now' : 'Start a visit that is not on the schedule'}
-              style={styles.extra}
-              pressedStyle={{ backgroundColor: colors.tealSoft }}>
-              <Plus size={17} color={colors.tealDark} strokeWidth={2.4} />
-              <Text weight="semibold" size={type.helper} color={colors.tealDark}>
-                {selfDirected ? 'Start a visit now' : 'Start a visit that is not on the schedule'}
-              </Text>
+              style={styles.extra}>
+              <LinearGradient
+                colors={['#F3FBF8', '#D2F0E6']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              />
+              <View style={styles.extraIcon}>
+                <Plus size={20} color={colors.white} strokeWidth={2.4} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text weight="bold" size={type.cardTitle} color={colors.text}>
+                  {selfDirected ? 'Start a visit now' : 'Visit not on the schedule?'}
+                </Text>
+                <Text size={type.helper} color={colors.body}>
+                  {selfDirected ? 'Your client decides when you come' : 'Start it here. Your agency is told.'}
+                </Text>
+              </View>
+              <GoChevrons color={colors.tealDark} size={17} />
             </Tap>
           ) : null}
 
@@ -1117,14 +1143,24 @@ const styles = StyleSheet.create({
   extra: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    minHeight: 68,
+    paddingLeft: 13,
+    paddingRight: 16,
+    paddingVertical: 12,
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(14,163,131,0.18)',
+  },
+  extraIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(14,163,131,0.45)',
+    backgroundColor: colors.header,
+    boxShadow: '0 6px 14px rgba(11,59,60,0.24)',
   },
   pay: {
     flexDirection: 'row',

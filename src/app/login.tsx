@@ -51,7 +51,6 @@ export default function Login() {
   if (step === 'code') {
     return (
       <AuthShell
-        light
         onBack={() => {
           setStep('password');
           setCode('');
@@ -64,7 +63,7 @@ export default function Login() {
               label={resent ? 'Ask your agency to reset your authenticator' : 'Lost your phone or the app?'}
               onPress={() => setResent(true)}
             />
-            <Text size={type.helper} color={colors.secondary} style={styles.demo}>
+            <Text size={type.helper} color={colors.body} style={styles.demo}>
               Demo: no authenticator is linked. Any 6 digits work.
             </Text>
           </View>
@@ -93,7 +92,6 @@ export default function Login() {
 
   return (
     <AuthShell
-      light
       onBack={() => router.replace('/language')}
       backLabel="Back to language"
       below={
@@ -106,7 +104,7 @@ export default function Login() {
               router.push('/role');
             }}
           />
-          <Text size={type.helper} color={colors.secondary} style={styles.demo}>
+          <Text size={type.helper} color={colors.body} style={styles.demo}>
             Demo sign-in. No real account is used.
           </Text>
         </View>

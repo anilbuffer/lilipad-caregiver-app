@@ -1,6 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowRight, Eye, EyeOff, MapPin, ShieldCheck, type LucideIcon } from 'lucide-react-native';
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  HeartHandshake,
+  MapPin,
+  Navigation,
+  ShieldCheck,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -11,6 +20,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -18,14 +28,27 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HillsArt, RoadArt } from '@/components/LightArt';
 import { LogoMark } from '@/components/Logo';
-import { lightSky, RoadArt } from '@/components/LightArt';
-import { HeroArt } from '@/components/OnboardingArt';
+import { PrismSurface } from '@/components/PrismArt';
+import { SceneLayer, type Curve, type SceneTag } from '@/components/SceneLayer';
 import { FadeIn, GoChevrons, Label, prefersReducedMotion, SlideIn, Tap, Text } from '@/components/ui';
-import { colors, fonts, headerGradient, shadow, tones, type, noOutline } from '@/theme';
+import { colors, fonts, shadow, tones, type, noOutline } from '@/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const native = Platform.OS !== 'web';
+/** The fill of the main button: the app's dark teal with the same soft mint light as its other main buttons. */
+const PRIMARY = ['#21665B', colors.header] as const;
+
+// The road on the sign-in picture, the same curves it is drawn with, and what stands at each end.
+const road: Curve[] = [
+  [[70, 262], [120, 286], [170, 232], [214, 256]], // prettier-ignore
+  [[214, 256], [240, 270], [262, 262], [280, 250]], // prettier-ignore
+];
+const roadTags: SceneTag[] = [
+  { icon: Navigation, label: 'On my way', at: [70, 180] },
+  { icon: HeartHandshake, label: 'Care at home', at: [262, 156], roomy: true },
+];
 
 /** The logo badge. It drifts gently up and down, and wobbles when it is tapped. */
 function FloatingBadge({ size, mark }: { size: number; mark: number }) {
@@ -211,30 +234,10 @@ export function EyeToggle({ shown, onToggle }: { shown: boolean; onToggle: () =>
   );
 }
 
-/** A surface that springs up into place once, with a little overshoot. */
-function SpringUp({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const [up] = useState(() => new Animated.Value(prefersReducedMotion() ? 1 : 0));
-  useEffect(() => {
-    Animated.spring(up, { toValue: 1, delay: 80, friction: 7, tension: 60, useNativeDriver: native }).start();
-  }, [up]);
-  return (
-    <Animated.View
-      style={[
-        style,
-        {
-          opacity: up.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
-          transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [46, 0] }) }],
-        },
-      ]}>
-      {children}
-    </Animated.View>
-  );
-}
-
 /**
- * The frame shared by every screen before the caregiver is signed in: a short dark teal picture
- * with the logo, and one white sheet that rises over it and holds the form, edge to edge. The two
- * trust lines sit quietly at the bottom.
+ * The frame shared by every screen before the caregiver is signed in: a bright picture on top and
+ * the form under it, both straight on one prism surface, with no card or edge between them. The
+ * two trust lines sit quietly at the bottom.
  * `small` gives a shorter picture, for screens with a longer form.
  */
 export function AuthShell({
@@ -242,109 +245,91 @@ export function AuthShell({
   backLabel = 'Back',
   small,
   hero,
-  light,
+  tags = roadTags,
   below,
   children,
 }: {
   onBack?: () => void;
   backLabel?: string;
   small?: boolean;
-  /** No longer drawn; kept so screens that pass it need not change. */
-  stacked?: boolean;
-  /** A bright morning picture and a floating white form, in place of the dark picture. For sign-in. */
-  light?: boolean;
-  /** A picture for the dark area, in place of the logo and name. */
+  /** A picture of the screen's own, in place of the logo and the road. */
   hero?: ReactNode;
-  /** Shown under the white card. */
+  /** The glass tags over the road. */
+  tags?: SceneTag[];
+  /** Shown under the form. */
   below?: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const badge = small ? 56 : 68;
-  const nameSize = small ? 20 : 22;
+  const { height } = useWindowDimensions();
 
+  const trust = (
+    <View style={styles.trust}>
+      {[
+        { icon: ShieldCheck, label: 'HIPAA compliant' },
+        { icon: MapPin, label: 'EVV verified' },
+      ].map(({ icon: Icon, label }, i) => (
+        <FadeIn key={label} delay={340 + i * 90} style={styles.trustItem}>
+          <Icon size={13} color={colors.body} />
+          <Text weight="medium" size={type.label} color={colors.body}>
+            {label}
+          </Text>
+        </FadeIn>
+      ))}
+    </View>
+  );
+
+  // The picture gives way on a short phone, so the button stays in view.
+  const top = Math.round(
+    small ? Math.min(236, Math.max(184, height * 0.27)) : Math.min(330, Math.max(224, height * 0.36)),
+  );
   return (
-    <SlideIn style={[styles.root, light && styles.rootLight]}>
-      <StatusBar style={light ? 'dark' : 'light'} />
+    <SlideIn style={styles.root}>
+      <StatusBar style="dark" />
+      <PrismSurface formTop={insets.top + 8 + top} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
-          contentContainerStyle={{ flexGrow: 1 }}
+          contentContainerStyle={[styles.split, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}
           keyboardShouldPersistTaps="handled"
           bounces={false}
           showsVerticalScrollIndicator={false}>
-          <LinearGradient
-            {...(light ? { colors: lightSky } : headerGradient)}
-            style={[
-              styles.hero,
-              light && styles.heroLight,
-              { paddingTop: insets.top + (light ? 14 : 0), height: (small ? 208 : light ? 300 : 256) + insets.top },
-            ]}>
-            <View style={[styles.art, { top: light ? 0 : insets.top }]}>{light ? <RoadArt /> : <HeroArt />}</View>
-            {onBack ? (
-              <Tap
-                onPress={onBack}
-                accessibilityLabel={backLabel}
-                hitSlop={12}
-                style={[styles.back, { top: insets.top + 10 }]}>
-                <GoChevrons back color={light ? colors.header : colors.white} size={20} />
-              </Tap>
-            ) : null}
+          <View style={[styles.scene, { height: top }]}>
             {hero ?? (
               <>
-                <FloatingBadge size={badge} mark={small ? 36 : 44} />
-                <Text
-                  weight="bold"
-                  size={nameSize}
-                  color={light ? colors.header : colors.white}
-                  style={styles.name}
-                  accessibilityRole="header">
+                <View style={styles.sceneArt} pointerEvents="none">
+                  <SceneLayer route={road} tags={tags}>
+                    <RoadArt />
+                  </SceneLayer>
+                </View>
+                <FloatingBadge size={56} mark={37} />
+                <Text weight="bold" size={20} color={colors.header} style={styles.name} accessibilityRole="header">
                   LiliPad{' '}
-                  <Text weight="bold" size={nameSize} color={light ? colors.teal : colors.mint}>
+                  <Text weight="bold" size={20} color={colors.tealDark}>
                     OS
                   </Text>
                 </Text>
-                <Text
-                  weight="semibold"
-                  size={type.label}
-                  color={light ? colors.tealDark : 'rgba(255,255,255,0.72)'}
-                  style={styles.product}>
+                <Text weight="semibold" size={type.label} color={colors.tealDark} style={styles.product}>
                   Caregiver app
                 </Text>
               </>
             )}
-          </LinearGradient>
+            {onBack ? (
+              <Tap onPress={onBack} accessibilityLabel={backLabel} hitSlop={12} style={styles.back}>
+                <GoChevrons back color={colors.header} size={20} />
+              </Tap>
+            ) : null}
+          </View>
 
-          <View style={[styles.page, light && styles.pageLight, { paddingBottom: insets.bottom + 20 }]}>
-            <View style={styles.column}>
-              {light ? (
-                <SpringUp style={styles.cardLight}>{children}</SpringUp>
-              ) : (
-                <FadeIn delay={60} style={styles.card}>
-                  {children}
-                </FadeIn>
-              )}
-
-              {below ? (
-                <FadeIn delay={220} style={styles.below}>
-                  {below}
-                </FadeIn>
-              ) : null}
-
-              <View style={styles.trust}>
-                <FadeIn delay={340} style={styles.trustItem}>
-                  <ShieldCheck size={13} color={colors.secondary} />
-                  <Text weight="medium" size={type.label} color={colors.secondary}>
-                    HIPAA compliant
-                  </Text>
-                </FadeIn>
-                <FadeIn delay={430} style={styles.trustItem}>
-                  <MapPin size={13} color={colors.secondary} />
-                  <Text weight="medium" size={type.label} color={colors.secondary}>
-                    EVV verified
-                  </Text>
-                </FadeIn>
-              </View>
-            </View>
+          <View style={styles.column}>
+            <FadeIn delay={80} style={styles.form}>
+              {children}
+            </FadeIn>
+            {below ? (
+              <FadeIn delay={220} style={styles.below}>
+                {below}
+              </FadeIn>
+            ) : null}
+            {trust}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -365,7 +350,7 @@ export function AuthTitle({ eyebrow, title, line }: { eyebrow?: string; title: s
         {title}
       </Text>
       {line ? (
-        <Text size={type.body} color={colors.secondary} style={styles.titleLine}>
+        <Text size={type.body} color={colors.body} style={styles.titleLine}>
           {line}
         </Text>
       ) : null}
@@ -374,17 +359,15 @@ export function AuthTitle({ eyebrow, title, line }: { eyebrow?: string; title: s
 }
 
 /**
- * The picture in the dark area of a screen: a round badge with an icon that drops in and sends out
- * slow rings, with two small glass tags floating beside it. `small` fits the shorter dark area.
+ * The picture of a set-up step: a round badge with an icon that drops in over the hills and sends
+ * out slow rings, with two small glass tags floating beside it.
  */
 export function HeroPicture({
   icon: Icon,
   tags,
-  small,
 }: {
   icon: LucideIcon;
   tags: [{ icon?: LucideIcon; label: string }, { icon?: LucideIcon; label: string }];
-  small?: boolean;
 }) {
   const [rings] = useState(() => [0, 1, 2].map(() => new Animated.Value(0)));
   const [drop] = useState(() => new Animated.Value(0));
@@ -421,21 +404,21 @@ export function HeroPicture({
     };
   }, [rings, drop, float]);
 
-  const badge = small ? 84 : 108;
-  const ring = small ? 150 : 190;
   const drifts = [
     float.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }),
     float.interpolate({ inputRange: [0, 1], outputRange: [0, 7] }),
   ];
 
   return (
-    <View style={[styles.picture, { height: small ? 164 : 220 }]} accessible={false}>
+    <View style={styles.picture} accessible={false}>
+      <View style={styles.sceneArt} pointerEvents="none">
+        <HillsArt />
+      </View>
       {rings.map((value, i) => (
         <Animated.View
           key={i}
           style={[
             styles.pictureRing,
-            { width: ring, height: ring, borderRadius: ring / 2 },
             {
               opacity: value.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.5, 0] }),
               transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1.55] }) }],
@@ -449,11 +432,15 @@ export function HeroPicture({
           key={tag.label}
           style={[
             styles.pictureTag,
-            i === 0 ? { left: 0, top: small ? 10 : 22 } : { right: 0, bottom: small ? 12 : 26 },
+            i === 0 ? { right: '50%', marginRight: 36, top: 50 } : { left: '50%', marginLeft: 30, bottom: 62 },
             { transform: [{ translateY: drifts[i] }] },
           ]}>
-          {tag.icon ? <tag.icon size={14} color={colors.mint} /> : <View style={styles.pictureDot} />}
-          <Text weight="semibold" size={type.label} color={colors.white}>
+          {tag.icon ? (
+            <tag.icon size={13} color={colors.tealDark} strokeWidth={2.4} />
+          ) : (
+            <View style={styles.pictureDot} />
+          )}
+          <Text weight="semibold" size={type.label} color={colors.header} numberOfLines={1}>
             {tag.label}
           </Text>
         </Animated.View>
@@ -462,13 +449,12 @@ export function HeroPicture({
       <Animated.View
         style={[
           styles.pictureBadge,
-          { width: badge, height: badge, borderRadius: badge / 2 },
           {
             opacity: drop.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
             transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [-34, 0] }) }],
           },
         ]}>
-        <Icon size={small ? 36 : 46} color={colors.tealDark} />
+        <Icon size={36} color={colors.tealDark} />
       </Animated.View>
     </View>
   );
@@ -485,7 +471,7 @@ export function InfoPanel({ icon: Icon, title, line }: { icon: LucideIcon; title
         <Text weight="bold" size={12} color={colors.text}>
           {title}
         </Text>
-        <Text size={type.helper} color={colors.secondary} style={{ marginTop: 2, lineHeight: 19 }}>
+        <Text size={type.helper} color={colors.body} style={{ marginTop: 2, lineHeight: 19 }}>
           {line}
         </Text>
       </View>
@@ -800,7 +786,13 @@ function PillButton({ label, onPress, icon: Icon, mark, disabled, style, dark }:
         },
       ]}>
       {dark ? (
-        <View style={[styles.pillFill, styles.pillFillEven, { backgroundColor: colors.header }]}>{inside}</View>
+        <LinearGradient
+          colors={PRIMARY}
+          start={{ x: 0.1, y: 0 }}
+          end={{ x: 0.7, y: 1 }}
+          style={[styles.pillFill, styles.pillFillEven]}>
+          {inside}
+        </LinearGradient>
       ) : (
         <View style={[styles.pillFill, styles.pillFillLight, mark ? styles.pillFillEven : null]}>{inside}</View>
       )}
@@ -842,13 +834,11 @@ export function Note({ tone = 'teal', children }: { tone?: 'teal' | 'amber' | 'g
 }
 
 const styles = StyleSheet.create({
-  // Dark behind everything, so the status bar area matches the picture.
-  root: { flex: 1, backgroundColor: colors.header },
-  hero: { alignItems: 'center', justifyContent: 'center', paddingBottom: 30, overflow: 'hidden' },
-  art: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  root: { flex: 1, backgroundColor: '#F4FBF7' },
   back: {
     position: 'absolute',
-    left: 20,
+    left: 0,
+    top: 2,
     width: 48,
     height: 44,
     alignItems: 'flex-start',
@@ -864,34 +854,16 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(94,224,181,0.55)',
     boxShadow: shadow.dark,
   },
-  name: { marginTop: 12, letterSpacing: -0.6 },
+  name: { marginTop: 8, letterSpacing: -0.6 },
   product: { marginTop: 4, textTransform: 'uppercase', letterSpacing: 1.8 },
-  // One white sheet with a round top that rises over the picture and runs to the bottom.
-  page: {
-    flexGrow: 1,
-    marginTop: -28,
-    paddingHorizontal: 24,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: colors.white,
-  },
   // Keeps the form phone-sized on a tablet or in a browser.
   column: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  // The bright version: a pale page, the logo high in the sky, and the form on a white surface
-  // that floats over the foot of the picture.
-  rootLight: { backgroundColor: '#F4FBF7' },
-  heroLight: { justifyContent: 'flex-start', paddingBottom: 0 },
-  pageLight: { marginTop: -58, paddingHorizontal: 16, backgroundColor: 'transparent' },
-  cardLight: {
-    padding: 22,
-    paddingTop: 24,
-    borderRadius: 28,
-    backgroundColor: colors.white,
-    boxShadow: '0 2px 4px rgba(11,59,60,0.04), 0 24px 48px -20px rgba(11,59,60,0.28)',
-  },
-  // The form sits straight on the sheet: no box, edge or shadow of its own.
-  card: { paddingTop: 30 },
-  below: { marginTop: 26 },
+  split: { flexGrow: 1, paddingHorizontal: 24 },
+  scene: { alignItems: 'center' },
+  // Out to the edges of the screen, past the padding of the form.
+  sceneArt: { position: 'absolute', top: 0, bottom: 0, left: -24, right: -24 },
+  form: { paddingTop: 18 },
+  below: { marginTop: 20 },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -899,7 +871,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     marginBottom: 8,
   },
-  // A flat tinted box with no edge until it is in use.
+  // See-through white with a fine edge, so the facets carry on behind the box.
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -907,9 +879,9 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingLeft: 14,
     paddingRight: 14,
-    backgroundColor: '#F3F6F5',
+    backgroundColor: 'rgba(255,255,255,0.72)',
     borderWidth: 1.5,
-    borderColor: 'transparent',
+    borderColor: 'rgba(11,127,103,0.16)',
     borderRadius: 14,
   },
   // The icon alone, with no chip behind it. It turns the brighter teal while typing.
@@ -961,14 +933,20 @@ const styles = StyleSheet.create({
   eyebrow: { textTransform: 'uppercase', letterSpacing: 1.4, marginBottom: 8 },
   title: { letterSpacing: -0.7 },
   titleLine: { marginTop: 6, lineHeight: 20 },
-  picture: { width: 300, alignItems: 'center', justifyContent: 'center' },
+  picture: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   pictureRing: {
     position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
     borderWidth: 1.5,
-    borderColor: colors.mint,
-    backgroundColor: 'rgba(94,224,181,0.10)',
+    borderColor: colors.teal,
+    backgroundColor: 'rgba(14,163,131,0.10)',
   },
   pictureBadge: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     backgroundColor: colors.white,
     borderWidth: 3,
     borderColor: 'rgba(94,224,181,0.6)',
@@ -981,14 +959,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.86)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.24)',
+    borderColor: colors.white,
+    boxShadow: '0 10px 22px -8px rgba(11,59,60,0.32)',
   },
-  pictureDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.mint },
+  pictureDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.teal },
   info: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -996,9 +975,9 @@ const styles = StyleSheet.create({
     marginTop: 18,
     padding: 16,
     borderRadius: 20,
-    backgroundColor: colors.fill,
+    backgroundColor: 'rgba(255,255,255,0.72)',
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(11,127,103,0.14)',
   },
   infoIcon: {
     width: 44,
@@ -1015,9 +994,9 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#F3F6F5',
+    backgroundColor: 'rgba(255,255,255,0.72)',
     borderWidth: 1.5,
-    borderColor: 'transparent',
+    borderColor: 'rgba(11,127,103,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },

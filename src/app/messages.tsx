@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   BellRing,
@@ -9,23 +10,25 @@ import {
   MessageSquareWarning,
   FileClock,
   Siren,
-  MessageSquareText,
   Phone,
+  Smartphone,
+  MessageSquareText,
   Stethoscope,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { Button, GlassTile, Screen, Stats, StatusTag, Tap, Text } from '@/components/ui';
+import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Lead, Points, SwitchRow } from '@/components/Panels';
+import { Button, Screen, StatusTag, Tap, Text } from '@/components/ui';
 import { callNumber } from '@/components/visit';
 import { chatContacts, criticalAlerts, emergencyContacts, type ChatId } from '@/data/chat';
 import { announcementsFor, type Announcement } from '@/data/messages';
 import { notifyTopics } from '@/data/work';
 import { incidentStatusLabel, incidentStatusTone } from '@/data/incident';
 import { useStore } from '@/store';
-import { colors, tones, type } from '@/theme';
+import { colors, type } from '@/theme';
 
 const CHAT_ICON: Record<ChatId, LucideIcon> = { office: Building2, supervisor: Stethoscope, assistant: Bot };
 
@@ -54,79 +57,89 @@ export default function Communication() {
   } = useStore();
   const [panel, setPanel] = useState<'emergency' | 'alerts' | null>(null);
   const [news, setNews] = useState<Announcement | null>(null);
-  const ways = [notify.push ? 'Push' : null, notify.sms ? 'Text' : null].filter(Boolean).join(' and ');
-
-  const hero = (
-    <Stats style={styles.tiles}>
-      <GlassTile
-        label="Unread"
-        value={String(unreadChats.length)}
-        line="Chats"
-        icon={MessageSquareText}
-        color={unreadChats.length ? '#FFD9A0' : colors.mint}
-      />
-      <GlassTile label="Issues" value={String(issues.length)} line="Reported" icon={MessageSquareWarning} />
-      <GlassTile label="Changes" value={String(changeRequests.length)} line="Asked for" icon={CalendarSync} />
-    </Stats>
-  );
+  const ways = [notify.push ? 'Push' : null, notify.sms ? (notify.push ? 'text' : 'Text') : null].filter(Boolean).join(' and ');
 
   return (
-    <Screen back eyebrow="Stay in touch" title="Communication" art="bloom" hero={hero}>
+    <Screen
+      back
+      eyebrow="Stay in touch"
+      title="Communication"
+      intro="Chats, news and requests to your agency."
+      art="bloom">
       {/* In an emergency the phone comes first, so it sits above everything else. */}
       <Tap
         onPress={() => setPanel('emergency')}
         accessibilityLabel="Emergency contacts"
         style={styles.urgent}
         pressedStyle={{ opacity: 0.9 }}>
-        <Siren size={20} color={tones.red.fg} strokeWidth={2.2} />
+        <LinearGradient
+          colors={['#E5484D', '#B91C1C']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        {/* In its own box, so it is drawn over the red and not under it. */}
+        <View>
+          <Siren size={24} color={colors.white} strokeWidth={2} />
+        </View>
         <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="bold" size={type.body} color={tones.red.fg}>
+          <Text weight="bold" size={type.cardTitle} color={colors.white}>
             Emergency contacts
           </Text>
-          <Text size={type.helper} color={colors.body}>
+          <Text size={type.helper} color="rgba(255,255,255,0.9)">
             911, the on-call nurse, your supervisor
           </Text>
         </View>
-        <Phone size={18} color={tones.red.fg} />
+        <View style={styles.urgentCall}>
+          <Phone size={17} color="#B91C1C" strokeWidth={2.4} />
+        </View>
       </Tap>
 
       <SectionLabel>Chats</SectionLabel>
-      {chatContacts.map((c) => {
-        const list = chats[c.id];
-        const last = list[list.length - 1];
-        const unread = unreadChats.includes(c.id);
-        return (
-          <Tap
-            key={c.id}
-            onPress={() => router.navigate({ pathname: '/chat/[id]', params: { id: c.id } })}
-            accessibilityLabel={`${c.name}, ${c.role}${unread ? ', new message' : ''}`}
-            style={styles.chat}
-            pressedStyle={{ backgroundColor: colors.tealRow }}>
-            <Badge
-              icon={CHAT_ICON[c.id]}
-              tone={c.bot ? 'purple' : c.id === 'supervisor' ? 'blue' : 'teal'}
-              dot={unread}
-            />
-            <View style={{ flex: 1, gap: 2 }}>
-              <View style={styles.chatTop}>
-                <Text weight="bold" size={type.body} color={colors.text} style={{ flex: 1 }} numberOfLines={1}>
-                  {c.name}
-                </Text>
-                <Text size={type.label} color={colors.secondary}>
-                  {last?.at}
+      <Group>
+        {chatContacts.map((c) => {
+          const list = chats[c.id];
+          const last = list[list.length - 1];
+          const unread = unreadChats.includes(c.id);
+          return (
+            <Tap
+              key={c.id}
+              onPress={() => router.navigate({ pathname: '/chat/[id]', params: { id: c.id } })}
+              accessibilityLabel={`${c.name}, ${c.role}${unread ? ', new message' : ''}`}
+              style={styles.chat}
+              pressedStyle={{ backgroundColor: colors.tealRow }}>
+              <Badge
+                icon={CHAT_ICON[c.id]}
+                tone={c.bot ? 'purple' : c.id === 'supervisor' ? 'blue' : 'teal'}
+                dot={unread}
+              />
+              <View style={{ flex: 1, gap: 2 }}>
+                <View style={styles.chatTop}>
+                  <Text
+                    weight={unread ? 'bold' : 'medium'}
+                    size={type.cardTitle}
+                    color={colors.text}
+                    style={{ flex: 1 }}
+                    numberOfLines={1}>
+                    {c.name}
+                  </Text>
+                  <Text size={type.label} color={colors.secondary}>
+                    {last?.at}
+                  </Text>
+                </View>
+                <Text
+                  weight={unread ? 'semibold' : 'regular'}
+                  size={type.helper}
+                  color={unread ? colors.text : colors.secondary}
+                  numberOfLines={1}>
+                  {last ? `${last.mine ? 'You: ' : ''}${last.text}` : c.role}
                 </Text>
               </View>
-              <Text
-                weight={unread ? 'semibold' : 'regular'}
-                size={type.helper}
-                color={unread ? colors.text : colors.secondary}
-                numberOfLines={1}>
-                {last ? `${last.mine ? 'You: ' : ''}${last.text}` : c.role}
-              </Text>
-            </View>
-          </Tap>
-        );
-      })}
+            </Tap>
+          );
+        })}
+      </Group>
 
       <SectionLabel>Company announcements</SectionLabel>
       <Group>
@@ -187,8 +200,8 @@ export default function Communication() {
           onPress={() => router.navigate('/alerts')}
         />
         <ListRow
-          left={<Badge icon={BellRing} tone="red" />}
-          title="Push and text message settings"
+          left={<Badge icon={Smartphone} tone="red" />}
+          title="How alerts reach me"
           line={ways ? `${ways}, as well as in the app` : 'In the app only'}
           onPress={() => setPanel('alerts')}
         />
@@ -205,27 +218,55 @@ export default function Communication() {
         line="If someone is in danger, call 911 first"
         icon={Siren}
         tone="red">
-        {emergencyContacts.map((e) => (
-          <Tap
-            key={e.name}
-            onPress={() => callNumber(e.phone)}
-            accessibilityLabel={`Call ${e.name}, ${e.phone}`}
-            style={[styles.call, e.urgent && styles.callUrgent]}
-            pressedStyle={{ opacity: 0.85 }}>
-            <View style={{ flex: 1, gap: 1 }}>
-              <Text weight="bold" size={type.body} color={e.urgent ? colors.white : colors.text}>
-                {e.name}
-              </Text>
-              <Text size={type.helper} color={e.urgent ? 'rgba(255,255,255,0.85)' : colors.secondary}>
-                {e.line}
-                {e.urgent ? '' : ` · ${e.phone}`}
-              </Text>
-            </View>
-            <View style={[styles.callIcon, e.urgent && { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
-              <Phone size={17} color={e.urgent ? colors.white : colors.tealDark} strokeWidth={2.3} />
-            </View>
-          </Tap>
-        ))}
+        {emergencyContacts
+          .filter((e) => e.urgent)
+          .map((e) => (
+            <Tap
+              key={e.name}
+              onPress={() => callNumber(e.phone)}
+              accessibilityLabel={`Call ${e.name}, ${e.phone}`}
+              style={styles.big}
+              pressedStyle={{ opacity: 0.9 }}>
+              <LinearGradient
+                colors={['#E5484D', '#B91C1C']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text weight="bold" size={20} color={colors.white} style={{ letterSpacing: -0.4 }}>
+                  {e.name}
+                </Text>
+                <Text size={type.body} color="rgba(255,255,255,0.92)">
+                  {e.line}
+                </Text>
+              </View>
+              <View style={styles.bigCall}>
+                <Phone size={22} color="#B91C1C" strokeWidth={2.4} />
+              </View>
+            </Tap>
+          ))}
+        <SectionLabel>Then tell your agency</SectionLabel>
+        <Group>
+          {emergencyContacts
+            .filter((e) => !e.urgent)
+            .map((e) => (
+              <ListRow
+                key={e.name}
+                left={
+                  <Badge
+                    icon={Phone}
+                    tone={e.name === 'Office' ? 'teal' : 'blue'}
+                  />
+                }
+                title={e.name}
+                line={`${e.line}\n${e.phone}`}
+                label={`Call ${e.name}, ${e.phone}`}
+                onPress={() => callNumber(e.phone)}
+              />
+            ))}
+        </Group>
         <Text size={type.label} color={colors.empty} style={styles.center}>
           Demo: the numbers are made up, except 911.
         </Text>
@@ -234,54 +275,50 @@ export default function Communication() {
       <Sheet
         open={panel === 'alerts'}
         onClose={() => setPanel(null)}
-        title="Notifications"
-        line="How they reach you, and which ones"
+        title="How alerts reach me"
+        line="And which ones you get"
         icon={BellRing}
         tone="red">
-        <View style={styles.card}>
-          <Toggle
+        <Lead
+          icon={BellRing}
+          tone={ways ? 'teal' : 'amber'}
+          title={ways ? `${ways}, and in the app` : 'In the app only'}
+          line={
+            ways
+              ? 'Urgent updates find you even when the app is closed.'
+              : 'Turn one on, or you may miss an urgent change.'
+          }
+        />
+        <Group>
+          <SwitchRow
+            left={<Badge icon={Smartphone} tone="teal" />}
             title="Push notifications"
             line="A banner on this phone"
             on={notify.push}
             onChange={(push) => setNotify({ ...notify, push })}
           />
-          <View style={styles.rule} />
-          <Toggle
+          <SwitchRow
+            left={<Badge icon={MessageSquareText} tone="blue" />}
             title="Text message (SMS)"
-            line="For critical updates, to your mobile number"
+            line="To your mobile number"
             on={notify.sms}
             onChange={(sms) => setNotify({ ...notify, sms })}
           />
-        </View>
-        <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-          What counts as critical
-        </Text>
-        <View style={styles.card}>
-          {criticalAlerts.map((a) => (
-            <View key={a} style={styles.point}>
-              <View style={styles.pointDot} />
-              <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-                {a}
-              </Text>
-            </View>
+        </Group>
+        <SectionLabel>What counts as urgent</SectionLabel>
+        <Points icon={Check} items={criticalAlerts} />
+        <SectionLabel>What I am told about</SectionLabel>
+        <Group>
+          {notifyTopics.map((t) => (
+            <SwitchRow
+              key={t.key}
+              title={t.title}
+              line={t.line}
+              on={!mutedTopics.includes(t.key)}
+              onChange={() => toggleTopic(t.key)}
+            />
           ))}
-        </View>
-        <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-          What I am told about
-        </Text>
-        <View style={styles.card}>
-          {notifyTopics.map((t, i) => (
-            <View key={t.key}>
-              {i > 0 ? <View style={styles.rule} /> : null}
-              <Toggle
-                title={t.title}
-                line={t.line}
-                on={!mutedTopics.includes(t.key)}
-                onChange={() => toggleTopic(t.key)}
-              />
-            </View>
-          ))}
-        </View>
+        </Group>
         <Text size={type.label} color={colors.empty} style={styles.center}>
           Demo: your choices are kept, but no push notification or text message is sent yet.
         </Text>
@@ -290,118 +327,74 @@ export default function Communication() {
       <Sheet
         open={!!news}
         onClose={() => setNews(null)}
-        title={news?.title ?? ''}
+        title="Announcement"
         line={news ? `${news.from} · ${news.when}` : undefined}
         icon={Megaphone}
         tone="purple">
-        <Text size={type.body} color={colors.text} style={{ lineHeight: 19 }}>
-          {news?.body}
-        </Text>
-        <Text size={type.label} color={colors.secondary}>
-          Sent to: {news?.audience}
-        </Text>
-        {news?.ack && !acknowledged.includes(news.id) ? (
-          <Button label="I have read this" icon={Check} onPress={() => acknowledge(news.id)} />
-        ) : null}
-        {news?.ack && acknowledged.includes(news.id) ? (
-          <Text weight="semibold" size={type.helper} color={colors.tealDark}>
-            Acknowledged. Your office can see that you have read it.
-          </Text>
+        {news ? (
+          <>
+            <Lead icon={Megaphone} tone="purple" title={news.title} line={news.body} />
+            <Text size={type.helper} color={colors.secondary} style={styles.center}>
+              Sent to {news.audience}
+            </Text>
+            {news.ack && !acknowledged.includes(news.id) ? (
+              <Button label="I have read this" icon={Check} onPress={() => acknowledge(news.id)} />
+            ) : null}
+            {news.ack && acknowledged.includes(news.id) ? (
+              <Lead icon={Check} tone="green" title="Thank you" line="Your office can see that you have read it." />
+            ) : null}
+          </>
         ) : null}
       </Sheet>
     </Screen>
   );
 }
 
-function Toggle({
-  title,
-  line,
-  on,
-  onChange,
-}: {
-  title: string;
-  line: string;
-  on: boolean;
-  onChange: (next: boolean) => void;
-}) {
-  return (
-    <View style={styles.toggle}>
-      <View style={{ flex: 1, gap: 1 }}>
-        <Text weight="semibold" size={type.body} color={colors.text}>
-          {title}
-        </Text>
-        <Text size={type.helper} color={colors.secondary}>
-          {line}
-        </Text>
-      </View>
-      <Switch
-        value={on}
-        onValueChange={onChange}
-        accessibilityLabel={title}
-        trackColor={{ false: colors.empty, true: colors.teal }}
-        thumbColor={colors.white}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   center: { textAlign: 'center' },
-  caps: { textTransform: 'uppercase', letterSpacing: 1.1 },
-  tiles: { marginTop: 14 },
   urgent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 13,
-    borderRadius: 18,
-    backgroundColor: tones.red.bg,
-    borderWidth: 1,
-    borderColor: 'rgba(239,68,68,0.4)',
+    gap: 12,
+    padding: 14,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: '#C62A2F',
+    boxShadow: '0 10px 22px -10px rgba(185,28,28,0.55)',
+  },
+  urgentCall: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  big: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 18,
+    borderRadius: 24,
+    overflow: 'hidden',
+    backgroundColor: '#C62A2F',
+    boxShadow: '0 12px 26px -10px rgba(185,28,28,0.55)',
+  },
+  bigCall: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
   },
   chat: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 10,
-    borderRadius: 20,
+    gap: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
   },
   chatTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  call: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 52,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 18,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  callUrgent: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
-  callIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.tealSoft,
-  },
-  card: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 18,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
-  point: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  pointDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.teal },
 });

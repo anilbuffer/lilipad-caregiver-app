@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Cake,
+  Clock,
   ClipboardList,
   DoorOpen,
   FileBadge,
@@ -25,13 +26,14 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Lead, Panel, Points, TimePill } from '@/components/Panels';
 import { PlanBody } from '@/components/PlanBody';
 import { Tabs } from '@/components/Tabs';
 import { Message, Screen, softWhite, Tap, Text, Swap } from '@/components/ui';
 import { Avatar, callNumber, Rise } from '@/components/visit';
 import { carePlans } from '@/data/carePlans';
 import { readsMedical, recordFor, type Person } from '@/data/clients';
-import { medList, medRole, type Medication } from '@/data/medications';
+import { medDay, medList, medRole, type Medication } from '@/data/medications';
 import { formatDay, formatRange } from '@/data/mock';
 import { services, type ServiceLine, type Waiver } from '@/data/services';
 import { AddressReveal, useAddressGate } from '@/components/AddressGate';
@@ -83,6 +85,7 @@ export default function ClientRecordScreen() {
   const next = mine.find((v) => v.day >= today && (v.status === 'scheduled' || v.status === 'in_progress'));
   const medical = readsMedical(role);
   const meds = medList(name);
+  const allergic = record.allergies.some((a) => !a.startsWith('None'));
   const may = medRole(!!services[role].meds);
 
   const hero = (
@@ -231,13 +234,13 @@ export default function ClientRecordScreen() {
         {part === 'plan' ? (
           <Rise key="plan" style={styles.stack}>
             <SectionLabel>Authorized services</SectionLabel>
-            <View style={styles.card}>
+            <Panel>
               {lines.map((l) => (
                 <View key={l} style={styles.line}>
                   <Badge icon={FileBadge} tone="teal" />
-                  <View style={{ flex: 1 }}>
-                    <Text weight="semibold" size={type.body} color={colors.text}>
-                      {services[l].short} · {services[l].name}
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text weight="semibold" size={type.cardTitle} color={colors.text}>
+                      {services[l].name}
                     </Text>
                     <Text size={type.helper} color={colors.secondary}>
                       {services[l].groups.map((g) => g.title).join(', ')}
@@ -245,7 +248,9 @@ export default function ClientRecordScreen() {
                   </View>
                 </View>
               ))}
+              <Period from={record.authorization.from} to={record.authorization.to} today={today} />
               <View style={styles.facts}>
+                <Fact label="Authorized" value={record.authorization.hours} />
                 <Fact
                   label="Program"
                   value={
@@ -254,111 +259,88 @@ export default function ClientRecordScreen() {
                       : record.authorization.payer
                   }
                 />
-                <Fact label="Authorized" value={record.authorization.hours} />
-                <Fact label="From" value={record.authorization.from} />
-                <Fact label="To" value={record.authorization.to} />
-                <Fact label="Authorization" value={record.authorization.number} />
                 <Fact label="Paid by" value={record.authorization.payer} />
+                <Fact label="Authorization" value={record.authorization.number} />
               </View>
-            </View>
+            </Panel>
 
-            <SectionLabel>Assigned care plan</SectionLabel>
             <PlanBody key={name} summary name={name} lines={lines} />
           </Rise>
         ) : null}
 
         {part === 'health' ? (
           <Rise key="health" style={styles.stack}>
-            <SectionLabel>Precautions</SectionLabel>
-            <View style={[styles.card, { backgroundColor: '#FFF8E6' }]}>
-              {(plan?.precautions ?? ['Nothing listed. Ask the office if you are unsure.']).map((t) => (
-                <View key={t} style={styles.line}>
-                  <TriangleAlert size={15} color={tones.amber.fg} />
-                  <Text weight="medium" size={type.body} color={colors.text} style={{ flex: 1 }}>
-                    {t}
-                  </Text>
+            {/* What could hurt them comes first: allergies, then what to be careful about. */}
+            {allergic ? (
+              <Lead icon={ShieldAlert} tone="red" title="Allergies">
+                <View style={styles.chips}>
+                  {record.allergies.map((a) => (
+                    <View key={a} style={styles.chip}>
+                      <Text weight="semibold" size={type.helper} color={tones.red.fg}>
+                        {a}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-
-            <SectionLabel>Allergies</SectionLabel>
-            <View style={styles.chips}>
-              {record.allergies.map((a) => (
-                <View key={a} style={[styles.chip, a.startsWith('None') ? null : styles.chipRed]}>
-                  <Text weight="medium" size={type.helper} color={a.startsWith('None') ? colors.body : tones.red.fg}>
-                    {a}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Every assigned caregiver sees the medication list: reminding needs it as much as giving. */}
-            <SectionLabel
-              right={
-                <Text weight="semibold" size={type.label} color={colors.secondary}>
-                  {meds.length}
-                </Text>
-              }>
-              Medications
-            </SectionLabel>
-            <View style={styles.may}>
-              <Pill size={16} color={colors.tealDark} style={{ marginTop: 1 }} />
-              <View style={{ flex: 1 }}>
-                <Text weight="semibold" size={type.helper} color={colors.text}>
-                  {may.title}
-                </Text>
-                <Text size={type.helper} color={colors.body}>
-                  {may.line}
-                </Text>
-              </View>
-            </View>
-            {meds.length ? (
-              <Group>
-                {meds.map((m) => (
-                  <ListRow
-                    key={m.name}
-                    left={<Badge icon={Pill} tone={m.times.length ? 'blue' : 'amber'} />}
-                    title={`${m.name} ${m.dose}`}
-                    line={`${m.purpose} · ${m.times.length ? m.times.join(', ') : 'When needed'}`}
-                    label={`${m.name} ${m.dose}, ${m.purpose}. Open details`}
-                    onPress={() => setMed(m)}
-                  />
-                ))}
-              </Group>
+              </Lead>
             ) : (
-              <Text size={type.body} color={colors.secondary}>
-                No medications are on the care plan.
-              </Text>
+              <Lead icon={ShieldCheck} tone="green" title="No known allergies" line="Nothing is on file." />
             )}
 
-            <SectionLabel>Medical information</SectionLabel>
-            {medical ? (
-              <View style={styles.card}>
-                <Text size={type.label} color={colors.secondary}>
-                  Conditions
+            <SectionLabel>Precautions</SectionLabel>
+            <Points
+              items={plan?.precautions ?? ['Nothing listed. Ask the office if you are unsure.']}
+              icon={TriangleAlert}
+              tone="amber"
+            />
+
+            {/* Every assigned caregiver sees the medication list: reminding needs it as much as giving. */}
+            <SectionLabel>Medications</SectionLabel>
+            <Lead icon={Pill} tone="blue" title={may.title} line={may.line} />
+            {medDay(name).map((d) => (
+              <View key={d.part + (d.time ?? '')} style={styles.stack}>
+                <SectionLabel
+                  right={
+                    d.time ? <TimePill time={d.time} tone={d.part === 'Evening' ? 'purple' : 'blue'} /> : undefined
+                  }>
+                  {d.part}
+                </SectionLabel>
+                <Group>
+                  {d.meds.map((m) => (
+                    <ListRow
+                      key={m.name}
+                      left={<Badge icon={Pill} tone={d.time ? 'blue' : 'amber'} />}
+                      title={`${m.name} ${m.dose}`}
+                      line={m.purpose}
+                      label={`${m.name} ${m.dose}, ${d.time ?? 'when needed'}, ${m.purpose}. Open details`}
+                      onPress={() => setMed(m)}
+                    />
+                  ))}
+                </Group>
+              </View>
+            ))}
+            {meds.length ? null : (
+              <Panel>
+                <Text size={type.body} color={colors.secondary}>
+                  No medications are on the care plan.
                 </Text>
-                {(record.diagnoses.length ? record.diagnoses : ['None on file']).map((d) => (
-                  <View key={d} style={styles.line}>
-                    <View style={styles.dot} />
-                    <Text size={type.body} color={colors.text} style={{ flex: 1 }}>
-                      {d}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+              </Panel>
+            )}
+
+            <SectionLabel>Conditions</SectionLabel>
+            {medical ? (
+              <Points
+                items={record.diagnoses.length ? record.diagnoses : ['None on file']}
+                icon={Stethoscope}
+                tone="teal"
+              />
             ) : (
-              <View style={styles.locked}>
-                <Lock size={18} color={colors.secondary} />
-                <View style={{ flex: 1 }}>
-                  <Text weight="semibold" size={type.body} color={colors.text}>
-                    Not shown for your role
-                  </Text>
-                  <Text size={type.helper} color={colors.secondary}>
-                    As a {services[role].name} caregiver you see precautions, allergies and medications. Conditions are
-                    for nurses. Ask the supervising nurse if you need to know more.
-                  </Text>
-                </View>
-              </View>
+              <Lead
+                icon={Lock}
+                tone="grey"
+                title="Not shown for your role"
+                line={`As a ${services[role].name} caregiver you see precautions, allergies and medications. Conditions are for nurses. Ask the supervising nurse if you need to know more.`}
+              />
             )}
             <View style={styles.line}>
               <ShieldAlert size={14} color={colors.secondary} />
@@ -390,18 +372,21 @@ export default function ClientRecordScreen() {
         tone="blue">
         {med ? (
           <>
-            <View style={styles.card}>
-              <View style={styles.facts}>
+            <Lead
+              icon={Clock}
+              tone={med.times.length ? 'blue' : 'amber'}
+              title={med.times.length ? med.times.join(' and ') : 'Only when needed'}
+              line={med.asNeeded ?? med.instructions}
+            />
+            <Panel>
+              <View style={[styles.facts, styles.factsFirst]}>
                 <Fact label="Dose" value={med.dose} />
                 <Fact label="Form" value={med.form} />
                 <Fact label="How it is taken" value={med.route} />
-                <Fact label="When" value={med.times.length ? med.times.join(', ') : 'Only when needed'} />
                 <Fact label="Prescribed by" value={med.prescriber} />
-                <Fact label="For" value={med.purpose} />
               </View>
-            </View>
-            {med.asNeeded ? <Note tone="amber" title="Only when needed" text={med.asNeeded} /> : null}
-            {med.instructions ? <Note tone="teal" title="How" text={med.instructions} /> : null}
+            </Panel>
+            {med.asNeeded && med.instructions ? <Note tone="teal" title="How" text={med.instructions} /> : null}
             {med.watch ? <Note tone="red" title="Tell the nurse if you see" text={med.watch} /> : null}
             <Note tone="grey" title={may.title} text={may.line} />
             <Text size={type.label} color={colors.empty} style={{ textAlign: 'center' }}>
@@ -477,6 +462,40 @@ function People({ list, tone }: { list: Person[]; tone: 'teal' | 'red' }) {
   );
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Reads "Jul 1, 2026". Done by hand because phones do not all read that form of date. */
+function readDate(text: string) {
+  const [, month, day, year] = /(\w+) (\d+), (\d+)/.exec(text) ?? [];
+  return new Date(Number(year), MONTHS.indexOf(month), Number(day));
+}
+
+/** How far through its dates an authorization is, and how long is left before it runs out. */
+function Period({ from, to, today }: { from: string; to: string; today: Date }) {
+  const start = readDate(from).getTime();
+  const end = readDate(to).getTime();
+  const share = Math.min(1, Math.max(0, (today.getTime() - start) / (end - start)));
+  const left = Math.round((end - today.getTime()) / 86400000);
+  const tone = left < 0 ? tones.red : left <= 30 ? tones.amber : tones.teal;
+  return (
+    <View style={styles.period}>
+      <View style={styles.periodRow}>
+        <Text weight="semibold" size={type.helper} color={colors.text} style={{ flex: 1 }}>
+          Authorized until {to}
+        </Text>
+        <Text weight="bold" size={type.helper} color={tone.fg}>
+          {left < 0 ? 'Ended' : `${left} ${left === 1 ? 'day' : 'days'} left`}
+        </Text>
+      </View>
+      <View style={styles.periodTrack}>
+        <View style={[styles.periodFill, { width: `${share * 100}%`, backgroundColor: tone.edge }]} />
+      </View>
+      <Text size={type.label} color={colors.secondary}>
+        Started {from}
+      </Text>
+    </View>
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact}>
@@ -542,11 +561,13 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   fact: { width: '50%' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.white },
-  chipRed: { backgroundColor: tones.red.bg },
-  may: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.tealSoft },
+  factsFirst: { paddingTop: 0, borderTopWidth: 0 },
+  period: { gap: 7, padding: 12, borderRadius: 16, backgroundColor: colors.tealRow },
+  periodRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  periodTrack: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(11,59,60,0.09)' },
+  periodFill: { height: 7, borderRadius: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  chip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.white },
   noteBox: { padding: 12, gap: 3, borderRadius: 16 },
-  locked: { flexDirection: 'row', gap: 10, padding: 13, borderRadius: 18, backgroundColor: '#EEF3F1' },
   callDot: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

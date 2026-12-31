@@ -60,7 +60,8 @@ import {
   Tap,
   Text,
 } from '@/components/ui';
-import { Badge, Chevron, DoneMark, FLOAT, LinkChip, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Chevron, DoneMark, FLOAT, Group, LinkChip, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Lead, Panel, StepList, StepStrip, TimePill } from '@/components/Panels';
 import { PlanBody } from '@/components/PlanBody';
 import {
   asHours,
@@ -631,9 +632,12 @@ function CallOffCard({
       title="Call off this visit"
       fold={fold}
       empty="You or the client cannot do it">
-      <Text size={type.helper} color={colors.secondary}>
-        Use this only when the visit cannot happen. Your agency is told straight away.
-      </Text>
+      <Lead
+        icon={CalendarX2}
+        tone="amber"
+        title="Only when the visit cannot happen"
+        line="Your agency is told straight away."
+      />
 
       <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
         Who is calling off?
@@ -815,9 +819,12 @@ function PastNotesCard({
           title="Past care notes"
           fold={fold}
           empty={`${notes.length} notes · last on ${formatDay(notes[0].day)}`}>
-          <Text size={type.helper} color={colors.secondary}>
-            Read these before you start, so you know how {v.client.split(' ')[0]} has been.
-          </Text>
+          <Lead
+            icon={History}
+            tone="purple"
+            title={`How ${v.client.split(' ')[0]} has been`}
+            line="Read these before you start."
+          />
           {notes.map((n) => (
             <View key={n.id} style={styles.past}>
               <View style={styles.pastTop}>
@@ -1356,16 +1363,16 @@ function CareCard({
       required={required}
       done={must.every((n) => savedMarks[n])}
       summary={saved ? `${saved} of ${total} marked` : undefined}>
-      <Text size={type.helper} color={colors.secondary}>
-        {skilled
-          ? `The ADLs in ${first}’s plan for this service. Mark each one: done, refused, or not needed today.`
-          : `The Tasks in ${first}’s plan for this service. Mark each one: done, refused, or not needed today.`}
-        {agencyRules.tasksBeforeClockOut
-          ? v.daily
-            ? ' All but the optional ones are needed before you submit the log.'
-            : ' All but the optional ones are needed before you clock out.'
-          : ''}
-      </Text>
+      <Lead
+        icon={skilled ? HandHeart : ClipboardCheck}
+        tone={skilled ? 'green' : 'teal'}
+        title={`${t.listTitle} in ${first}’s plan`}
+        line={`Mark each one: done, refused, or not needed today.${
+          agencyRules.tasksBeforeClockOut
+            ? ` All but the optional ones are needed before you ${v.daily ? 'submit the log' : 'clock out'}.`
+            : ''
+        }`}
+      />
 
       {/* How far along the list is. */}
       <View style={styles.tkRoom}>
@@ -1604,6 +1611,7 @@ function MedsCard({
   required?: boolean;
 }) {
   const now = useNowMinutes();
+  const router = useRouter();
   const remind = t.meds === 'remind';
   const due = t.doses.filter((d) => d.due);
   const later = t.doses.filter((d) => !d.due && d.time);
@@ -1626,17 +1634,38 @@ function MedsCard({
   );
 
   const laterList = later.length ? (
-    <View style={{ gap: 2 }}>
-      <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-        Not during this visit
-      </Text>
-      {later.map((d) => (
-        <Text key={d.key} size={type.helper} color={colors.secondary}>
-          {d.name} · {d.time}
-        </Text>
-      ))}
-    </View>
+    <>
+      <SectionLabel>Not during this visit</SectionLabel>
+      <Group>
+        {later.map((d) => (
+          <ListRow
+            key={d.key}
+            left={<Badge icon={Pill} tone="grey" />}
+            title={d.name}
+            line={d.how}
+            right={<TimePill time={d.time!} />}
+          />
+        ))}
+      </Group>
+    </>
   ) : null;
+
+  // The hours of the visit, so it is clear why a dose is or is not asked for.
+  const nothingDue = due.length ? null : (
+    <Panel>
+      <View style={styles.calm}>
+        <DoneMark />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text weight="semibold" size={type.cardTitle} color={colors.text}>
+            Nothing due on this visit
+          </Text>
+          <Text size={type.helper} color={colors.secondary}>
+            No dose falls within an hour of {formatRange(v)}.
+          </Text>
+        </View>
+      </View>
+    </Panel>
+  );
 
   if (remind) {
     const confirmed = v.meds ?? {};
@@ -1650,10 +1679,14 @@ function MedsCard({
         done={due.length > 0 && answered === due.length}
         empty={due.length ? 'Confirm each reminder you gave' : 'None due during this visit'}
         summary={answered ? `${answered} of ${due.length} confirmed` : undefined}>
-        <Text size={type.helper} color={colors.secondary}>
-          You remind only: {first} takes the medication. Confirm each reminder you gave, and that is all. If one was not
-          taken, tell your office with “Report an incident”.
-        </Text>
+        <Lead
+          icon={Pill}
+          tone="blue"
+          title={`You remind, ${first} takes it`}
+          line="Confirm each reminder you gave. That is all."
+        />
+        {nothingDue}
+        {due.length ? <SectionLabel>During this visit</SectionLabel> : null}
         {due.map((d) => {
           const on = !!confirmed[d.key];
           return (
@@ -1668,22 +1701,33 @@ function MedsCard({
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
               accessibilityLabel={`Reminder given: ${d.name}, ${d.time}`}
-              style={[styles.goal, on && styles.adlOn]}>
-              <Pop on={on} style={[styles.tick, on && styles.tickOn]}>
-                {on ? <Check size={11} color={colors.white} strokeWidth={3.5} /> : null}
+              style={[styles.dose, on && styles.adlOn]}>
+              <Pop on={on} style={[styles.doseTick, on && styles.tickOn]}>
+                {on ? <Check size={15} color={colors.white} strokeWidth={3.2} /> : null}
               </Pop>
-              <View style={{ flex: 1, gap: 1, paddingVertical: 6 }}>
-                <Text weight="semibold" size={type.helper} color={on ? colors.tealDark : colors.text}>
-                  {d.name} · {d.time}
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text weight="semibold" size={type.cardTitle} color={colors.text}>
+                  {d.name}
                 </Text>
-                <Text size={type.label} color={colors.secondary}>
-                  {on ? 'Reminder confirmed' : 'Tap to confirm you reminded'}
+                <Text size={type.helper} color={on ? colors.tealDark : colors.secondary}>
+                  {on ? 'Reminder confirmed' : 'Tap once you have reminded'}
                 </Text>
               </View>
+              <TimePill time={d.time!} tone={on ? 'teal' : 'blue'} />
             </Tap>
           );
         })}
         {laterList}
+        <SectionLabel>Something not right?</SectionLabel>
+        <ListRow
+          left={<Badge icon={FileWarning} tone="red" />}
+          title="A dose was not taken"
+          line="Tell your office with an incident report"
+          onPress={() => {
+            fold.onToggle();
+            router.navigate({ pathname: '/incident', params: { visit: v.id } });
+          }}
+        />
       </Section>
     );
   }
@@ -1775,10 +1819,13 @@ function MedsCard({
       summary={
         answered || extra ? `${answered} of ${due.length} logged${extra ? ` · ${extra} as needed` : ''}` : undefined
       }>
-      <Text size={type.helper} color={colors.secondary}>
-        You give these. Log each medication with the time you gave it. If one was not given, say why: your nurse is
-        told.
-      </Text>
+      <Lead
+        icon={Pill}
+        tone="blue"
+        title="You give these"
+        line="Log each one with the time you gave it. If one was not given, say why: your nurse is told."
+      />
+      {nothingDue}
       {due.map(entryRow)}
       {asNeeded.length ? (
         <View style={styles.group2}>
@@ -1823,9 +1870,12 @@ function GoalsCard({
       required={required}
       done={done.length > 0}
       summary={done.length ? `${done.length}/${goals.length}` : undefined}>
-      <Text size={type.label} color={colors.secondary}>
-        Tick the goals you worked on during this visit.
-      </Text>
+      <Lead
+        icon={Target}
+        tone="purple"
+        title="What did you work on?"
+        line="Tick the goals you worked on during this visit."
+      />
       {goals.map((goal) => {
         const on = done.includes(goal);
         return (
@@ -1899,13 +1949,22 @@ function IncidentCard({
       summary={sent ? `${sent.type} · sent ${sent.sentAt}` : undefined}>
       {/* Safety first, before any writing. */}
       <View style={styles.incDanger}>
-        <Siren size={20} color={tones.red.fg} />
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="bold" size={type.body} color={colors.text}>
-            Is someone in danger right now?
+        <LinearGradient
+          colors={['#FFF6F5', '#FBD9D9']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        <View style={styles.incSiren}>
+          <Siren size={20} color={tones.red.fg} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text weight="bold" size={type.cardTitle} color={colors.text}>
+            Is someone in danger?
           </Text>
           <Text size={type.helper} color={colors.body}>
-            Make everyone safe and call 911 first. Report after.
+            Call 911 first. Report after.
           </Text>
         </View>
         <Tap
@@ -1921,29 +1980,32 @@ function IncidentCard({
       </View>
 
       {/* Who, when and where are filled in from the visit. */}
-      <View style={styles.incAuto}>
-        <Text size={type.label} color={colors.secondary}>
-          Filled in from this visit
-        </Text>
-        <Text weight="semibold" size={type.helper} color={colors.text}>
-          {v.client} · {formatDay(v.day)}
-          {sent ? ` · ${sent.sentAt}` : ''}
-        </Text>
-        <Text size={type.helper} color={colors.body}>
-          {listAddress(v.client, v.address)}
-        </Text>
-      </View>
+      <SectionLabel>Filled in for you</SectionLabel>
+      <Group>
+        <ListRow
+          left={<Avatar name={v.client} size={34} />}
+          title={v.client}
+          line={`${formatDay(v.day)}${sent ? ` · ${sent.sentAt}` : ''}`}
+          right={<DoneMark />}
+        />
+        <ListRow
+          left={<Badge icon={MapPin} tone="teal" />}
+          title={listAddress(v.client, v.address)}
+          line="Where the visit is"
+          right={<DoneMark />}
+        />
+      </Group>
 
       {sent ? (
         <>
-          <View style={styles.incSent}>
+          <Panel>
             <Fact label="Type" value={sent.type} />
             <Fact label="How serious" value={level?.label ?? ''} />
             <Fact label="What happened" value={sent.what} />
             <Fact label="What you did" value={sent.did} />
             {sent.told ? <Fact label="Who you told" value={sent.told} /> : null}
             {sent.photo ? <Fact label="Photo" value="1 added" /> : null}
-          </View>
+          </Panel>
           <Text weight="semibold" size={type.helper} color={colors.tealDark}>
             Sent at {sent.sentAt}. It is locked and cannot be changed.
           </Text>
@@ -1953,9 +2015,15 @@ function IncidentCard({
         </>
       ) : (
         <>
-          <Text size={type.helper} color={colors.body}>
-            Four short steps: what happened, when and where, the details, then who is told and what happens next.
-          </Text>
+          <SectionLabel>Four short steps</SectionLabel>
+          <StepStrip
+            steps={[
+              { icon: FileWarning, label: 'What happened' },
+              { icon: Clock, label: 'When and where' },
+              { icon: PenLine, label: 'The details' },
+              { icon: Send, label: 'Who is told' },
+            ]}
+          />
           {hint ? (
             <Text size={type.label} color={colors.secondary}>
               {hint}
@@ -1963,9 +2031,12 @@ function IncidentCard({
           ) : null}
           <Button
             label="Start the report"
-            kind="danger"
             go
-            onPress={() => router.navigate({ pathname: '/incident', params: { visit: v.id } })}
+            onPress={() => {
+              // The sheet goes first: left open, it would sit on top of the report on a phone.
+              fold.onToggle();
+              router.navigate({ pathname: '/incident', params: { visit: v.id } });
+            }}
           />
         </>
       )}
@@ -2036,32 +2107,34 @@ function ConfirmationCard({
       }>
       {c ? (
         <>
-          {nobody ? (
-            <Fact label="Why nobody confirmed" value={c.reason ?? ''} />
-          ) : remote ? (
-            <>
-              <Fact label={`Responsible party · ${remote.relation}`} value={c.name ?? ''} />
-              <Fact
-                label="Request sent"
-                value={`${remote.sentAt} · to their LiliPad OS app and by text to ${remote.phone}${remote.reminders ? ` · ${remote.reminders} ${remote.reminders === 1 ? 'reminder' : 'reminders'}` : ''}`}
-              />
-              <Fact
-                label="Status"
-                value={
-                  remote.status === 'signed'
-                    ? `Signed at ${c.at}`
-                    : remote.status === 'disputed'
-                      ? 'Did not agree. Your office follows up.'
-                      : 'Waiting for their signature'
-                }
-              />
-              {remote.note ? <Fact label="What they wrote" value={remote.note} /> : null}
-            </>
-          ) : (
-            <Fact label={c.by === 'client' ? 'Client' : 'Representative'} value={c.name ?? ''} />
-          )}
-          {remote ? null : <Fact label="Time" value={c.at} />}
-          {c.signature ? <SignatureImage value={c.signature} /> : null}
+          <Panel>
+            {nobody ? (
+              <Fact label="Why nobody confirmed" value={c.reason ?? ''} />
+            ) : remote ? (
+              <>
+                <Fact label={`Responsible party · ${remote.relation}`} value={c.name ?? ''} />
+                <Fact
+                  label="Request sent"
+                  value={`${remote.sentAt} · to their LiliPad OS app and by text to ${remote.phone}${remote.reminders ? ` · ${remote.reminders} ${remote.reminders === 1 ? 'reminder' : 'reminders'}` : ''}`}
+                />
+                <Fact
+                  label="Status"
+                  value={
+                    remote.status === 'signed'
+                      ? `Signed at ${c.at}`
+                      : remote.status === 'disputed'
+                        ? 'Did not agree. Your office follows up.'
+                        : 'Waiting for their signature'
+                  }
+                />
+                {remote.note ? <Fact label="What they wrote" value={remote.note} /> : null}
+              </>
+            ) : (
+              <Fact label={c.by === 'client' ? 'Client' : 'Representative'} value={c.name ?? ''} />
+            )}
+            {remote ? null : <Fact label="Time" value={c.at} />}
+            {c.signature ? <SignatureImage value={c.signature} /> : null}
+          </Panel>
           {remote?.status === 'requested' ? (
             <>
               <Button
@@ -2085,12 +2158,34 @@ function ConfirmationCard({
           ) : null}
         </>
       ) : (
-        <Text size={type.helper} color={colors.secondary}>
-          The client, or their representative, checks the times and care and signs when you clock out.
-          {t.remote
-            ? ` If they are not there, the request can go to ${t.remote.name} (${t.remote.relation.toLowerCase()}), who signs from their own phone.`
-            : ''}
-        </Text>
+        <>
+          <Lead icon={PenLine} title="Nothing to do yet" line="The signature is asked for when you clock out." />
+          <SectionLabel>How it works</SectionLabel>
+          <StepList
+            steps={[
+              { title: 'You clock out', line: 'The app opens the sign-off for you' },
+              { title: 'They check the visit', line: 'The times and the care you gave' },
+              { title: 'They sign', line: t.remote ? 'On your phone, or on their own' : 'On your phone' },
+            ]}
+          />
+          <SectionLabel>Who can sign</SectionLabel>
+          <Group>
+            <ListRow
+              left={<Avatar name={v.client} size={34} />}
+              title={v.client}
+              line="Or a representative who is there with you"
+              right={<StatusTag label="In person" tone="teal" />}
+            />
+            {t.remote ? (
+              <ListRow
+                left={<Badge icon={Smartphone} tone="blue" />}
+                title={t.remote.name}
+                line={`${t.remote.relation} · if nobody is there to sign`}
+                right={<StatusTag label="By phone" tone="blue" />}
+              />
+            ) : null}
+          </Group>
+        </>
       )}
     </Section>
   );
@@ -2114,14 +2209,18 @@ function EvvCard({ visit: v, fold, override }: { visit: Visit; fold: Fold; overr
       done={sent}
       empty={held ? 'On hold: nothing is sent' : 'Goes out with the substitute address'}
       summary={sent ? 'Sent with the substitute address' : undefined}>
-      <Text size={type.helper} color={colors.secondary}>
-        {v.client.split(' ')[0]}’s address is confidential. The state receives the designated substitute address and its
-        coordinates, never the real ones. The real address and your location readings stay protected inside LiliPad OS.
-      </Text>
+      <Lead
+        icon={ShieldCheck}
+        tone={held ? 'amber' : 'teal'}
+        title={`${v.client.split(' ')[0]}’s address stays private`}
+        line="The state gets the substitute address and its coordinates, never the real ones. The real address and your location readings stay inside LiliPad OS."
+      />
       {result.state === 'held' ? (
-        <Fact label="Why it is on hold" value={result.why} />
+        <Panel>
+          <Fact label="Why it is on hold" value={result.why} />
+        </Panel>
       ) : (
-        <>
+        <Panel>
           <Fact label="Address sent" value={result.record.address} />
           <Fact
             label="Coordinates sent"
@@ -2134,7 +2233,7 @@ function EvvCard({ visit: v, fold, override }: { visit: Visit; fold: Fold; overr
           <Fact label="Left out" value="Real address, entry instructions, GPS readings, notes" />
           <Fact label="Last check before sending" value="Passed: no real location in the record" />
           {override ? <Fact label="Substitute switched on by" value={`${override.by} · ${override.at}`} /> : null}
-        </>
+        </Panel>
       )}
     </Section>
   );
@@ -2619,11 +2718,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 13,
-    borderRadius: 20,
+    padding: 14,
+    borderRadius: 22,
+    overflow: 'hidden',
     backgroundColor: tones.red.bg,
     borderWidth: 1,
-    borderColor: 'rgba(239,68,68,0.35)',
+    borderColor: 'rgba(239,68,68,0.18)',
+  },
+  incSiren: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
   },
   incCall: {
     flexDirection: 'row',
@@ -2633,8 +2741,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     borderRadius: 22,
     backgroundColor: colors.danger,
+    boxShadow: '0 6px 14px rgba(220,38,38,0.28)',
   },
-  incAuto: { gap: 1, padding: 13, borderRadius: 18, backgroundColor: colors.tealSoft },
+  calm: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // One reminder to confirm: the whole card is the button.
+  dose: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.08)',
+    boxShadow: FLOAT,
+  },
+  doseTick: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#B9C6C4',
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   incSent: {
     gap: 10,
     padding: 13,

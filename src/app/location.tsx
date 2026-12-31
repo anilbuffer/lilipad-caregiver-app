@@ -3,12 +3,19 @@ import { Check, Home, Lock, LogIn, LogOut, MapPin, type LucideIcon } from 'lucid
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { AuthShell, HeroPicture, Note, PrimaryButton, SecondaryButton } from '@/components/Auth';
+import { AuthShell, Note, PrimaryButton, SecondaryButton } from '@/components/Auth';
+import type { SceneTag } from '@/components/SceneLayer';
 import { Text } from '@/components/ui';
 import { askForLocation } from '@/location';
 import { colors, type } from '@/theme';
 
 const native = Platform.OS !== 'web';
+
+/** What stands at each end of the road in the picture. */
+const tags: SceneTag[] = [
+  { icon: MapPin, label: 'You are here', at: [72, 180] },
+  { icon: Home, label: 'Client’s home', at: [262, 156], roomy: true },
+];
 
 /**
  * Shown after signing in while location is not allowed. The state's visit-verification rules ask
@@ -31,15 +38,14 @@ export default function LocationAccess() {
   }
 
   return (
-    <AuthShell
-      hero={<HeroPicture icon={MapPin} tags={[{ icon: Home, label: 'Client’s home' }, { label: 'You are here' }]} />}>
+    <AuthShell tags={tags}>
       <Text weight="bold" size={type.label} color={colors.tealDark} style={styles.eyebrow}>
         One last step
       </Text>
       <Text weight="bold" size={19} color={colors.text} style={styles.title} accessibilityRole="header">
         Allow location.
       </Text>
-      <Text size={type.body} color={colors.secondary} style={styles.line}>
+      <Text size={type.body} color={colors.body} style={styles.line}>
         Your state requires the location of each visit to be recorded for the services you provide. LiliPad OS reads it
         only when you clock in and out.
       </Text>
@@ -51,8 +57,8 @@ export default function LocationAccess() {
       </View>
 
       <View style={styles.private}>
-        <Lock size={14} color={colors.secondary} />
-        <Text size={type.helper} color={colors.secondary}>
+        <Lock size={14} color={colors.body} />
+        <Text size={type.helper} color={colors.body}>
           Only while the app is open.
         </Text>
       </View>
@@ -76,7 +82,7 @@ export default function LocationAccess() {
         <SecondaryButton label="Open phone settings" onPress={() => Linking.openSettings()} style={styles.settings} />
       ) : null}
       <SecondaryButton label="Not now" onPress={enter} style={styles.settings} />
-      <Text size={type.helper} color={colors.secondary} style={styles.must}>
+      <Text size={type.helper} color={colors.body} style={styles.must}>
         Required by your state for these services (electronic visit verification). Your phone lets you say no, so we
         will remind you on Home and each time you clock in.
       </Text>
@@ -94,7 +100,7 @@ function Reason({ icon: Icon, title, line }: { icon: LucideIcon; title: string; 
         <Text weight="bold" size={13} color={colors.text}>
           {title}
         </Text>
-        <Text size={type.helper} color={colors.secondary} style={{ marginTop: 2 }}>
+        <Text size={type.helper} color={colors.body} style={{ marginTop: 2 }}>
           {line}
         </Text>
       </View>
@@ -107,16 +113,16 @@ function Reason({ icon: Icon, title, line }: { icon: LucideIcon; title: string; 
 
 const styles = StyleSheet.create({
   eyebrow: { textTransform: 'uppercase', letterSpacing: 1.6, textAlign: 'center', marginTop: 4 },
-  title: { letterSpacing: -0.9, textAlign: 'center', marginTop: 10 },
+  title: { letterSpacing: -0.9, textAlign: 'center', marginTop: 6 },
   line: { textAlign: 'center', lineHeight: 20, marginTop: 8, paddingHorizontal: 6 },
   panel: {
-    marginTop: 26,
+    marginTop: 18,
     borderRadius: 22,
-    backgroundColor: colors.fill,
+    backgroundColor: 'rgba(255,255,255,0.72)',
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(11,127,103,0.14)',
   },
-  rule: { height: 1, marginHorizontal: 16, backgroundColor: colors.border },
+  rule: { height: 1, marginHorizontal: 16, backgroundColor: 'rgba(11,127,103,0.12)' },
   reason: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   reasonIcon: {
     width: 48,

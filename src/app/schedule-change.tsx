@@ -1,14 +1,35 @@
-import { CalendarSync, Check, FileSearch, Send, ShieldCheck, Stethoscope } from 'lucide-react-native';
+import {
+  CalendarDays,
+  CalendarSync,
+  Check,
+  Clock,
+  FileSearch,
+  Send,
+  ShieldCheck,
+  TimerOff,
+  TimerReset,
+  Users,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Badge, FLOAT, SectionLabel } from '@/components/List';
-import { Button, Screen, StatusTag, Tap, Text } from '@/components/ui';
+import { Badge, Group, SectionLabel } from '@/components/List';
+import { ChoiceRow, DayTile, Empty, Lead, NoteBox, Panel, StepList } from '@/components/Panels';
+import { Button, Screen, StatusTag, Text } from '@/components/ui';
 import { changeKinds } from '@/data/chat';
 import { formatDay, formatRange } from '@/data/mock';
 import { changeApprovers, parCheck } from '@/data/scheduleRules';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, type } from '@/theme';
+import { colors, type, type Tone } from '@/theme';
+
+const LOOK: Record<string, { icon: LucideIcon; tone: Tone }> = {
+  'A different time': { icon: Clock, tone: 'teal' },
+  'A different day': { icon: CalendarDays, tone: 'blue' },
+  'Someone else should take it': { icon: Users, tone: 'purple' },
+  'Fewer hours': { icon: TimerOff, tone: 'amber' },
+  'More hours': { icon: TimerReset, tone: 'green' },
+};
 
 /**
  * Asking for a visit to be moved or given to someone else. The caregiver only asks: the agency's
@@ -26,164 +47,161 @@ export default function ScheduleChange() {
   const ready = !!picked && !!kind;
   // Who decides, and whether the change touches the authorization. Shown before anything is sent.
   const approvers = picked ? changeApprovers(picked) : [];
-  const nurse = approvers.includes('Supervising nurse');
   const par = picked && kind ? parCheck(kind, picked) : null;
+
+  const send = () => {
+    if (!picked) return;
+    askChange({
+      visitId: picked.id,
+      visitLine: `${picked.client} · ${formatDay(picked.day)} · ${formatRange(picked)}`,
+      kind,
+      note: note.trim() || undefined,
+      approvers,
+      par: par ?? { need: 'no', line: '' },
+    });
+    setVisitId(null);
+    setKind('');
+    setNote('');
+    setSent(true);
+  };
+
+  const footer = upcoming.length ? (
+    <>
+      <Text size={type.helper} color={colors.secondary} style={styles.center}>
+        {ready
+          ? 'Nothing changes until your agency answers.'
+          : picked
+            ? 'Now pick what you need.'
+            : 'Pick the visit and what you need.'}
+      </Text>
+      <Button label="Send request" icon={Send} disabled={!ready} onPress={send} />
+    </>
+  ) : undefined;
 
   return (
     <Screen
       back
       eyebrow="Communication"
       title="Request a schedule change"
-      intro="Ask for a visit to be moved, shortened or covered by someone else."
-      art="bloom">
-      <View style={styles.rule}>
-        <ShieldCheck size={18} color={colors.tealDark} />
-        <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-          Your Caregiver Administrator makes the final decision. Keep the visit as scheduled until they approve.
-        </Text>
-      </View>
+      intro="Ask for a visit to be moved, shortened or covered."
+      art="bloom"
+      footer={footer}>
+      {sent ? (
+        <Lead
+          icon={Check}
+          tone="green"
+          title="Your request is sent"
+          line="Nothing changes until your agency answers. You can follow it below."
+        />
+      ) : (
+        <Lead
+          icon={ShieldCheck}
+          title="Your agency decides"
+          line="Keep the visit as scheduled until your Caregiver Administrator approves."
+        />
+      )}
 
       <SectionLabel>Which visit?</SectionLabel>
       {upcoming.length === 0 ? (
-        <Text size={type.helper} color={colors.secondary}>
-          You have no upcoming visits to change.
-        </Text>
-      ) : null}
-      <View style={styles.list} accessibilityRole="radiogroup">
-        {upcoming.map((v) => {
-          const on = v.id === visitId;
-          return (
-            <Tap
-              key={v.id}
-              onPress={() => {
-                setVisitId(v.id);
-                setSent(false);
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={`Visit: ${v.client}, ${formatDay(v.day)}`}
-              style={[styles.visit, on && styles.visitOn]}>
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text weight="bold" size={type.body} color={colors.text} numberOfLines={1}>
-                  {v.client}
-                </Text>
-                <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-                  {formatDay(v.day)} · {formatRange(v)}
-                </Text>
-              </View>
-              {asked(v.id) ? <StatusTag label="Asked" tone="amber" /> : null}
-              <View style={[styles.dot, on && styles.dotOn]}>
-                {on ? <Check size={13} color={colors.white} strokeWidth={3.4} /> : null}
-              </View>
-            </Tap>
-          );
-        })}
-      </View>
-
-      <SectionLabel>What do you need?</SectionLabel>
-      <View style={styles.chips} accessibilityRole="radiogroup">
-        {changeKinds.map((k) => {
-          const on = k === kind;
-          return (
-            <Tap
-              key={k}
-              onPress={() => setKind(k)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={`Change: ${k}`}
-              style={[styles.chip, on && styles.chipOn]}>
-              <Text weight={on ? 'bold' : 'medium'} size={type.helper} color={on ? colors.white : colors.body}>
-                {k}
-              </Text>
-            </Tap>
-          );
-        })}
-      </View>
-      <TextInput
-        value={note}
-        onChangeText={setNote}
-        placeholder="When would work instead, or why (optional)"
-        placeholderTextColor={colors.empty}
-        accessibilityLabel="Note for your agency"
-        style={styles.box}
-      />
-
-      {picked && nurse ? (
-        <View style={styles.rule}>
-          <Stethoscope size={18} color={colors.tealDark} />
-          <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-            This is a skilled shift. The supervising nurse approves the change first, then your Caregiver Administrator.
-          </Text>
+        <Empty title="No visits to change" line="Your upcoming visits show here once your agency plans them." />
+      ) : (
+        <View accessibilityRole="radiogroup">
+          <Group>
+            {upcoming.map((v) => (
+              <ChoiceRow
+                key={v.id}
+                left={<DayTile day={formatDay(v.day).split(',')[0]} date={v.day.getDate()} />}
+                title={v.client}
+                line={`${formatRange(v)}${asked(v.id) ? ' · change asked' : ''}`}
+                on={v.id === visitId}
+                label={`Visit: ${v.client}, ${formatDay(v.day)}${asked(v.id) ? ', change already asked' : ''}`}
+                onPress={() => {
+                  setVisitId(v.id);
+                  setSent(false);
+                }}
+              />
+            ))}
+          </Group>
         </View>
-      ) : null}
-      {par ? (
-        <View style={[styles.rule, par.need !== 'no' && styles.ruleWarn]}>
-          <FileSearch size={18} color={par.need === 'no' ? colors.tealDark : '#B45309'} />
-          <View style={{ flex: 1, gap: 1 }}>
-            <Text weight="semibold" size={type.helper} color={colors.text}>
-              {par.need === 'no'
-                ? 'PAR check: no new authorization needed'
-                : par.need === 'likely'
-                  ? 'PAR check: a new authorization is likely needed'
-                  : 'PAR check: the office has to look'}
-            </Text>
-            <Text size={type.helper} color={colors.body}>
-              {par.line}
-            </Text>
+      )}
+
+      {upcoming.length ? (
+        <>
+          <SectionLabel>What do you need?</SectionLabel>
+          <View accessibilityRole="radiogroup">
+            <Group>
+              {changeKinds.map((k) => (
+                <ChoiceRow
+                  key={k}
+                  left={<Badge icon={LOOK[k]?.icon ?? CalendarSync} tone={LOOK[k]?.tone ?? 'teal'} />}
+                  title={k}
+                  on={k === kind}
+                  label={`Change: ${k}`}
+                  onPress={() => setKind(k)}
+                />
+              ))}
+            </Group>
           </View>
-        </View>
+          <NoteBox
+            value={note}
+            onChangeText={setNote}
+            placeholder="What would work instead? (optional)"
+            accessibilityLabel="Note for your agency"
+          />
+        </>
       ) : null}
 
-      <Button
-        label={sent ? 'Sent' : 'Send request'}
-        icon={sent ? Check : Send}
-        kind={sent ? 'soft' : 'main'}
-        disabled={!ready && !sent}
-        onPress={() => {
-          if (sent || !picked) return;
-          askChange({
-            visitId: picked.id,
-            visitLine: `${picked.client} · ${formatDay(picked.day)} · ${formatRange(picked)}`,
-            kind,
-            note: note.trim() || undefined,
-            approvers,
-            par: par ?? { need: 'no', line: '' },
-          });
-          setVisitId(null);
-          setKind('');
-          setNote('');
-          setSent(true);
-        }}
-      />
-      <Text size={type.helper} color={sent ? colors.tealDark : colors.secondary} style={styles.center}>
-        {sent ? 'Sent. Nothing changes until your agency answers.' : 'Pick the visit and what you need.'}
-      </Text>
+      {par ? (
+        <Lead
+          icon={FileSearch}
+          tone={par.need === 'no' ? 'teal' : 'amber'}
+          title={
+            par.need === 'no'
+              ? 'No new authorization needed'
+              : par.need === 'likely'
+                ? 'A new authorization is likely needed'
+                : 'The office checks the authorization'
+          }
+          line={par.line}
+        />
+      ) : null}
+      {ready ? (
+        <>
+          <SectionLabel>Who approves it</SectionLabel>
+          <StepList
+            steps={approvers.map((a) => ({
+              title: a,
+              line: a === 'Supervising nurse' ? 'First, because this is a skilled shift' : 'Makes the final decision',
+            }))}
+          />
+        </>
+      ) : null}
 
       {changeRequests.length ? <SectionLabel>My requests</SectionLabel> : null}
       {changeRequests.map((c) => (
-        <View key={c.id} style={styles.sent}>
+        <Panel key={c.id}>
           <View style={styles.sentTop}>
-            <Badge icon={CalendarSync} tone="blue" />
+            <Badge icon={LOOK[c.kind]?.icon ?? CalendarSync} tone="blue" />
             <View style={{ flex: 1, gap: 1 }}>
-              <Text weight="bold" size={type.body} color={colors.text}>
+              <Text weight="semibold" size={type.cardTitle} color={colors.text}>
                 {c.kind}
               </Text>
-              <Text size={type.label} color={colors.secondary}>
+              <Text size={type.helper} color={colors.secondary}>
                 {c.visitLine}
               </Text>
             </View>
-            <StatusTag label={c.approvers[0] === 'Supervising nurse' ? 'Waiting for nurse' : 'Waiting'} tone="amber" />
+            <StatusTag label="Waiting" tone="amber" />
           </View>
-          <Text size={type.label} color={colors.secondary}>
-            Approval: {c.approvers.join(', then ')}
-            {c.par.need !== 'no' ? ' · PAR check flagged for the office' : ''}
-          </Text>
           {c.note ? (
-            <Text size={type.helper} color={colors.body}>
+            <Text size={type.body} color={colors.body}>
               “{c.note}”
             </Text>
           ) : null}
-        </View>
+          <Text size={type.helper} color={colors.secondary}>
+            Approval: {c.approvers.join(', then ')}
+            {c.par.need !== 'no' ? '. The office also checks the authorization.' : ''}
+          </Text>
+        </Panel>
       ))}
 
       <Text size={type.label} color={colors.empty} style={styles.center}>
@@ -195,72 +213,6 @@ export default function ScheduleChange() {
 }
 
 const styles = StyleSheet.create({
-  ruleWarn: { backgroundColor: '#FFF4DE' },
   center: { textAlign: 'center' },
-  rule: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 13,
-    borderRadius: 18,
-    backgroundColor: colors.tealSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.22)',
-  },
-  list: { gap: 8 },
-  visit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 18,
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderColor: 'rgba(11,59,60,0.06)',
-  },
-  visitOn: { borderColor: colors.teal },
-  dot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.empty,
-  },
-  dotOn: { backgroundColor: colors.teal, borderColor: colors.teal },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 22,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipOn: { backgroundColor: colors.header, borderColor: colors.header },
-  box: {
-    ...noOutline,
-    minHeight: 44,
-    fontFamily: fonts.regular,
-    fontSize: 16,
-    color: colors.text,
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  sent: {
-    padding: 13,
-    gap: 8,
-    borderRadius: 20,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
-  },
-  sentTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sentTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
 });

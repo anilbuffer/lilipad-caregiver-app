@@ -4,7 +4,6 @@ import {
   CalendarCheck,
   Car,
   Check,
-  CircleHelp,
   Clock,
   ClockAlert,
   FileQuestion,
@@ -17,13 +16,13 @@ import {
   Send,
   TimerReset,
   TrendingUp,
-  Wallet,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { Tabs } from '@/components/Tabs';
+import { DayTile, Empty, Lead, NoteBox, Panel, PickChips } from '@/components/Panels';
+import { GlassTabs } from '@/components/Tabs';
 import { Button, Glass, Screen, softWhite, StatusTag, Tap, Text, Swap } from '@/components/ui';
 import { callNumber, Rise } from '@/components/visit';
 import { formatDay, formatMoney, formatShortDay, officePhone, statusLabel } from '@/data/mock';
@@ -39,7 +38,7 @@ import {
   type PayStub,
 } from '@/data/work';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, tones, type, type Tone } from '@/theme';
+import { colors, tones, type, type Tone } from '@/theme';
 
 const period = (p: PayStub) => `${formatShortDay(p.from)} – ${formatShortDay(p.to)}`;
 const amount = (n: number, unit: 'hour' | 'day') => {
@@ -99,66 +98,71 @@ export default function Payroll() {
   const shown = pay[at];
 
   const hero = (
-    <Glass style={styles.hero}>
-      <Text weight="semibold" size={type.label} color={colors.mint} style={styles.caps}>
-        Paid · last {past.length} pay periods
-      </Text>
-      <Text weight="bold" size={24} color={colors.white} style={styles.big}>
-        {formatMoney(total.gross)}
-      </Text>
-      <Text size={type.helper} color={softWhite}>
-        {formatMoney(total.net)} take-home · {amount(total.units, unit)} worked
-      </Text>
-      <View style={styles.heroFoot}>
-        <CalendarCheck size={15} color={colors.mint} />
-        <Text weight="medium" size={type.helper} color={colors.white} style={{ flex: 1 }}>
-          Next pay day: {formatDay(now.payDay)}
+    <>
+      <Glass style={styles.hero}>
+        <Text weight="semibold" size={type.label} color={colors.mint} style={styles.caps}>
+          Paid · last {past.length} pay periods
         </Text>
-      </View>
-    </Glass>
+        <Text weight="bold" size={24} color={colors.white} style={styles.big}>
+          {formatMoney(total.gross)}
+        </Text>
+        <Text size={type.helper} color={softWhite}>
+          {formatMoney(total.net)} take-home · {amount(total.units, unit)} worked
+        </Text>
+        <View style={styles.heroFoot}>
+          <CalendarCheck size={15} color={colors.mint} />
+          <Text weight="medium" size={type.helper} color={colors.white} style={{ flex: 1 }}>
+            Next pay day: {formatDay(now.payDay)}
+          </Text>
+        </View>
+      </Glass>
+      <GlassTabs<Part>
+        value={part}
+        onChange={setPart}
+        tabs={[
+          { key: 'pay', label: 'Pay' },
+          { key: 'hours', label: 'Hours' },
+          { key: 'statements', label: 'Statements' },
+          { key: 'help', label: 'Help', count: waiting },
+        ]}
+      />
+    </>
   );
 
   return (
     <Screen back eyebrow="My record" title="Pay and earnings" art="bloom" hero={hero}>
-      <Tabs
-        value={part}
-        onChange={setPart}
-        tabs={[
-          { key: 'pay', label: 'Pay', icon: Wallet },
-          { key: 'hours', label: 'Hours', icon: Clock },
-          { key: 'statements', label: 'Statements', icon: Receipt },
-          { key: 'help', label: 'Help', icon: CircleHelp, count: waiting },
-        ]}
-      />
-
       {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
       <Swap id={part}>
         {part === 'pay' ? (
           <Rise key="pay" style={styles.stack}>
             <SectionLabel>Current pay period</SectionLabel>
-            <View style={styles.card}>
+            <Panel>
               <View style={styles.cardTop}>
                 <View style={{ flex: 1 }}>
-                  <Text weight="bold" size={type.cardTitle} color={colors.text}>
-                    {period(now)}
+                  <Text weight="bold" size={20} color={colors.text} style={styles.bigDark}>
+                    {amount(now.units, unit)}
                   </Text>
                   <Text size={type.helper} color={colors.secondary}>
-                    Closes {formatShortDay(now.to)} · paid {formatShortDay(now.payDay)}
+                    {period(now)} · recorded so far
                   </Text>
                 </View>
                 <StatusTag label="Open" tone="blue" />
               </View>
-              <Line icon={Clock} label="Recorded so far" value={amount(now.units, unit)} />
+              {/* How much of it is already approved. */}
+              <View style={styles.bar}>
+                <View style={[styles.barFill, { width: `${now.units ? (approved / now.units) * 100 : 0}%` }]} />
+                {pending ? <View style={[styles.barWait, { flex: 1 }]} /> : null}
+              </View>
               <Line icon={Check} label="Approved" value={amount(approved, unit)} />
               {pending ? <Line icon={Hourglass} label="Waiting for the office" value={amount(pending, unit)} /> : null}
               {now.overtime ? (
                 <Line icon={TrendingUp} label="Overtime hours" value={amount(now.overtime, 'hour')} />
               ) : null}
               {now.miles ? <Line icon={Car} label="Mileage" value={`${now.miles} miles`} /> : null}
-            </View>
+              <Line icon={CalendarCheck} label="Closes" value={formatShortDay(now.to)} />
+            </Panel>
             <Text size={type.helper} color={colors.secondary}>
-              No amount is shown yet. Payroll works out your pay after the period closes, and the pay stub appears here
-              on pay day.
+              Your pay is worked out after the period closes. The pay stub appears here on {formatShortDay(now.payDay)}.
             </Text>
 
             <SectionLabel>Previous pay periods</SectionLabel>
@@ -168,7 +172,7 @@ export default function Payroll() {
                   key={p.id}
                   left={<Badge icon={Banknote} tone="green" />}
                   title={period(p)}
-                  line={`${amount(p.units, p.unit)}${p.overtime ? ` · ${short(p.overtime)} overtime` : ''} · paid ${formatShortDay(p.payDay)}`}
+                  line={`${amount(p.units, p.unit)}\nPaid ${formatShortDay(p.payDay)}`}
                   right={
                     <Text weight="semibold" size={type.body} color={colors.text} style={styles.number}>
                       {formatMoney(p.net)}
@@ -179,20 +183,12 @@ export default function Payroll() {
                 />
               ))}
             </Group>
-
-            <View style={styles.sum}>
-              <Sum label="Earned before tax" value={formatMoney(total.gross)} />
-              <View style={styles.sumRule} />
-              <Sum label="Take-home paid" value={formatMoney(total.net)} />
-              <View style={styles.sumRule} />
-              <Sum label="Next pay day" value={formatShortDay(now.payDay)} />
-            </View>
           </Rise>
         ) : null}
 
         {part === 'hours' ? (
           <Rise key="hours" style={styles.stack}>
-            <Chips
+            <PickChips
               options={pay.map((p, i) => (i === 0 ? 'This period' : period(p)))}
               value={at === 0 ? 'This period' : period(shown)}
               onPick={(label) =>
@@ -207,7 +203,7 @@ export default function Payroll() {
             />
 
             <SectionLabel>Recorded working hours</SectionLabel>
-            <View style={styles.card}>
+            <Panel>
               <View style={styles.cardTop}>
                 <View style={{ flex: 1 }}>
                   <Text weight="bold" size={20} color={colors.text} style={styles.bigDark}>
@@ -222,7 +218,7 @@ export default function Payroll() {
               {shown.weeks.map((w, i) => (
                 <Week key={i} label={`Week ${i + 1}`} value={w} unit={shown.unit} />
               ))}
-            </View>
+            </Panel>
 
             <SectionLabel>Approved and pending</SectionLabel>
             <View style={styles.pair}>
@@ -268,29 +264,26 @@ export default function Payroll() {
             ) : null}
 
             <SectionLabel>Overtime</SectionLabel>
-            <View style={styles.card}>
-              <View style={styles.line}>
-                <Badge icon={TrendingUp} tone={shown.overtime ? 'purple' : 'grey'} />
-                <View style={{ flex: 1 }}>
-                  <Text weight="semibold" size={type.body} color={colors.text}>
-                    {shown.unit === 'day'
-                      ? 'Does not apply'
-                      : shown.overtime
-                        ? `${amount(shown.overtime, 'hour')} of overtime`
-                        : 'No overtime this period'}
-                  </Text>
-                  <Text size={type.helper} color={colors.secondary}>
-                    {shown.unit === 'day'
-                      ? 'You are paid a daily rate, so there is no overtime.'
-                      : shown.overtime
-                        ? shown.open
-                          ? 'Paid at time and a half.'
-                          : `Paid at time and a half: + ${formatMoney(shown.overtimePay)}`
-                        : `Hours over ${OVERTIME_AFTER} in one week are paid at time and a half.`}
-                  </Text>
-                </View>
-              </View>
-            </View>
+            <Lead
+              icon={TrendingUp}
+              tone={shown.overtime ? 'purple' : 'grey'}
+              title={
+                shown.unit === 'day'
+                  ? 'Does not apply'
+                  : shown.overtime
+                    ? `${amount(shown.overtime, 'hour')} of overtime`
+                    : 'No overtime this period'
+              }
+              line={
+                shown.unit === 'day'
+                  ? 'You are paid a daily rate, so there is no overtime.'
+                  : shown.overtime
+                    ? shown.open
+                      ? 'Paid at time and a half.'
+                      : `Paid at time and a half: + ${formatMoney(shown.overtimePay)}`
+                    : `Hours over ${OVERTIME_AFTER} in one week are paid at time and a half.`
+              }
+            />
 
             <Button label="Ask to correct my hours" kind="soft" icon={Clock} onPress={() => setForm('hours')} />
           </Rise>
@@ -335,25 +328,19 @@ export default function Payroll() {
             </Text>
 
             <SectionLabel>Payment history</SectionLabel>
-            <View style={styles.card}>
-              <Payment
-                when={formatShortDay(now.payDay)}
-                value="After closing"
-                method={now.method}
-                tag="Scheduled"
-                tone="blue"
-              />
+            <Group>
+              <Payment on={now.payDay} value="After closing" method={now.method} tag="Scheduled" tone="blue" />
               {past.map((p) => (
                 <Payment
                   key={p.id}
-                  when={formatShortDay(p.payDay)}
+                  on={p.payDay}
                   value={formatMoney(p.net)}
                   method={p.method}
                   tag="Paid"
                   tone="green"
                 />
               ))}
-            </View>
+            </Group>
           </Rise>
         ) : null}
 
@@ -390,6 +377,9 @@ export default function Payroll() {
               }>
               My payroll questions
             </SectionLabel>
+            {payQueries.length ? null : (
+              <Empty title="No questions yet" line="What you ask payroll shows here, with the answer." />
+            )}
             {payQueries.map((q) => (
               <Tap
                 key={q.id}
@@ -422,10 +412,21 @@ export default function Payroll() {
       <Sheet
         open={!!open}
         onClose={() => setOpen(null)}
-        title={open ? `Statement ${open.statement}` : ''}
-        line={open ? `${period(open)} · paid ${formatDay(open.payDay)}` : undefined}
+        title={open ? `Pay stub ${open.statement}` : ''}
+        line={open ? period(open) : undefined}
         icon={Receipt}
         tone="green">
+        {open ? (
+          <Lead icon={Banknote} tone="green" title="Take-home pay">
+            <Text weight="bold" size={28} color={colors.header} style={styles.net}>
+              {formatMoney(open.net)}
+            </Text>
+            <Text size={type.helper} color={colors.body}>
+              Paid {formatShortDay(open.payDay)}
+            </Text>
+          </Lead>
+        ) : null}
+        {open ? <SectionLabel>How it adds up</SectionLabel> : null}
         {open ? <Breakdown stub={open} /> : null}
         {open ? (
           <View style={styles.method}>
@@ -436,7 +437,7 @@ export default function Payroll() {
           </View>
         ) : null}
         <Button
-          label="This statement looks wrong"
+          label="This pay stub looks wrong"
           kind="outline"
           onPress={() => {
             setOpen(null);
@@ -457,13 +458,20 @@ export default function Payroll() {
         line={tax?.line}
         icon={Landmark}
         tone="purple">
-        <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
-          {tax?.ready
-            ? tax.form === 'W-2'
-              ? 'Your wage and tax statement for the year. You need it to file your tax return.'
-              : 'What you were paid as a contractor for the year. You need it to file your tax return.'
-            : 'This form is not ready yet. You get an alert here when it is.'}
-        </Text>
+        {tax ? (
+          <Lead
+            icon={Landmark}
+            tone={tax.ready ? 'purple' : 'grey'}
+            title={tax.ready ? 'Ready for your tax return' : 'Not ready yet'}
+            line={
+              tax.ready
+                ? tax.form === 'W-2'
+                  ? 'Your wage and tax statement for the year. You need it to file.'
+                  : 'What you were paid as a contractor for the year. You need it to file.'
+                : 'You get an alert here when it is.'
+            }
+          />
+        ) : null}
         {tax?.ready ? (
           <Button label={`Open in ${payrollProvider}`} icon={Landmark} onPress={() => setTax(null)} />
         ) : null}
@@ -480,23 +488,23 @@ export default function Payroll() {
         tone={query ? queryTone[query.status] : 'grey'}>
         {query ? (
           <>
-            <Track status={query.status} />
-            <View style={styles.card}>
+            <Panel>
+              <Track status={query.status} />
+            </Panel>
+            <Panel>
               <Fact label="Pay period" value={query.period} />
               {query.day ? <Fact label="Day" value={query.day} /> : null}
               {query.recorded !== undefined && query.worked !== undefined ? (
                 <Fact label="Hours" value={`Recorded ${short(query.recorded)} · worked ${short(query.worked)}`} />
               ) : null}
               <Fact label="What you wrote" value={query.text || 'No details added'} />
-            </View>
-            <View style={[styles.answer, query.answer ? null : { backgroundColor: '#EEF3F1' }]}>
-              <Text weight="semibold" size={type.label} color={query.answer ? tones.green.fg : colors.secondary}>
-                {query.answer ? 'Payroll answered' : 'No answer yet'}
-              </Text>
-              <Text size={type.body} color={colors.text}>
-                {query.answer ?? 'Payroll usually answers within two working days. You will get an alert.'}
-              </Text>
-            </View>
+            </Panel>
+            <Lead
+              icon={query.answer ? Check : Hourglass}
+              tone={query.answer ? 'green' : 'grey'}
+              title={query.answer ? 'Payroll answered' : 'No answer yet'}
+              line={query.answer ?? 'Payroll usually answers within two working days. You will get an alert.'}
+            />
           </>
         ) : null}
       </Sheet>
@@ -551,10 +559,8 @@ function AskSheet({
       line="Payroll gets this and writes back"
       icon={hours ? Clock : FileQuestion}
       tone={hours ? 'blue' : 'amber'}>
-      <Text weight="semibold" size={type.helper} color={colors.secondary}>
-        Which pay period?
-      </Text>
-      <Chips
+      <SectionLabel>Which pay period?</SectionLabel>
+      <PickChips
         options={pay.map((p, i) => (i === 0 ? 'This period' : period(p)))}
         value={at === 0 ? 'This period' : period(stub)}
         onPick={(label) => {
@@ -570,28 +576,22 @@ function AskSheet({
       />
       {hours ? (
         <>
-          <Text weight="semibold" size={type.helper} color={colors.secondary}>
-            Which day?
-          </Text>
-          <Chips options={days} value={day} onPick={setDay} name="Day" />
+          <SectionLabel>Which day?</SectionLabel>
+          <PickChips options={days} value={day} onPick={setDay} name="Day" />
           <View style={styles.pair}>
             <Stepper label="Recorded" value={recorded} onChange={setRecorded} />
             <Stepper label="Really worked" value={worked} onChange={setWorked} />
           </View>
-          <Text weight="semibold" size={type.helper} color={colors.secondary}>
-            Why?
-          </Text>
-          <Chips options={correctionReasons} value={about} onPick={setAbout} name="Reason" />
+          <SectionLabel>Why?</SectionLabel>
+          <PickChips options={correctionReasons} value={about} onPick={setAbout} name="Reason" />
         </>
       ) : (
         <>
-          <Text weight="semibold" size={type.helper} color={colors.secondary}>
-            What is wrong?
-          </Text>
-          <Chips options={discrepancyKinds} value={about} onPick={setAbout} name="What is wrong" />
+          <SectionLabel>What is wrong?</SectionLabel>
+          <PickChips options={discrepancyKinds} value={about} onPick={setAbout} name="What is wrong" />
         </>
       )}
-      <Field
+      <NoteBox
         value={text}
         onChangeText={setText}
         multiline
@@ -638,18 +638,7 @@ function Track({ status }: { status: PayQueryStatus }) {
 function Breakdown({ stub: p }: { stub: PayStub }) {
   const regular = p.units - p.overtime;
   return (
-    <View style={styles.card}>
-      <View style={styles.cardTop}>
-        <View style={{ flex: 1 }}>
-          <Text weight="bold" size={type.cardTitle} color={colors.text}>
-            {period(p)}
-          </Text>
-          <Text size={type.helper} color={colors.secondary}>
-            Paid {formatShortDay(p.payDay)}
-          </Text>
-        </View>
-        <StatusTag label="Paid" tone="green" />
-      </View>
+    <Panel>
       <Line
         icon={Clock}
         label={`${amount(regular, p.unit)} × ${formatMoney(p.rate)}`}
@@ -674,7 +663,7 @@ function Breakdown({ stub: p }: { stub: PayStub }) {
           {formatMoney(p.net)}
         </Text>
       </View>
-    </View>
+    </Panel>
   );
 }
 
@@ -757,49 +746,25 @@ function Tile({
 }
 
 function Payment({
-  when,
+  on,
   value,
   method,
   tag,
   tone,
 }: {
-  when: string;
+  on: Date;
   value: string;
   method: string;
   tag: string;
   tone: Tone;
 }) {
   return (
-    <View style={styles.line}>
-      <View style={{ flex: 1 }}>
-        <Text weight="medium" size={type.body} color={colors.text} style={styles.number}>
-          {value}
-        </Text>
-        <Text size={type.label} color={colors.secondary} numberOfLines={1}>
-          {when} · {method}
-        </Text>
-      </View>
-      <StatusTag label={tag} tone={tone} />
-    </View>
-  );
-}
-
-function Sum({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <Text size={type.label} color={colors.secondary} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text
-        weight="semibold"
-        size={type.body}
-        color={colors.text}
-        style={styles.number}
-        numberOfLines={1}
-        adjustsFontSizeToFit>
-        {value}
-      </Text>
-    </View>
+    <ListRow
+      left={<DayTile day={formatShortDay(on).split(' ')[0]} date={on.getDate()} tone={tone} />}
+      title={value}
+      line={method}
+      right={<StatusTag label={tag} tone={tone} />}
+    />
   );
 }
 
@@ -818,7 +783,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (next: number) => void }) {
   return (
-    <View style={[styles.tile, { backgroundColor: colors.fill, alignItems: 'center' }]}>
+    <View style={[styles.tile, { backgroundColor: colors.white, alignItems: 'center' }, styles.outlined]}>
       <Text size={type.label} color={colors.secondary}>
         {label}
       </Text>
@@ -850,52 +815,6 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
   );
 }
 
-function Chips({
-  options,
-  value,
-  onPick,
-  name,
-}: {
-  options: readonly string[];
-  value: string;
-  onPick: (o: string) => void;
-  name: string;
-}) {
-  return (
-    <View style={styles.chips} accessibilityRole="radiogroup">
-      {options.map((o) => {
-        const on = value === o;
-        return (
-          <Tap
-            key={o}
-            onPress={() => onPick(o)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={`${name}: ${o}`}
-            style={[styles.chip, on && styles.chipOn]}>
-            <Text weight={on ? 'semibold' : 'medium'} size={type.helper} color={on ? colors.white : colors.body}>
-              {o}
-            </Text>
-          </Tap>
-        );
-      })}
-    </View>
-  );
-}
-
-function Field(props: TextInputProps) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <TextInput
-      placeholderTextColor={colors.empty}
-      {...props}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[styles.field, focused && styles.fieldFocus]}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
   stack: { gap: 12 },
   caps: { textTransform: 'uppercase', letterSpacing: 1 },
@@ -913,7 +832,16 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255,255,255,0.22)',
   },
-  card: { padding: 13, gap: 10, borderRadius: 20, backgroundColor: colors.white, boxShadow: FLOAT },
+  card: {
+    padding: 15,
+    gap: 14,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
+  },
+  net: { letterSpacing: -1, lineHeight: 36, fontVariant: ['tabular-nums'] },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   lineIcon: { width: 20, alignItems: 'center' },
@@ -925,13 +853,13 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  sum: { flexDirection: 'row', gap: 10, padding: 13, borderRadius: 20, backgroundColor: colors.tealSoft },
-  sumRule: { width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(14,163,131,0.35)' },
+  outlined: { borderWidth: 1, borderColor: 'rgba(11,59,60,0.1)' },
   pair: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, padding: 12, gap: 4, borderRadius: 18 },
-  bar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.line },
-  barFill: { height: 6, backgroundColor: colors.teal },
-  barOver: { height: 6, backgroundColor: tones.purple.edge },
+  bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.line },
+  barFill: { height: 8, backgroundColor: colors.teal },
+  barWait: { height: 8, backgroundColor: '#F6C667' },
+  barOver: { height: 8, backgroundColor: tones.purple.edge },
   method: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -940,7 +868,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: colors.tealRow,
   },
-  answer: { padding: 12, gap: 4, borderRadius: 16, backgroundColor: tones.green.bg },
   track: { flexDirection: 'row' },
   trackStep: { flex: 1, gap: 5 },
   trackTop: { flexDirection: 'row', alignItems: 'center' },
@@ -957,37 +884,11 @@ const styles = StyleSheet.create({
   trackBarOn: { backgroundColor: colors.teal },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.tealSoft,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    minHeight: 36,
-    justifyContent: 'center',
-    paddingHorizontal: 13,
-    borderRadius: 18,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipOn: { backgroundColor: colors.teal, borderColor: colors.teal },
-  field: {
-    ...noOutline,
-    minHeight: 84,
-    textAlignVertical: 'top',
-    fontFamily: fonts.regular,
-    fontSize: 16,
-    color: colors.text,
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  fieldFocus: { borderColor: colors.teal, boxShadow: '0 0 0 4px rgba(14,163,131,0.12)' },
 });

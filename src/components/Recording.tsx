@@ -2,6 +2,8 @@ import { Check, Video } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
+import { Group } from '@/components/List';
+import { ChoiceRow } from '@/components/Panels';
 import { prefersReducedMotion, Tap, Text } from '@/components/ui';
 import { Avatar } from '@/components/visit';
 import { colors, type } from '@/theme';
@@ -130,6 +132,37 @@ export function TickLine({
         {children}
       </Text>
     </Tap>
+  );
+}
+
+/** The people something can be shared with, one row each with their picture. Several may be on. */
+export function PeoplePicker({
+  people,
+  chosen,
+  onToggle,
+  label,
+}: {
+  people: { name: string; line?: string }[];
+  chosen: string[];
+  onToggle: (name: string) => void;
+  /** Read before each name by a screen reader, for example "Share with". */
+  label: string;
+}) {
+  return (
+    <Group>
+      {people.map((p) => (
+        <ChoiceRow
+          key={p.name}
+          many
+          left={<Avatar name={p.name} size={36} />}
+          title={p.name}
+          line={p.line}
+          on={chosen.includes(p.name)}
+          label={`${label}: ${p.name}`}
+          onPress={() => onToggle(p.name)}
+        />
+      ))}
+    </Group>
   );
 }
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Svg, {
   Circle,
   Defs,
@@ -5,6 +6,7 @@ import Svg, {
   G,
   Line,
   LinearGradient,
+  Mask,
   Path,
   RadialGradient,
   Rect,
@@ -13,18 +15,38 @@ import Svg, {
 
 import { colors } from '@/theme';
 
-// The daylight pictures behind the language and sign-in screens. Where the welcome slides are lit
-// like evening film stills, these two are a bright morning: a pale sky, soft hills in mint, and
-// one idea each. Language is a globe with places marked on it and a letter on its way round it.
+// The daylight pictures behind every screen before sign-in is done. Where the welcome slides are lit
+// like evening film stills, these are a bright morning: a pale sky, soft hills in mint, and one
+// idea each. Language is a globe with places marked on it and a letter on its way round it.
 // Sign-in is the road from the caregiver to a client's home.
 
-const sky = { top: '#CDF2E5', bottom: '#F4FBF7' };
 const hill = { far: '#C4EEDF', mid: '#A5E3CF', near: '#86D6BD' };
 const tree = '#57BDA1';
 const sun = '#FFC56B';
 
-/** The colors of the sky, for the gradient the picture sits on. */
-export const lightSky = [sky.top, sky.bottom] as const;
+/**
+ * The ground of a picture. It thins out to nothing toward the bottom, so the picture melts into
+ * the surface it stands on and never ends in a line.
+ */
+function Melt({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <>
+      <Defs>
+        <LinearGradient id={`${id}-fade`} x1={0} y1={212} x2={0} y2={298} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={1} />
+          <Stop offset="0.3" stopColor="#FFFFFF" stopOpacity={0.84} />
+          <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={0.46} />
+          <Stop offset="0.8" stopColor="#FFFFFF" stopOpacity={0.12} />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+        </LinearGradient>
+        <Mask id={`${id}-melt`} x={-400} y={0} width={1160} height={340} maskUnits="userSpaceOnUse">
+          <Rect x={-400} y={0} width={1160} height={340} fill={`url(#${id}-fade)`} />
+        </Mask>
+      </Defs>
+      <G mask={`url(#${id}-melt)`}>{children}</G>
+    </>
+  );
+}
 
 function Cloud({ x, y, s, opacity = 0.95 }: { x: number; y: number; s: number; opacity?: number }) {
   return (
@@ -126,7 +148,7 @@ function Hills() {
 /** Language: one world, with places marked on it and a letter flying round. */
 export function GlobeArt() {
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 360 300" preserveAspectRatio="xMidYMax slice">
+    <Svg width="100%" height="100%" viewBox="0 0 360 300" preserveAspectRatio="xMidYMax meet">
       <Defs>
         <RadialGradient id="lg-globe" cx="34%" cy="26%" r="85%">
           <Stop offset="0" stopColor="#C9FBEA" />
@@ -139,12 +161,14 @@ export function GlobeArt() {
       <Cloud x={246} y={132} s={0.6} opacity={0.8} />
       <Cloud x={338} y={170} s={0.7} opacity={0.85} />
       <Birds x={96} y={128} />
-      <Hills />
-      <Pine x={24} y={258} h={22} />
-      <Pine x={42} y={255} h={15} />
-      <Pine x={318} y={252} h={24} />
-      <Pine x={338} y={249} h={16} />
-      <Path d="M-400 286 Q60 262 180 280 Q300 296 760 272 V340 H-400 Z" fill={hill.near} />
+      <Melt id="lg">
+        <Hills />
+        <Pine x={24} y={258} h={22} />
+        <Pine x={42} y={255} h={15} />
+        <Pine x={318} y={252} h={24} />
+        <Pine x={338} y={249} h={16} />
+        <Path d="M-400 286 Q60 262 180 280 Q300 296 760 272 V340 H-400 Z" fill={hill.near} />
+      </Melt>
 
       {/* The path the letter flies, behind the globe and round to the front */}
       <Ellipse
@@ -226,10 +250,36 @@ export function GlobeArt() {
   );
 }
 
+/** Setting up the account: open hills on a clear morning, with room in the middle for the step's badge. */
+export function HillsArt() {
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 360 300" preserveAspectRatio="xMidYMax meet">
+      <Sun id="lh-sun" x={318} y={78} r={20} />
+      <Cloud x={252} y={58} s={0.75} />
+      <Cloud x={28} y={130} s={0.7} opacity={0.85} />
+      <Cloud x={344} y={168} s={0.6} opacity={0.8} />
+      <Birds x={272} y={128} />
+      <Melt id="lh">
+        <Hills />
+        <Pine x={6} y={260} h={26} />
+        <Pine x={28} y={257} h={18} />
+        <Pine x={76} y={258} h={13} />
+        <Pine x={296} y={252} h={18} />
+        <Pine x={330} y={250} h={28} />
+        <Pine x={352} y={248} h={18} />
+        <Path d="M-400 288 Q60 264 180 280 Q300 296 760 274 V340 H-400 Z" fill={hill.near} />
+      </Melt>
+      <Ellipse cx={180} cy={240} rx={54} ry={7} fill={colors.header} opacity={0.12} />
+      <Sparkle x={58} y={196} s={5} color={sun} opacity={0.95} />
+      <Sparkle x={286} y={206} s={5} opacity={0.5} />
+    </Svg>
+  );
+}
+
 /** Sign-in: the road from the caregiver, on the left, to a client's home on the right. */
 export function RoadArt() {
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 360 300" preserveAspectRatio="xMidYMax slice">
+    <Svg width="100%" height="100%" viewBox="0 0 360 300" preserveAspectRatio="xMidYMax meet">
       <Defs>
         <LinearGradient id="lr-roof" x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor="#2FCFA8" />
@@ -239,6 +289,19 @@ export function RoadArt() {
           <Stop offset="0" stopColor="#FFD3C2" />
           <Stop offset="1" stopColor={colors.coral} />
         </LinearGradient>
+        <LinearGradient id="lr-wall" x1="0" y1="0" x2="1" y2="0.6">
+          <Stop offset="0" stopColor="#FFFFFF" />
+          <Stop offset="0.6" stopColor="#FFFFFF" />
+          <Stop offset="1" stopColor="#CFE9E0" />
+        </LinearGradient>
+        <LinearGradient id="lr-pane" x1="0" y1="0" x2="0.6" y2="1">
+          <Stop offset="0" stopColor="#FFE9BF" />
+          <Stop offset="1" stopColor="#FFB94F" />
+        </LinearGradient>
+        <RadialGradient id="lr-warm" cx={293} cy={238} r={52} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={sun} stopOpacity={0.4} />
+          <Stop offset="1" stopColor={sun} stopOpacity={0} />
+        </RadialGradient>
         <LinearGradient id="lr-road" x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.95} />
           <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0.6} />
@@ -248,14 +311,24 @@ export function RoadArt() {
       <Cloud x={292} y={70} s={0.9} />
       <Cloud x={120} y={150} s={0.55} opacity={0.8} />
       <Cloud x={20} y={170} s={0.6} opacity={0.75} />
-      <Birds x={238} y={120} />
-      <Hills />
-      <Pine x={150} y={256} h={15} />
-      <Pine x={206} y={262} h={20} />
-      <Pine x={222} y={260} h={13} />
-      <Path d="M-400 290 Q40 268 170 284 Q300 298 760 276 V340 H-400 Z" fill={hill.near} />
+      <Birds x={150} y={176} />
+      <Melt id="lr">
+        <Hills />
+        <Pine x={150} y={256} h={15} />
+        <Pine x={206} y={262} h={20} />
+        <Pine x={222} y={260} h={13} />
+        <Path d="M-400 290 Q40 268 170 284 Q300 298 760 276 V340 H-400 Z" fill={hill.near} />
+      </Melt>
 
-      {/* The road between them */}
+      {/* The road between them, with its own soft shadow */}
+      <Path
+        d="M70 266 C120 290 170 236 214 260 C240 274 262 266 280 254"
+        stroke={colors.tealDark}
+        strokeOpacity={0.14}
+        strokeWidth={12}
+        strokeLinecap="round"
+        fill="none"
+      />
       <Path
         d="M70 262 C120 286 170 232 214 256 C240 270 262 262 280 250"
         stroke="url(#lr-road)"
@@ -283,6 +356,15 @@ export function RoadArt() {
         strokeWidth={1.6}
         fill="none"
       />
+      {/* Light along its left shoulder */}
+      <Path
+        d="M50.5 224 A16 16 0 0 1 60 205.5"
+        stroke="#FFFFFF"
+        strokeOpacity={0.75}
+        strokeWidth={2.6}
+        strokeLinecap="round"
+        fill="none"
+      />
       <Circle cx={66} cy={220} r={10.5} fill="#FFFFFF" />
       <Circle cx={66} cy={216.5} r={3.6} fill={colors.header} />
       <Path d="M59 226 Q59 221 66 221 Q73 221 73 226 Z" fill={colors.header} />
@@ -301,8 +383,11 @@ export function RoadArt() {
         strokeLinecap="round"
         fill="none"
       />
+      <Circle cx={293} cy={238} r={52} fill="url(#lr-warm)" />
       <Rect x={310} y={184} width={10} height={22} rx={2} fill="#0B8F73" />
-      <Rect x={266} y={208} width={54} height={44} rx={5} fill="#FFFFFF" />
+      <Rect x={266} y={208} width={54} height={44} rx={5} fill="url(#lr-wall)" />
+      {/* The shade the roof throws on the wall */}
+      <Path d="M266 212 H320 V217 L293 214.5 L266 217 Z" fill={colors.header} opacity={0.1} />
       <Path
         d="M256 212 L293 180 L330 212 Z"
         fill="url(#lr-roof)"
@@ -310,10 +395,16 @@ export function RoadArt() {
         strokeWidth={1.6}
         strokeLinejoin="round"
       />
+      {/* The far half of the roof turns away from the sun */}
+      <Path d="M293 181 L328 211 H293 Z" fill={colors.header} opacity={0.16} />
       <Path d="M286 252 V236 A7 7 0 0 1 300 236 V252 Z" fill={colors.header} />
       <Circle cx={297} cy={244} r={1.2} fill={sun} />
-      <Rect x={271} y={220} width={10} height={10} rx={2} fill={sun} />
-      <Rect x={305} y={220} width={10} height={10} rx={2} fill={sun} />
+      {[270, 304].map((x) => (
+        <G key={x}>
+          <Rect x={x} y={220} width={12} height={12} rx={2.5} fill="url(#lr-pane)" />
+          <Path d={`M${x + 6} 220 V232 M${x} 226 H${x + 12}`} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={1.1} />
+        </G>
+      ))}
       <Path d="M293 201.5 C288 198 289.5 193.5 293 196 C296.5 193.5 298 198 293 201.5 Z" fill="#FFFFFF" />
       <Path
         d="M316 180 q-5 -7 1 -13 q5 -6 0 -13"

@@ -1,23 +1,31 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowRight, Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Flag } from '@/components/Flag';
-import { GlobeArt, lightSky } from '@/components/LightArt';
+import { GlobeArt } from '@/components/LightArt';
+import { PrismSurface } from '@/components/PrismArt';
+import { SceneLayer, type Curve } from '@/components/SceneLayer';
 import { Button, GoChevrons, prefersReducedMotion, SlideIn, Tap, Text } from '@/components/ui';
 import { getLanguage, languages, saveLanguage, type LanguageCode } from '@/language';
-import { colors } from '@/theme';
+import { colors, type } from '@/theme';
 
 const native = Platform.OS !== 'web';
 
+// The front of the letter's way round the world, the same curve it is drawn with.
+const orbit: Curve[] = [
+  [[70, 204], [123, 219], [187, 209], [262, 176]], // prettier-ignore
+];
+/** A few words in the language itself, so the right one is recognized at a glance. */
+const greeting: Record<LanguageCode, string> = { en: 'Good to have you here', es: 'Qué bueno tenerte aquí' };
+
 // "Hello" in both languages, floating by the globe. The one for the picked language lights up.
-const hellos: { code: LanguageCode; word: string; left: `${number}%`; top: number }[] = [
-  { code: 'en', word: 'Hello', left: '8%', top: 84 },
-  { code: 'es', word: 'Hola', left: '70%', top: 176 },
+const hellos: { code: LanguageCode; word: string; left: `${number}%`; top: `${number}%` }[] = [
+  { code: 'en', word: 'Hello', left: '8%', top: '26%' },
+  { code: 'es', word: 'Hola', left: '74%', top: '65%' },
 ];
 
 /** One greeting: a small white bubble that bobs on its own beat and grows when its language is picked. */
@@ -107,9 +115,14 @@ function Choice({
         accessibilityLabel={name}
         style={[styles.row, active && styles.rowActive]}>
         <Flag code={code} size={34} />
-        <Text weight={active ? 'semibold' : 'medium'} size={15} color={colors.text} style={styles.name}>
-          {name}
-        </Text>
+        <View style={styles.name}>
+          <Text weight="semibold" size={15} color={colors.text}>
+            {name}
+          </Text>
+          <Text size={type.helper} color={active ? colors.tealDark : colors.secondary}>
+            {greeting[code]}
+          </Text>
+        </View>
         <View style={[styles.radio, active && styles.radioActive]}>
           <Animated.View style={{ opacity: tick, transform: [{ scale: tick }] }}>
             <Check size={14} color={colors.white} strokeWidth={3.2} />
@@ -124,6 +137,9 @@ function Choice({
 export default function Language() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // The world gives way on a short phone, so both languages and the button stay in view.
+  const top = Math.round(Math.min(340, Math.max(232, height * 0.38)));
   const [picked, setPicked] = useState<LanguageCode>(getLanguage);
 
   function next() {
@@ -135,10 +151,13 @@ export default function Language() {
     <SlideIn style={styles.root}>
       <StatusBar style="dark" />
 
-      {/* A bright morning sky with the world in it, and "hello" in both languages beside it. */}
-      <LinearGradient colors={lightSky} style={[styles.hero, { height: 300 + insets.top }]}>
+      {/* One prism surface behind it all; the world on top, with "hello" in both languages beside it. */}
+      <PrismSurface formTop={insets.top + top} />
+      <View style={{ height: top + insets.top }}>
         <View style={styles.art} pointerEvents="none">
-          <GlobeArt />
+          <SceneLayer route={orbit}>
+            <GlobeArt />
+          </SceneLayer>
         </View>
         <View style={[styles.hellos, { top: insets.top }]} pointerEvents="none">
           {hellos.map((h, i) => (
@@ -153,7 +172,7 @@ export default function Language() {
           style={[styles.back, { top: insets.top + 6 }]}>
           <GoChevrons back color={colors.header} size={20} />
         </Pressable>
-      </LinearGradient>
+      </View>
 
       <View style={styles.body}>
         <View style={styles.column}>
@@ -163,7 +182,7 @@ export default function Language() {
               language
             </Text>
           </Text>
-          <Text size={14} color={colors.secondary} style={styles.line}>
+          <Text size={14} color={colors.body} style={styles.line}>
             The whole app will speak it. You can change it later.
           </Text>
         </View>
@@ -195,9 +214,8 @@ export default function Language() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F4FBF7' },
-  hero: { overflow: 'hidden' },
   art: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  hellos: { position: 'absolute', left: 0, right: 0, height: 300 },
+  hellos: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   hello: {
     position: 'absolute',
     paddingHorizontal: 12,
@@ -209,15 +227,8 @@ const styles = StyleSheet.create({
   },
   helloOn: { backgroundColor: colors.teal },
   back: { position: 'absolute', left: 20, width: 48, height: 44, alignItems: 'flex-start', justifyContent: 'center' },
-  // The page rises over the foot of the picture with a soft round top.
-  body: {
-    flex: 1,
-    marginTop: -26,
-    paddingTop: 24,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: '#F4FBF7',
-  },
+  // The words sit straight on the surface: no sheet, no edge.
+  body: { flex: 1, paddingTop: 10 },
   // Keeps the page phone-sized on a tablet or in a browser.
   column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20 },
   title: { letterSpacing: -0.8, lineHeight: 32 },
@@ -227,19 +238,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 56,
+    minHeight: 66,
     paddingHorizontal: 14,
-    borderRadius: 18,
-    backgroundColor: colors.white,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.8)',
     borderWidth: 1.5,
-    borderColor: 'transparent',
+    borderColor: 'rgba(11,127,103,0.14)',
     boxShadow: '0 1px 2px rgba(11,59,60,0.04), 0 10px 22px -12px rgba(11,59,60,0.16)',
   },
   rowActive: {
+    backgroundColor: colors.tealRow,
     borderColor: colors.teal,
     boxShadow: '0 0 0 4px rgba(14,163,131,0.12), 0 12px 24px -12px rgba(14,163,131,0.4)',
   },
-  name: { flex: 1, textAlign: 'left' },
+  name: { flex: 1, gap: 1 },
   radio: {
     width: 24,
     height: 24,

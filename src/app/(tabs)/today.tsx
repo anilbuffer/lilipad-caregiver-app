@@ -38,6 +38,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Badge, Group, LinkChip, ListRow, MiniBars, SectionLabel, Sheet, TextBadge } from '@/components/List';
+import { Lead } from '@/components/Panels';
 import { CareArt } from '@/components/Art';
 import { CardArt } from '@/components/OnboardingArt';
 import { SyncPanel } from '@/components/Sync';
@@ -491,6 +492,13 @@ export default function Today() {
         line={`${dueCount} ${dueCount === 1 ? 'item needs' : 'items need'} you · training and documents`}
         icon={GraduationCap}
         tone={dueCreds.some((c) => c.expired) ? 'red' : 'amber'}>
+        <Lead
+          icon={GraduationCap}
+          tone={dueCreds.some((c) => c.expired) ? 'red' : 'amber'}
+          title={dueCreds.some((c) => c.expired) ? 'Something is out of date' : 'Do these soon'}
+          line="Tap one to open it. You find them again under Training and Documents."
+        />
+        {dueCreds.length ? <SectionLabel>Certificates</SectionLabel> : null}
         {dueCreds.length ? (
           <Group>
             {dueCreds.map((c) => (
@@ -511,6 +519,7 @@ export default function Today() {
             ))}
           </Group>
         ) : null}
+        {dueCourses.length ? <SectionLabel>Courses</SectionLabel> : null}
         {dueCourses.length ? (
           <Group>
             {dueCourses.map((c) => (
@@ -525,6 +534,7 @@ export default function Today() {
             ))}
           </Group>
         ) : null}
+        {supervisoryDue ? <SectionLabel>Nurse visit</SectionLabel> : null}
         {supervisoryDue ? (
           <Group>
             <ListRow
@@ -536,6 +546,7 @@ export default function Today() {
             />
           </Group>
         ) : null}
+        {dueDocs.length ? <SectionLabel>Documents</SectionLabel> : null}
         {dueDocs.length ? (
           <Group>
             {dueDocs.map((d) => (

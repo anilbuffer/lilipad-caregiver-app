@@ -1,7 +1,5 @@
 import { useRouter } from 'expo-router';
 import {
-  Circle,
-  CircleCheck,
   Folder as FolderIcon,
   Image as ImageIcon,
   FolderPlus,
@@ -14,14 +12,17 @@ import {
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
-import { Chips } from '@/components/Recording';
-import { Tabs } from '@/components/Tabs';
-import { Button, GlassTile, Screen, Stats, StatusTag, Text, Swap } from '@/components/ui';
+import { Badge, Chevron, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { ChoiceRow, Empty, Lead } from '@/components/Panels';
+import { PeoplePicker } from '@/components/Recording';
+import { GlassTabs } from '@/components/Tabs';
+import { Button, Screen, StatusTag, Swap, Tap, Text } from '@/components/ui';
 import { asLength, teammates, type Folder, type Recording } from '@/data/recordings';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, type } from '@/theme';
+
+const people = teammates.map((t) => ({ name: t.name, line: t.role }));
 
 type Tab = 'all' | 'shared' | 'folders' | 'todos';
 
@@ -52,122 +53,163 @@ export default function Recordings() {
   const forMe = todos.filter((t) => t.to === me.name);
   const open = (r: Recording) => router.navigate({ pathname: '/recordings/[id]', params: { id: r.id } });
 
-  const row = (r: Recording) => {
+  // One recording as a card: what it was, what it was about, and what came out of it.
+  const card = (r: Recording) => {
     const waiting = r.suggestions.filter((s) => s.state === 'suggested').length;
     const f = folders.find((x) => x.id === r.folder);
+    const still = r.source === 'shot';
+    const facts = [
+      still ? 'Screenshot' : asLength(r.seconds),
+      r.by === me.name ? '' : `by ${r.by.split(/[ ,]/)[0]}`,
+      f?.name ?? '',
+      !still && r.shots.length ? `${r.shots.length} ${r.shots.length === 1 ? 'picture' : 'pictures'}` : '',
+    ].filter(Boolean);
     return (
-      <ListRow
+      <Tap
         key={r.id}
-        left={
-          <Badge
-            icon={r.source === 'shot' ? ImageIcon : Video}
-            tone={r.source === 'shot' ? 'purple' : r.by === me.name ? 'teal' : 'blue'}
-          />
-        }
-        title={r.name}
-        line={`${r.when} · ${r.source === 'shot' ? 'Screenshot' : asLength(r.seconds)}${r.by === me.name ? '' : ` · by ${r.by.split(/[ ,]/)[0]}`}${
-          f ? ` · ${f.name}` : ''
-        }`}
-        right={waiting ? <StatusTag label={`${waiting} to-do${waiting === 1 ? '' : 's'}`} tone="amber" /> : null}
         onPress={() => open(r)}
-      />
+        accessibilityLabel={`${r.name}, ${r.when}, ${facts.join(', ')}${waiting ? `, ${waiting} to-dos to check` : ''}`}
+        style={styles.card}
+        pressedStyle={{ backgroundColor: colors.tealRow }}>
+        <View style={styles.cardTop}>
+          <Badge icon={still ? ImageIcon : Video} tone={still ? 'purple' : r.by === me.name ? 'teal' : 'blue'} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="semibold" size={type.cardTitle} color={colors.text} numberOfLines={2}>
+              {r.name}
+            </Text>
+            <Text size={type.helper} color={colors.secondary}>
+              {r.when}
+            </Text>
+          </View>
+          <Chevron />
+        </View>
+        {r.summary ? (
+          <Text size={type.body} color={colors.body} numberOfLines={2} style={styles.about}>
+            {r.summary}
+          </Text>
+        ) : null}
+        <View style={styles.facts}>
+          {facts.map((x) => (
+            <View key={x} style={styles.fact}>
+              <Text weight="medium" size={type.helper} color={colors.body}>
+                {x}
+              </Text>
+            </View>
+          ))}
+          {waiting ? <StatusTag label={`${waiting} to-do${waiting === 1 ? '' : 's'} to check`} tone="amber" /> : null}
+        </View>
+      </Tap>
     );
   };
 
   const hero = (
-    <Stats style={{ marginTop: 12 }}>
-      <GlassTile label="Mine" value={String(mine.length)} line="Recorded" />
-      <GlassTile label="Shared" value={String(shared.length)} line="With me" />
-      <GlassTile
-        label="To-dos"
-        value={String(myTodos.length)}
-        line="For me"
-        color={myTodos.length ? '#FFD9A0' : colors.mint}
-      />
-    </Stats>
+    <GlassTabs<Tab>
+      value={tab}
+      onChange={setTab}
+      tabs={[
+        { key: 'all', label: 'All', count: visible.length },
+        { key: 'shared', label: 'Shared', count: shared.length },
+        { key: 'folders', label: 'Folders', count: folders.filter(canOpen).length },
+        { key: 'todos', label: 'To-dos', count: myTodos.length },
+      ]}
+    />
   );
 
   return (
-    <Screen back eyebrow="My record" title="Recordings" art="bloom" hero={hero}>
-      {/* Recordings are made on a computer. The phone is for watching, reading and the to-dos. */}
-      <View style={styles.desktop}>
-        <Monitor size={18} color={colors.tealDark} strokeWidth={2.2} />
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text weight="semibold" size={type.body} color={colors.text}>
-            Made with the desktop extension
-          </Text>
-          <Text size={type.helper} color={colors.secondary}>
-            Record on a computer with the LiliPad OS extension. Each recording shows here with its transcript and
-            to-dos.
-          </Text>
-        </View>
-      </View>
-
-      <Tabs<Tab>
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { key: 'all', label: 'All', icon: Video, count: visible.length },
-          { key: 'shared', label: 'Shared with me', icon: Users, count: shared.length },
-          { key: 'folders', label: 'Folders', icon: FolderIcon, count: folders.filter(canOpen).length },
-          { key: 'todos', label: 'My to-dos', icon: ListTodo, count: myTodos.length },
-        ]}
-      />
-
+    <Screen
+      back
+      eyebrow="My record"
+      title="Recordings"
+      intro="Meetings and trainings, with what was said and what to do next."
+      art="bloom"
+      hero={hero}>
       {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
       <Swap id={tab}>
         {tab === 'all' || tab === 'shared' ? (
-          (tab === 'all' ? visible : shared).length ? (
-            <Group>{(tab === 'all' ? visible : shared).map(row)}</Group>
-          ) : (
-            <Text size={type.helper} color={colors.secondary} style={styles.empty}>
-              {tab === 'all' ? 'No recordings yet. Start one above.' : 'Nothing has been shared with you yet.'}
-            </Text>
-          )
+          <View style={styles.stack}>
+            {(tab === 'all' ? visible : shared).length ? (
+              (tab === 'all' ? visible : shared).map(card)
+            ) : (
+              <Empty
+                title={tab === 'all' ? 'No recordings yet' : 'Nothing shared yet'}
+                line={
+                  tab === 'all'
+                    ? 'Record on a computer and it shows here.'
+                    : 'Recordings your team shares with you show here.'
+                }
+              />
+            )}
+            {/* Recordings are made on a computer. The phone is for watching, reading and the to-dos. */}
+            {tab === 'all' ? (
+              <Lead
+                icon={Monitor}
+                title="Made on your computer"
+                line="Record with the LiliPad OS desktop extension. Each one shows here with its transcript and to-dos."
+              />
+            ) : null}
+          </View>
         ) : null}
 
         {tab === 'folders' ? (
-          <>
-            <Group>
-              {folders.filter(canOpen).map((f) => (
-                <ListRow
-                  key={f.id}
-                  left={<Badge icon={FolderIcon} tone="amber" />}
-                  title={f.name}
-                  line={`${visible.filter((r) => r.folder === f.id).length} recordings · ${accessLine(f)}`}
-                  onPress={() => setOpenFolder(f.id)}
-                />
-              ))}
-            </Group>
+          <View style={styles.stack}>
+            <View style={styles.grid}>
+              {folders.filter(canOpen).map((f) => {
+                const n = visible.filter((r) => r.folder === f.id).length;
+                return (
+                  <Tap
+                    key={f.id}
+                    onPress={() => setOpenFolder(f.id)}
+                    accessibilityLabel={`${f.name}, ${n} ${n === 1 ? 'recording' : 'recordings'}. ${accessLine(f)}`}
+                    style={styles.folder}
+                    pressedStyle={{ backgroundColor: colors.tealRow }}>
+                    <View style={styles.folderTop}>
+                      <FolderIcon size={30} color="#F0A64A" fill="#FDEBC4" strokeWidth={1.8} />
+                      <View style={{ flex: 1 }} />
+                      {f.access === 'team' ? (
+                        <Users size={15} color={colors.secondary} />
+                      ) : (
+                        <Lock size={15} color={colors.secondary} />
+                      )}
+                    </View>
+                    <Text weight="semibold" size={type.cardTitle} color={colors.text} numberOfLines={2}>
+                      {f.name}
+                    </Text>
+                    <Text size={type.helper} color={colors.secondary}>
+                      {n} {n === 1 ? 'recording' : 'recordings'}
+                    </Text>
+                    <Text size={type.label} color={colors.secondary}>
+                      {f.access === 'team' ? 'Whole team' : `${f.access.length} people`}
+                    </Text>
+                  </Tap>
+                );
+              })}
+            </View>
             <Button label="New folder" kind="soft" icon={FolderPlus} onPress={() => setAdding(true)} />
-            <Text size={type.label} color={colors.secondary} style={styles.empty}>
+            <Text size={type.helper} color={colors.secondary} style={styles.empty}>
               A recording sits in one folder at a time. Whoever made the folder, or an Admin, decides who can open it.
             </Text>
-          </>
+          </View>
         ) : null}
 
         {tab === 'todos' ? (
-          <>
+          <View style={styles.stack}>
             <SectionLabel>Given to me</SectionLabel>
             {forMe.length ? (
               <Group>
                 {forMe.map((t) => (
-                  <ListRow
+                  <ChoiceRow
                     key={t.id}
-                    left={
-                      t.done ? <CircleCheck size={24} color={colors.teal} /> : <Circle size={24} color={colors.empty} />
-                    }
+                    many
                     title={t.task}
                     line={`${t.done ? 'Done' : `Due ${t.due}`} · from ${t.from}`}
+                    on={t.done}
                     label={`${t.task}. ${t.done ? 'Done. Mark as not done' : 'Mark as done'}`}
                     onPress={() => toggleTodo(t.id)}
                   />
                 ))}
               </Group>
             ) : (
-              <Text size={type.helper} color={colors.secondary} style={styles.empty}>
-                Nobody has given you a to-do.
-              </Text>
+              <Empty title="Nothing to do" line="Nobody has given you a to-do." />
             )}
             {given.length ? (
               <>
@@ -185,7 +227,7 @@ export default function Recordings() {
                 </Group>
               </>
             ) : null}
-          </>
+          </View>
         ) : null}
       </Swap>
 
@@ -221,20 +263,26 @@ export default function Recordings() {
                   ))}
               </Group>
             ) : (
-              <Text size={type.helper} color={colors.secondary}>
-                This folder is empty. Open a recording and choose “Folder” to put it here.
-              </Text>
+              <Empty title="This folder is empty" line="Open a recording and choose “Folder” to put it here." />
             )}
             <SectionLabel>Who can open this folder</SectionLabel>
             {folder.madeBy === me.name ? (
               <>
-                <Chips
+                <Group>
+                  <ChoiceRow
+                    many
+                    left={<Badge icon={Users} tone="teal" />}
+                    title="Everyone on the team"
+                    on={folder.access === 'team'}
+                    label="Can open: Everyone on the team"
+                    onPress={() => setAccess(folder.id, folder.access === 'team' ? [me.name] : 'team')}
+                  />
+                </Group>
+                <PeoplePicker
                   label="Can open"
-                  options={['Everyone on the team', ...teammates.map((t) => t.name)]}
-                  chosen={folder.access === 'team' ? ['Everyone on the team'] : folder.access}
+                  people={people}
+                  chosen={folder.access === 'team' ? [] : folder.access}
                   onToggle={(p) => {
-                    if (p === 'Everyone on the team')
-                      return setAccess(folder.id, folder.access === 'team' ? [me.name] : 'team');
                     const now = folder.access === 'team' ? [me.name] : folder.access;
                     setAccess(folder.id, now.includes(p) ? now.filter((x) => x !== p) : [...now, p]);
                   }}
@@ -244,12 +292,12 @@ export default function Recordings() {
                 </Text>
               </>
             ) : (
-              <View style={styles.locked}>
-                <Lock size={15} color={colors.secondary} />
-                <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-                  {accessLine(folder)}. Only {folder.madeBy} or an Admin can change this.
-                </Text>
-              </View>
+              <Lead
+                icon={Lock}
+                tone="grey"
+                title={folder.access === 'team' ? 'The whole team' : `${folder.access.length} people`}
+                line={`Only ${folder.madeBy} or an Admin can change this.`}
+              />
             )}
           </>
         ) : null}
@@ -272,9 +320,9 @@ export default function Recordings() {
           style={styles.input}
         />
         <SectionLabel>Who can open it</SectionLabel>
-        <Chips
+        <PeoplePicker
           label="Can open"
-          options={teammates.map((t) => t.name)}
+          people={people}
           chosen={onlyThese}
           onToggle={(p) => setOnlyThese((all) => (all.includes(p) ? all.filter((x) => x !== p) : [...all, p]))}
         />
@@ -301,24 +349,33 @@ export default function Recordings() {
 
 const styles = StyleSheet.create({
   empty: { textAlign: 'center', paddingVertical: 6 },
-  desktop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 16,
-    backgroundColor: '#E6F6F1',
-  },
-  locked: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 14,
+  stack: { gap: 12 },
+  card: {
+    gap: 11,
+    padding: 15,
+    borderRadius: 20,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
   },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  about: { lineHeight: 19 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  fact: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.tealRow },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  folder: {
+    width: '48%',
+    flexGrow: 1,
+    gap: 2,
+    padding: 14,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
+  },
+  folderTop: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 },
   input: {
     ...noOutline,
     minHeight: 46,

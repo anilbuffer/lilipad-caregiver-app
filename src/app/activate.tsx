@@ -37,12 +37,12 @@ import { colors, type } from '@/theme';
 
 type Step = 1 | 2 | 3 | 4;
 
-/** The picture in the dark area changes with the step. */
+/** The picture on top changes with the step. */
 const pictures: Record<Step, Pick<ComponentProps<typeof HeroPicture>, 'icon' | 'tags'>> = {
   1: { icon: MailOpen, tags: [{ icon: Mail, label: 'Your invite' }, { label: 'From your agency' }] },
   2: { icon: Lock, tags: [{ icon: Lock, label: 'Your password' }, { label: 'Only you know it' }] },
   3: { icon: Languages, tags: [{ label: 'English' }, { label: 'Español' }] },
-  4: { icon: ShieldCheck, tags: [{ icon: Smartphone, label: 'Authenticator app' }, { label: '6-digit code' }] },
+  4: { icon: ShieldCheck, tags: [{ icon: Smartphone, label: 'Authenticator' }, { label: '6-digit code' }] },
 };
 
 const emailLooksRight = (email: string) => /^\S+@\S+\.\S+$/.test(email.trim());
@@ -111,7 +111,7 @@ export default function Activate() {
   const eye = <EyeToggle shown={show} onToggle={() => setShow((v) => !v)} />;
 
   return (
-    <AuthShell small onBack={back} hero={<HeroPicture small key={step} {...pictures[step]} />}>
+    <AuthShell small onBack={back} hero={<HeroPicture key={step} {...pictures[step]} />}>
       <StepBars step={step} total={4} />
 
       {/* Each step slides in fresh. */}
@@ -214,7 +214,7 @@ export default function Activate() {
                 <Text weight="semibold" size={type.body} color={colors.text}>
                   Offer me extra hours
                 </Text>
-                <Text size={type.helper} color={colors.secondary}>
+                <Text size={type.helper} color={colors.body}>
                   Visits with clients you have not worked with yet. You can change this later in Schedule.
                 </Text>
               </View>
@@ -291,17 +291,17 @@ function How({ n, text }: { n: number; text: string }) {
 }
 
 const styles = StyleSheet.create({
-  choices: { gap: 10, marginBottom: 18 },
+  choices: { gap: 10, marginTop: 14, marginBottom: 18 },
   choice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     minHeight: 56,
     paddingHorizontal: 14,
-    borderRadius: 18,
-    backgroundColor: colors.white,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.8)',
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: 'rgba(11,127,103,0.14)',
   },
   choiceOn: { borderColor: colors.teal, backgroundColor: colors.tealRow },
   radio: {
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioOn: { backgroundColor: colors.teal, borderColor: colors.teal },
-  steps: { gap: 8, marginBottom: 14 },
+  steps: { gap: 8, marginTop: 12, marginBottom: 14 },
   how: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   howN: {
     width: 20,

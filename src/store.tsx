@@ -230,7 +230,8 @@ type Store = {
   /** Saves what the caregiver entered for a visit: ADLs, note, breaks, miles and so on. */
   updateVisit: (id: string, change: Partial<Visit>) => void;
   saveNote: (id: string) => void;
-  sendCorrection: (id: string, clockOut: string) => void;
+  /** The right clock-out time, and the clock-in time too when that was never recorded. */
+  sendCorrection: (id: string, clockOut: string, clockIn?: string) => void;
   /** For clients with a confidential address: whether the state record uses the substitute address. */
   addressOverrides: Record<string, AddressOverride>;
   /** Every look at, and every change around, a confidential address. Newest first; never edited. */
@@ -874,7 +875,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const sendCorrection = useCallback(
-    (id: string, time: string) => patch(id, { status: 'correction_pending', clockOut: time }),
+    (id: string, clockOut: string, clockIn?: string) =>
+      patch(id, { status: 'correction_pending', clockOut, ...(clockIn ? { clockIn } : null) }),
     [patch],
   );
 

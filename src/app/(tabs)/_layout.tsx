@@ -53,8 +53,9 @@ export default function TabLayout() {
 }
 
 /**
- * The phone's usual tab bar: it sits on the bottom edge, every tab shows its icon with its name
- * under it, and the chosen tab is teal. It keeps clear of the phone's home bar.
+ * The phone's usual tab bar: it sits on the bottom edge and every tab shows its icon with its name
+ * under it. The chosen tab's icon turns white on a dark teal pill, the same pill and light as the
+ * app's main buttons. It keeps clear of the phone's home bar.
  */
 function NavBar({ state, descriptors, navigateToTab, insets }: TabBarProps) {
   const [width, setWidth] = useState(0);
@@ -102,17 +103,23 @@ function NavBar({ state, descriptors, navigateToTab, insets }: TabBarProps) {
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {each ? (
         <Animated.View pointerEvents="none" style={[styles.pill, { left, width: Animated.subtract(right, left) }]}>
+          <LinearGradient
+            colors={['#21665B', colors.header]}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.gloss} />
           <Animated.View
             style={[
               styles.sheen,
               {
                 opacity: sheen.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }),
-                transform: [{ translateX: sheen.interpolate({ inputRange: [0, 1], outputRange: [-40, 90] }) }],
+                transform: [{ translateX: sheen.interpolate({ inputRange: [0, 1], outputRange: [-40, 100] }) }],
               },
             ]}>
             <LinearGradient
-              colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.95)', 'rgba(255,255,255,0)']}
+              colors={['rgba(94,224,181,0)', 'rgba(94,224,181,0.5)', 'rgba(94,224,181,0)']}
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={{ flex: 1 }}
@@ -153,17 +160,26 @@ function NavItem({
   focused: boolean;
   onPress: () => void;
 }) {
-  const tint = focused ? colors.tealDark : colors.secondary;
-  // The icon gives a small bounce as its tab is chosen.
+  // The icon gives a small bounce as its tab is chosen, and turns white as the pill arrives under it.
+  const [lit] = useState(() => new Animated.Value(focused ? 1 : 0));
   const [pop] = useState(() => new Animated.Value(1));
   const was = useRef(focused);
   useEffect(() => {
+    if (prefersReducedMotion()) lit.setValue(focused ? 1 : 0);
+    else {
+      Animated.timing(lit, {
+        toValue: focused ? 1 : 0,
+        duration: focused ? 200 : 120,
+        delay: focused ? 60 : 0,
+        useNativeDriver: native,
+      }).start();
+    }
     if (focused && !was.current && !prefersReducedMotion()) {
       pop.setValue(0.82);
       Animated.spring(pop, { toValue: 1, stiffness: 320, damping: 14, mass: 0.7, useNativeDriver: native }).start();
     }
     was.current = focused;
-  }, [focused, pop]);
+  }, [focused, pop, lit]);
   return (
     <Pressable
       onPress={onPress}
@@ -172,8 +188,12 @@ function NavItem({
       accessibilityLabel={badge ? `${label}, ${badge} to do` : label}
       android_ripple={{ color: 'rgba(14,163,131,0.14)', borderless: true, radius: 36 }}
       style={({ pressed }) => [styles.item, pressed && Platform.OS === 'ios' && { opacity: 0.6 }]}>
-      <Animated.View style={{ transform: [{ scale: pop }] }}>
-        <Icon size={23} color={tint} strokeWidth={focused ? 2.3 : 1.9} />
+      <Animated.View style={[styles.icon, { transform: [{ scale: pop }] }]}>
+        <Icon size={22} color={colors.secondary} strokeWidth={1.9} />
+        {/* The white icon lies exactly over the grey one and fades in. */}
+        <Animated.View style={[styles.lit, { opacity: lit }]}>
+          <Icon size={22} color={colors.white} strokeWidth={2.2} />
+        </Animated.View>
         {badge ? (
           <View style={styles.badge}>
             <Text weight="bold" size={10} color={colors.white}>
@@ -182,7 +202,11 @@ function NavItem({
           </View>
         ) : null}
       </Animated.View>
-      <Text weight={focused ? 'semibold' : 'medium'} size={11} color={tint} numberOfLines={1}>
+      <Text
+        weight={focused ? 'bold' : 'medium'}
+        size={11}
+        color={focused ? colors.header : colors.secondary}
+        numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -191,24 +215,25 @@ function NavItem({
 
 const native = Platform.OS !== 'web';
 /** How wide the pill behind the chosen icon is when it is at rest. */
-const PILL = 54;
+const PILL = 58;
 
 const styles = StyleSheet.create({
   pill: {
     position: 'absolute',
-    top: 7,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#DDF3EC',
+    top: 8,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.header,
     overflow: 'hidden',
+    boxShadow: '0 6px 14px -4px rgba(11,59,60,0.5)',
   },
   gloss: {
     position: 'absolute',
     top: 1,
-    left: 9,
-    right: 9,
+    left: 12,
+    right: 12,
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    backgroundColor: 'rgba(255,255,255,0.28)',
   },
   sheen: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 40 },
   bar: {
@@ -217,25 +242,27 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     flexDirection: 'row',
-    paddingTop: 6,
+    paddingTop: 8,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     backgroundColor: colors.white,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(11,59,60,0.14)',
-    boxShadow: '0 -4px 16px rgba(11,59,60,0.06)',
+    boxShadow: '0 -1px 2px rgba(11,59,60,0.04), 0 -10px 28px rgba(11,59,60,0.1)',
   },
   item: {
     flex: 1,
-    height: 48,
+    height: 50,
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 3,
     ...noOutline,
     ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
   },
+  // As tall as the pill, so the icon sits in the middle of it.
+  icon: { height: 32, alignItems: 'center', justifyContent: 'center' },
+  lit: { position: 'absolute', top: 5, left: 0 },
   badge: {
     position: 'absolute',
-    top: -5,
-    right: -11,
+    top: -2,
+    right: -13,
     minWidth: 17,
     height: 17,
     paddingHorizontal: 4,

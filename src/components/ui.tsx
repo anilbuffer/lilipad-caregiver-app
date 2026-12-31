@@ -525,7 +525,7 @@ export function Screen({
               {
                 paddingBottom: footer
                   ? Math.max(footHeight, 96) + 6
-                  : (back ? 24 : 74) + insets.bottom,
+                  : (back ? 24 : 80) + insets.bottom,
               },
             ]}
           >

@@ -1,4 +1,5 @@
 import { Check, ChevronRight, X, type LucideIcon } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Children, createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -260,6 +261,13 @@ export function Sheet({
             { paddingBottom: insets.bottom + 18 },
             { transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [0, 90] }) }] },
           ]}>
+          {/* White at the head, easing into the page colour, so there is no edge between the two. */}
+          <LinearGradient
+            colors={['#FFFFFF', '#F3FAF7', colors.page]}
+            locations={[0, 0.45, 1]}
+            style={styles.sheetWash}
+            pointerEvents="none"
+          />
           <View style={styles.sheetTop}>
             <View style={styles.grabber} />
             <View style={styles.sheetHead}>
@@ -284,12 +292,16 @@ export function Sheet({
               </Tap>
             </View>
           </View>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.sheetBody}>
-            {children}
-          </ScrollView>
+          <View style={styles.sheetScroll}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.sheetBody}>
+              {children}
+            </ScrollView>
+            {/* What scrolls up fades out under the head instead of being cut. */}
+            <LinearGradient colors={['#FFFFFF', 'rgba(255,255,255,0)']} style={styles.sheetFade} pointerEvents="none" />
+          </View>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -391,14 +403,23 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 32,
     boxShadow: '0 -14px 44px rgba(8,28,29,0.3)',
   },
-  // The white head of the sheet, with a hairline where the body begins.
+  sheetWash: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+  },
+  sheetScroll: { flexShrink: 1 },
+  sheetFade: { position: 'absolute', top: 0, right: 0, left: 0, height: 10 },
+  // The white head of the sheet. It has no line under it: the body begins white too.
   sheetTop: {
     backgroundColor: colors.white,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     paddingTop: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(11,59,60,0.07)',
   },
   grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#D9DFDD' },
   sheetHead: {
@@ -407,7 +428,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 13,
+    paddingBottom: 8,
   },
   done: {
     width: 38,
@@ -419,5 +440,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(14,163,131,0.2)',
   },
-  sheetBody: { paddingHorizontal: 16, paddingTop: 15, paddingBottom: 10, gap: 12 },
+  sheetBody: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, gap: 12 },
 });

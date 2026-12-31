@@ -16,7 +16,8 @@ import {
 import { useState } from 'react';
 import { Image, StyleSheet, TextInput, View } from 'react-native';
 
-import { Badge, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Lead, Panel } from '@/components/Panels';
 import { Button, Screen, StatusTag, Tap, Text } from '@/components/ui';
 import { Avatar } from '@/components/visit';
 import { services } from '@/data/services';
@@ -109,37 +110,32 @@ export default function Account() {
       </Group>
 
       <SectionLabel>Assigned services</SectionLabel>
-      <View style={styles.card}>
-        <Text size={type.label} color={colors.secondary}>
-          Program
-        </Text>
-        <Text weight="bold" size={type.body} color={colors.text}>
-          {info.short} · {info.name}
-        </Text>
-        {waivers.length ? (
-          <>
-            <Text size={type.label} color={colors.secondary} style={{ marginTop: 6 }}>
-              Waiver or benefit
+      <Panel>
+        <View style={styles.program}>
+          <Badge icon={HeartHandshake} tone="teal" />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="semibold" size={type.cardTitle} color={colors.text}>
+              {info.name}
             </Text>
-            <View style={styles.tags}>
-              {waivers.map((w) => (
-                <StatusTag key={w} label={w} tone="teal" />
-              ))}
-            </View>
-          </>
-        ) : null}
-        <Text size={type.label} color={colors.secondary} style={{ marginTop: 6 }}>
-          Service types you are authorized for
-        </Text>
+            <Text size={type.helper} color={colors.secondary}>
+              {[...new Set([info.short, ...waivers])].join(' · ')}
+            </Text>
+          </View>
+        </View>
         <View style={styles.tags}>
           {info.groups.map((g) => (
-            <StatusTag key={g.title} label={g.title} tone="grey" />
+            <View key={g.title} style={styles.tag}>
+              <Check size={13} color={colors.tealDark} strokeWidth={2.8} />
+              <Text weight="medium" size={type.helper} color={colors.body}>
+                {g.title}
+              </Text>
+            </View>
           ))}
         </View>
-        <Text size={type.label} color={colors.secondary} style={{ marginTop: 4 }}>
+        <Text size={type.helper} color={colors.secondary}>
           Set by your agency. You only see visits for these services.
         </Text>
-      </View>
+      </Panel>
 
       <SectionLabel>Security</SectionLabel>
       <ListRow
@@ -153,7 +149,17 @@ export default function Account() {
         Demo: every detail here is made up, and changes stay on this phone.
       </Text>
 
-      <Sheet open={panel === 'contact'} onClose={() => setPanel(null)} title="Contact details" icon={Pencil}>
+      <Sheet
+        open={panel === 'contact'}
+        onClose={() => setPanel(null)}
+        title="Contact details"
+        line="How your agency reaches you"
+        icon={Pencil}>
+        <Lead
+          icon={Phone}
+          title="Keep these up to date"
+          line="Your name and email are changed by your agency. Call the office for those."
+        />
         <Label>Mobile phone</Label>
         <TextInput
           value={phone}
@@ -173,12 +179,15 @@ export default function Account() {
             setPanel(null);
           }}
         />
-        <Text size={type.helper} color={colors.secondary} style={styles.center}>
-          Your name and email are changed by your agency. Call the office for those.
-        </Text>
       </Sheet>
 
-      <Sheet open={panel === 'password'} onClose={() => setPanel(null)} title="Change password" icon={KeyRound}>
+      <Sheet
+        open={panel === 'password'}
+        onClose={() => setPanel(null)}
+        title="Change password"
+        line="Only you should know it"
+        icon={KeyRound}
+        tone="amber">
         <Label>Current password</Label>
         <TextInput
           value={now}
@@ -197,7 +206,6 @@ export default function Account() {
           accessibilityLabel="New password"
           style={styles.box}
         />
-        {weak ? <Hint>Use at least 8 characters.</Hint> : null}
         <Label>New password again</Label>
         <TextInput
           value={again}
@@ -207,7 +215,11 @@ export default function Account() {
           accessibilityLabel="New password again"
           style={styles.box}
         />
-        {differs ? <Hint>The two new passwords are not the same.</Hint> : null}
+        {/* What a good password needs, ticked off while it is typed. */}
+        <View style={styles.checks}>
+          <Rule ok={next.length >= 8} bad={weak} text="At least 8 characters" />
+          <Rule ok={!!again && again === next} bad={differs} text="Both new passwords are the same" />
+        </View>
         <Button
           label="Change password"
           icon={KeyRound}
@@ -247,11 +259,17 @@ function Label({ children }: { children: string }) {
   );
 }
 
-function Hint({ children }: { children: string }) {
+/** One thing the new password needs: grey until it is true, red when it is wrong. */
+function Rule({ ok, bad, text }: { ok: boolean; bad: boolean; text: string }) {
   return (
-    <Text weight="semibold" size={type.helper} color={tones.red.fg}>
-      {children}
-    </Text>
+    <View style={styles.check} accessibilityLabel={`${text}: ${ok ? 'yes' : 'not yet'}`}>
+      <View style={[styles.checkMark, ok && { backgroundColor: colors.teal }]}>
+        <Check size={12} color={ok ? colors.white : colors.empty} strokeWidth={3.2} />
+      </View>
+      <Text weight="medium" size={type.helper} color={ok ? colors.tealDark : bad ? tones.red.fg : colors.secondary}>
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -279,16 +297,27 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.header,
   },
-  card: {
-    padding: 13,
-    gap: 4,
-    borderRadius: 20,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
-  },
+  program: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: colors.tealRow,
+  },
+  checks: { gap: 8, paddingVertical: 2 },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checkMark: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E9EEF3',
+  },
   edit: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 8 },
   box: {
     ...noOutline,

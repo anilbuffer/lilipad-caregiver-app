@@ -1,20 +1,25 @@
 import { useRouter } from 'expo-router';
 import {
-  CalendarSync,
-  ShieldCheck,
   CalendarClock,
   CalendarOff,
+  CalendarSync,
   Check,
   Hourglass,
-  Plane,
+  Moon,
   Send,
+  ShieldCheck,
+  Sun,
+  Sunrise,
   TriangleAlert,
+  type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Badge, FLOAT, LinkChip, ListRow, SectionLabel } from '@/components/List';
-import { Button, FadeIn, GlassTile, Screen, Stats, StatusTag, Tap, Text } from '@/components/ui';
+import { Badge, ListRow, SectionLabel } from '@/components/List';
+import { DayTile, Lead, NoteBox, Panel, PickChips } from '@/components/Panels';
+import { GlassTabs } from '@/components/Tabs';
+import { Button, FadeIn, Screen, StatusTag, Tap, Text } from '@/components/ui';
 import {
   addDays,
   formatShortDay,
@@ -31,13 +36,11 @@ import {
 import { availabilityScope } from '@/data/scheduleRules';
 import { services } from '@/data/services';
 import { useStore } from '@/store';
-import { colors, fonts, noOutline, tones, type } from '@/theme';
+import { colors, type } from '@/theme';
 
 type Tab = 'week' | 'off';
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'week', label: 'Weekly hours' },
-  { key: 'off', label: 'Time off' },
-];
+const SLOT_ICON: Record<Slot, LucideIcon> = { morning: Sunrise, afternoon: Sun, evening: Moon };
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 /** How many weeks ahead a day off can be picked. */
 const WEEKS = 4;
@@ -45,6 +48,8 @@ const WEEKS = 4;
 const daysIn = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 86400000) + 1;
 const rangeText = (from: Date, to: Date) =>
   sameDay(from, to) ? formatShortDay(from) : `${formatShortDay(from)} – ${formatShortDay(to)}`;
+/** Hours in the free parts of one day. The evening is the shorter part. */
+const hoursOf = (day: Slot[]) => day.length * 6 - (day.includes('evening') ? 2 : 0);
 const countText = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 /**
@@ -63,8 +68,8 @@ export default function AvailabilityScreen() {
 
   const changed = JSON.stringify(draft) !== JSON.stringify(availability) || wish !== hourWish;
   const freeDays = draft.filter((d) => d.length).length;
+  const freeHours = draft.reduce((sum, d) => sum + hoursOf(d), 0);
   const waiting = timeOff.filter((t) => t.status === 'pending').length;
-  const approved = timeOff.filter((t) => t.status === 'approved').length;
 
   const toggle = (day: number, slot: Slot) => {
     setSaved(false);
@@ -80,49 +85,21 @@ export default function AvailabilityScreen() {
   };
 
   const hero = (
-    <>
-      <Stats style={styles.tiles}>
-        {/* A live-in provider has no weekly hours, so the tile says so in place of a count. */}
-        {scope.weekly ? (
-          <GlassTile label="Free" value={String(freeDays)} line="Days a week" icon={CalendarClock} />
-        ) : (
-          <GlassTile label="Schedule" value="24/7" line="Live-in care" icon={CalendarClock} />
-        )}
-        <GlassTile
-          label="Waiting"
-          value={String(waiting)}
-          line="Time off"
-          icon={Hourglass}
-          color={waiting ? '#FFD9A0' : colors.mint}
-        />
-        <GlassTile label="Approved" value={String(approved)} line="Time off" icon={Plane} />
-      </Stats>
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {TABS.map((t) => {
-          const on = t.key === tab;
-          return (
-            <Tap
-              key={t.key}
-              onPress={() => setTab(t.key)}
-              accessibilityRole="tab"
-              accessibilityLabel={t.label}
-              accessibilityState={{ selected: on }}
-              style={[styles.tab, on && styles.tabOn]}>
-              <Text weight="semibold" size={type.body} color={on ? colors.header : 'rgba(255,255,255,0.86)'}>
-                {t.key === 'off' ? scope.offTitle : t.label}
-              </Text>
-            </Tap>
-          );
-        })}
-      </View>
-    </>
+    <GlassTabs<Tab>
+      value={tab}
+      onChange={setTab}
+      tabs={[
+        { key: 'week', label: 'Weekly hours' },
+        { key: 'off', label: scope.offTitle, count: waiting },
+      ]}
+    />
   );
 
   const footer =
     tab === 'week' && scope.weekly ? (
       <>
         <Text size={type.helper} color={saved ? colors.tealDark : colors.secondary} style={styles.center}>
-          {saved ? 'Saved. Your agency sees your new hours.' : changed ? 'Not saved yet.' : scope.weeklyLine}
+          {saved ? 'Saved. Your agency sees your new hours.' : changed ? 'Not saved yet.' : 'Your hours are saved.'}
         </Text>
         <Button
           label="Save my hours"
@@ -138,102 +115,111 @@ export default function AvailabilityScreen() {
     ) : undefined;
 
   return (
-    <Screen back eyebrow="My record" title="Availability & time off" art="bloom" hero={hero} footer={footer}>
+    <Screen
+      back
+      eyebrow="My record"
+      title="Availability & time off"
+      intro="When you can work, and the days you need off."
+      art="bloom"
+      hero={hero}
+      footer={footer}>
       {tab === 'week' && !scope.weekly ? (
-        <View key="none" style={styles.admin}>
-          <ShieldCheck size={18} color={colors.tealDark} />
-          <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-            {scope.weeklyLine} Use “{scope.offTitle}” for days you need cover.
-          </Text>
-        </View>
+        <Lead
+          key="none"
+          icon={CalendarClock}
+          title="You are there day and night"
+          line={`${scope.weeklyLine} Use “${scope.offTitle}” for days you need cover.`}
+        />
       ) : tab === 'week' ? (
         <FadeIn key="week" style={styles.stack}>
-          <View style={styles.say}>
-            <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
-              {freeDays ? `You are free ${countText(freeDays)} a week.` : 'You are not free on any day.'}
-            </Text>
-            <Text size={type.helper} color={colors.secondary}>
-              Tap the parts of each day you can work. {scope.weeklyLine}
-            </Text>
-          </View>
+          <Lead
+            icon={CalendarClock}
+            title={freeDays ? `Free ${countText(freeDays)} a week, ${freeHours} hours` : 'You are not free on any day'}
+            line={scope.weeklyLine}
+          />
 
-          {weekdayNames.map((name, i) => {
-            const day = draft[i];
-            return (
-              <View key={name} style={styles.day}>
-                <View style={styles.dayTop}>
-                  <Text weight="bold" size={13} color={colors.text} style={{ flex: 1 }}>
-                    {name}
+          <SectionLabel>Tap when you can work</SectionLabel>
+          <Panel>
+            {/* The parts of the day across the top, the days of the week down the side. */}
+            <View style={styles.gridRow}>
+              <View style={styles.gridDay} />
+              {slots.map((s) => {
+                const Icon = SLOT_ICON[s.key];
+                return (
+                  <View key={s.key} style={styles.gridHead}>
+                    <Icon size={17} color={colors.tealDark} strokeWidth={2} />
+                    <Text weight="semibold" size={type.label} color={colors.text} numberOfLines={1}>
+                      {s.label}
+                    </Text>
+                    <Text size={type.label} color={colors.secondary} numberOfLines={1}>
+                      {s.hours.replace(/ [AP]M/g, '')}
+                    </Text>
+                  </View>
+                );
+              })}
+              <View style={styles.gridSum} />
+            </View>
+            {weekdayNames.map((name, i) => {
+              const day = draft[i];
+              return (
+                <View key={name} style={styles.gridRow}>
+                  <Text
+                    weight="semibold"
+                    size={type.body}
+                    color={day.length ? colors.text : colors.empty}
+                    style={styles.gridDay}>
+                    {name.slice(0, 3)}
                   </Text>
-                  <Text weight="semibold" size={type.label} color={day.length ? colors.tealDark : colors.secondary}>
-                    {day.length ? `${day.length * 6 - (day.includes('evening') ? 2 : 0)} hours free` : 'Not free'}
-                  </Text>
-                </View>
-                <View style={styles.chips}>
                   {slots.map((s) => {
                     const on = day.includes(s.key);
                     return (
                       <Tap
                         key={s.key}
                         onPress={() => toggle(i, s.key)}
+                        hitSlop={0}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: on }}
                         accessibilityLabel={`${name}: ${s.label}`}
-                        style={[styles.chip, on && styles.chipOn]}>
-                        <Text
-                          weight={on ? 'bold' : 'medium'}
-                          size={type.helper}
-                          color={on ? colors.white : colors.body}
-                          numberOfLines={1}>
-                          {s.label}
-                        </Text>
+                        style={[styles.slot, on && styles.slotOn]}>
+                        {on ? (
+                          <Check size={17} color={colors.white} strokeWidth={3} />
+                        ) : (
+                          <View style={styles.slotDot} />
+                        )}
                       </Tap>
                     );
                   })}
+                  <Text
+                    weight="medium"
+                    size={type.label}
+                    color={day.length ? colors.tealDark : colors.empty}
+                    style={styles.gridSum}>
+                    {day.length ? `${hoursOf(day)} h` : 'Off'}
+                  </Text>
                 </View>
-              </View>
-            );
-          })}
+              );
+            })}
+          </Panel>
 
           {/* How much work the caregiver would like, apart from when. */}
-          <View style={styles.day}>
-            <Text weight="bold" size={13} color={colors.text}>
-              Hours I would like each week
-            </Text>
-            <View style={styles.wishes} accessibilityRole="radiogroup">
-              {hourWishes.map((w) => {
-                const on = w === wish;
-                return (
-                  <Tap
-                    key={w}
-                    onPress={() => {
-                      setWish(w);
-                      setSaved(false);
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={`Hours each week: ${w}`}
-                    style={[styles.wish, on && styles.chipOn]}>
-                    <Text weight={on ? 'bold' : 'medium'} size={type.helper} color={on ? colors.white : colors.body}>
-                      {w}
-                    </Text>
-                  </Tap>
-                );
-              })}
-            </View>
-          </View>
+          <SectionLabel>Hours I would like each week</SectionLabel>
+          <PickChips
+            name="Hours each week"
+            options={hourWishes}
+            value={wish}
+            onPick={(w) => {
+              setWish(w as typeof wish);
+              setSaved(false);
+            }}
+          />
 
-          <View style={styles.admin}>
-            <ShieldCheck size={18} color={colors.tealDark} />
-            <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
+          <View style={styles.note}>
+            <ShieldCheck size={17} color={colors.tealDark} />
+            <Text size={type.helper} color={colors.secondary} style={{ flex: 1 }}>
               These are your wishes. Your Caregiver Administrator makes the final schedule and may still offer visits
               outside them.
             </Text>
           </View>
-
-          <Text size={type.label} color={colors.secondary} style={styles.center}>
-            {slots.map((s) => `${s.label} ${s.hours}`).join('  ·  ')}
-          </Text>
           <Text size={type.label} color={colors.empty} style={styles.center}>
             Demo: your hours stay on this phone. No agency is connected yet.
           </Text>
@@ -241,17 +227,11 @@ export default function AvailabilityScreen() {
       ) : (
         <FadeIn key="off" style={styles.stack}>
           {/* What time away means for this kind of caregiver, and who decides. */}
-          <View style={styles.admin}>
-            <ShieldCheck size={18} color={colors.tealDark} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text weight="semibold" size={type.helper} color={colors.text}>
-                {scope.offTitle} · decided by: {scope.approver}
-              </Text>
-              <Text size={type.helper} color={colors.body}>
-                {scope.offLine}
-              </Text>
-            </View>
-          </View>
+          <Lead icon={CalendarOff} tone="blue" title={`Ask for ${scope.offTitle.toLowerCase()}`} line={scope.offLine}>
+            <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+              Decided by: {scope.approver}
+            </Text>
+          </Lead>
           <AskOff />
           <Requests list={timeOff} />
           {services[role].daily ? null : (
@@ -304,16 +284,8 @@ function AskOff() {
 
   return (
     <>
-      <View style={styles.say}>
-        <Text weight="bold" size={15} color={colors.text} style={styles.sayLine}>
-          Ask for time off or say when you cannot work.
-        </Text>
-        <Text size={type.helper} color={colors.secondary}>
-          Tap the first day, then the last day. Your agency answers each request.
-        </Text>
-      </View>
-
-      <View style={styles.card}>
+      <SectionLabel>Pick the days</SectionLabel>
+      <Panel>
         <View style={styles.week}>
           {LETTERS.map((l, i) => (
             <Text key={i} weight="bold" size={12} color={colors.secondary} style={styles.cellHead}>
@@ -345,7 +317,7 @@ function AskOff() {
                   </Text>
                   {d.getDate() === 1 || sameDay(d, monday) ? (
                     <Text
-                      size={9}
+                      size={type.label}
                       weight="bold"
                       color={on && edge ? colors.white : colors.secondary}
                       style={styles.month}>
@@ -358,56 +330,32 @@ function AskOff() {
           </View>
         ))}
         <View style={styles.picked}>
-          <CalendarOff size={16} color={from ? colors.tealDark : colors.secondary} />
-          <Text weight="semibold" size={type.helper} color={from ? colors.text : colors.secondary} style={{ flex: 1 }}>
-            {from && last ? `${rangeText(from, last)} · ${countText(daysIn(from, last))}` : 'No days picked yet'}
+          <CalendarOff size={17} color={from ? colors.tealDark : colors.secondary} />
+          <Text weight="semibold" size={type.body} color={from ? colors.text : colors.secondary} style={{ flex: 1 }}>
+            {from && last
+              ? `${rangeText(from, last)} · ${countText(daysIn(from, last))}`
+              : 'Tap the first day, then the last day'}
           </Text>
         </View>
-      </View>
+      </Panel>
 
       {booked ? (
-        <View style={styles.warn}>
-          <TriangleAlert size={17} color={tones.amber.fg} />
-          <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
-            <Text weight="semibold" size={type.helper} color={colors.text}>
-              You have {booked} {booked === 1 ? 'visit' : 'visits'} on these days.
-            </Text>{' '}
-            Your agency will need to find cover, so ask as early as you can.
-          </Text>
-        </View>
+        <Lead
+          icon={TriangleAlert}
+          tone="amber"
+          title={`You have ${booked} ${booked === 1 ? 'visit' : 'visits'} on these days`}
+          line="Your agency has to find cover, so ask as early as you can."
+        />
       ) : null}
 
-      <View style={styles.card}>
-        <Text weight="bold" size={type.label} color={colors.secondary} style={styles.caps}>
-          Why?
-        </Text>
-        <View style={styles.reasons} accessibilityRole="radiogroup">
-          {timeOffReasons.map((r) => {
-            const on = r === reason;
-            return (
-              <Tap
-                key={r}
-                onPress={() => setReason(r)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`Reason: ${r}`}
-                style={[styles.reason, on && styles.chipOn]}>
-                <Text weight={on ? 'bold' : 'medium'} size={type.helper} color={on ? colors.white : colors.body}>
-                  {r}
-                </Text>
-              </Tap>
-            );
-          })}
-        </View>
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          placeholder="Note for your agency (optional)"
-          placeholderTextColor={colors.empty}
-          accessibilityLabel="Note for your agency"
-          style={styles.box}
-        />
-      </View>
+      <SectionLabel>Why?</SectionLabel>
+      <PickChips name="Reason" options={timeOffReasons} value={reason} onPick={setReason} />
+      <NoteBox
+        value={note}
+        onChangeText={setNote}
+        placeholder="Note for your agency (optional)"
+        accessibilityLabel="Note for your agency"
+      />
 
       <Button
         label="Send request"
@@ -445,10 +393,15 @@ function Requests({ list }: { list: TimeOff[] }) {
         const pending = t.status === 'pending';
         const no = t.status === 'rejected';
         return (
-          <View key={t.id} style={styles.card}>
+          <Panel key={t.id}>
             <View style={styles.reqTop}>
+              <DayTile
+                day={WEEKDAYS[t.from.getDay()]}
+                date={t.from.getDate()}
+                tone={pending ? 'amber' : no ? 'red' : 'green'}
+              />
               <View style={{ flex: 1, gap: 2 }}>
-                <Text weight="bold" size={13} color={colors.text}>
+                <Text weight="semibold" size={type.cardTitle} color={colors.text}>
                   {rangeText(t.from, t.to)}
                 </Text>
                 <Text size={type.helper} color={colors.secondary}>
@@ -461,29 +414,36 @@ function Requests({ list }: { list: TimeOff[] }) {
               />
             </View>
             {t.note ? (
-              <Text size={type.helper} color={colors.body}>
+              <Text size={type.body} color={colors.body}>
                 “{t.note}”
               </Text>
             ) : null}
             {no && t.answer ? (
-              <View style={styles.answer}>
-                <Text size={type.helper} color={colors.body}>
-                  <Text weight="semibold" size={type.helper} color={colors.text}>
-                    Your agency said:
-                  </Text>{' '}
-                  {t.answer}
-                </Text>
-              </View>
+              <Text size={type.helper} color={colors.body}>
+                <Text weight="semibold" size={type.helper} color={colors.text}>
+                  Your agency said:
+                </Text>{' '}
+                {t.answer}
+              </Text>
             ) : null}
             {pending ? (
               <View style={styles.reqFoot}>
-                <Text size={type.label} color={colors.secondary} style={{ flex: 1 }}>
-                  Waiting for your agency. Keep your visits until then.
+                <Hourglass size={15} color={colors.secondary} />
+                <Text size={type.helper} color={colors.secondary} style={{ flex: 1 }}>
+                  Keep your visits until it is approved.
                 </Text>
-                <LinkChip label="Cancel" onPress={() => cancelTimeOff(t.id)} />
+                <Tap
+                  onPress={() => cancelTimeOff(t.id)}
+                  accessibilityLabel={`Cancel the request for ${rangeText(t.from, t.to)}`}
+                  hitSlop={10}
+                  style={styles.cancel}>
+                  <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+                    Cancel
+                  </Text>
+                </Tap>
               </View>
             ) : null}
-          </View>
+          </Panel>
         );
       })}
       <Text size={type.label} color={colors.empty} style={styles.center}>
@@ -494,133 +454,49 @@ function Requests({ list }: { list: TimeOff[] }) {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 11 },
+  stack: { gap: 12 },
   center: { textAlign: 'center' },
-  caps: { textTransform: 'uppercase', letterSpacing: 1.1 },
-  tiles: { marginTop: 16 },
-  tabs: {
-    flexDirection: 'row',
-    padding: 4,
-    marginTop: 10,
-    borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-  },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
-  tabOn: { backgroundColor: colors.white, boxShadow: '0 6px 16px rgba(0,0,0,0.22)' },
 
-  say: { gap: 2, marginTop: 2 },
-  sayLine: { letterSpacing: -0.4, lineHeight: 21 },
-
-  day: {
-    padding: 13,
-    gap: 8,
-    borderRadius: 22,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
-  },
-  dayTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  chips: { flexDirection: 'row', gap: 8 },
-  chip: {
+  gridRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: -4 },
+  gridDay: { width: 32 },
+  gridSum: { width: 28, textAlign: 'right' },
+  gridHead: { flex: 1, alignItems: 'center', gap: 2, marginBottom: 4 },
+  slot: {
     flex: 1,
-    minHeight: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
     borderRadius: 14,
-    backgroundColor: colors.page,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: '#F1F4F2',
   },
-  chipOn: { backgroundColor: colors.header, borderColor: colors.header },
+  slotOn: { backgroundColor: colors.teal },
+  slotDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#C3CFCD' },
+  note: { flexDirection: 'row', gap: 9, paddingHorizontal: 4 },
 
-  card: {
-    padding: 13,
-    gap: 10,
-    borderRadius: 24,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.05)',
-    boxShadow: FLOAT,
-  },
-  week: { flexDirection: 'row', gap: 4 },
+  week: { flexDirection: 'row', marginBottom: -6 },
   cellHead: { flex: 1, textAlign: 'center' },
   cell: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   cellOn: { backgroundColor: colors.tealSoft },
   cellEdge: { backgroundColor: colors.header },
-  month: { position: 'absolute', bottom: 3, textTransform: 'uppercase', letterSpacing: 0.4 },
+  month: { position: 'absolute', bottom: 0, lineHeight: 13 },
   picked: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginTop: 6,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+
+  reqTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  reqFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  warn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 13,
-    borderRadius: 18,
-    backgroundColor: tones.amber.bg,
-    borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.35)',
-  },
-  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  reason: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 13,
-    borderRadius: 22,
-    backgroundColor: colors.page,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  box: {
-    ...noOutline,
-    minHeight: 44,
-    fontFamily: fonts.regular,
-    fontSize: 16,
-    color: colors.text,
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  wishes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  wish: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 22,
-    backgroundColor: colors.page,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  admin: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 13,
-    borderRadius: 18,
-    backgroundColor: colors.tealSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(14,163,131,0.22)',
-  },
-  answer: { padding: 8, borderRadius: 12, backgroundColor: tones.red.bg },
-  reqTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  reqFoot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
+  cancel: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 6 },
 });

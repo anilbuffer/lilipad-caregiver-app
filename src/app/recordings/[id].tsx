@@ -1,7 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import {
   Check,
-  FileText,
   Image as ImageIcon,
   Trash2,
   Folder as FolderIcon,
@@ -17,14 +16,18 @@ import {
 import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { DoneMark, Group, ListRow, Sheet } from '@/components/List';
-import { CameraPreview, Chips } from '@/components/Recording';
-import { Tabs } from '@/components/Tabs';
+import { Badge, Group, SectionLabel, Sheet } from '@/components/List';
+import { ChoiceRow, Empty, Lead, Panel, Points } from '@/components/Panels';
+import { CameraPreview, Chips, PeoplePicker } from '@/components/Recording';
+import { GlassTabs } from '@/components/Tabs';
 import { Button, Screen, StatusTag, Tap, Text, Swap } from '@/components/ui';
+import { Avatar } from '@/components/visit';
 import { asClock, asLength, dueChoices, teammates, type Line, type Shot, type Suggestion } from '@/data/recordings';
 import { useRecordings } from '@/recordings';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, type } from '@/theme';
+
+const everyone = teammates.map((t) => ({ name: t.name, line: t.role }));
 
 type Tab = 'words' | 'summary' | 'todos' | 'shots';
 
@@ -79,19 +82,33 @@ export default function RecordingDetail() {
   const myFolders = folders.filter((f) => f.madeBy === me.name || f.access === 'team' || f.access.includes(me.name));
 
   const hero = (
-    <View style={styles.actions}>
-      <Action
-        icon={Share2}
-        label={rec.sharedWith.length ? `Shared · ${rec.sharedWith.length}` : 'Share'}
-        onPress={() => setSharing(true)}
-      />
-      <Action icon={FolderIcon} label={folder ? folder.name : 'Folder'} onPress={() => setFiling(true)} />
-      <Action
-        icon={copied ? Check : Link2}
-        label={copied ? 'Link copied' : 'Copy link'}
-        onPress={() => setCopied(true)}
-      />
-    </View>
+    <>
+      <View style={styles.actions}>
+        <Action
+          icon={Share2}
+          label={rec.sharedWith.length ? `Shared · ${rec.sharedWith.length}` : 'Share'}
+          onPress={() => setSharing(true)}
+        />
+        <Action icon={FolderIcon} label={folder ? folder.name : 'Folder'} onPress={() => setFiling(true)} />
+        <Action
+          icon={copied ? Check : Link2}
+          label={copied ? 'Link copied' : 'Copy link'}
+          onPress={() => setCopied(true)}
+        />
+      </View>
+      {still ? null : (
+        <GlassTabs<Tab>
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { key: 'summary', label: 'Summary' },
+            { key: 'words', label: 'Transcript' },
+            { key: 'todos', label: 'To-dos', count: waiting.length },
+            { key: 'shots', label: 'Pictures', count: rec.shots.length },
+          ]}
+        />
+      )}
+    </>
   );
 
   return (
@@ -102,57 +119,15 @@ export default function RecordingDetail() {
       intro={rec.people.length ? `With ${rec.people.filter((p) => p !== me.name).join(', ') || 'you'}` : undefined}
       art="bloom"
       hero={hero}>
-      {still ? null : (
-        <Tabs<Tab>
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { key: 'summary', label: 'Summary', icon: Sparkles },
-            { key: 'words', label: 'Transcript', icon: FileText, count: rec.lines.length },
-            { key: 'todos', label: 'To-dos', icon: ListTodo, count: waiting.length },
-            { key: 'shots', label: 'Screenshots', icon: ImageIcon, count: rec.shots.length },
-          ]}
-        />
-      )}
-
       {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
       <Swap id={tab}>
         {tab === 'summary' ? (
-          <View style={styles.card}>
-            <View style={styles.cardTop}>
-              <Sparkles size={15} color={colors.tealDark} />
-              <Text weight="semibold" size={type.label} color={colors.tealDark} style={[styles.caps, { flex: 1 }]}>
-                Made by the assistant
-              </Text>
-              {own ? (
-                <Tap
-                  onPress={() => {
-                    if (editing) {
-                      change(rec.id, {
-                        summary: summary.trim(),
-                        points: points
-                          .split('\n')
-                          .map((p) => p.trim())
-                          .filter(Boolean),
-                      });
-                    } else {
-                      setSummary(rec.summary);
-                      setPoints(rec.points.join('\n'));
-                    }
-                    setEditing((e) => !e);
-                  }}
-                  accessibilityLabel={editing ? 'Save summary' : 'Change summary'}
-                  hitSlop={8}
-                  style={styles.edit}>
-                  {editing ? <Check size={13} color={colors.tealDark} /> : <Pencil size={13} color={colors.tealDark} />}
-                  <Text weight="semibold" size={type.label} color={colors.tealDark}>
-                    {editing ? 'Save' : 'Change'}
-                  </Text>
-                </Tap>
-              ) : null}
-            </View>
+          <View style={styles.stack}>
             {editing ? (
-              <>
+              <Panel>
+                <Text weight="semibold" size={type.helper} color={colors.text}>
+                  Summary
+                </Text>
                 <TextInput
                   value={summary}
                   onChangeText={setSummary}
@@ -160,7 +135,7 @@ export default function RecordingDetail() {
                   accessibilityLabel="Summary"
                   style={[styles.input, styles.area]}
                 />
-                <Text size={type.label} color={colors.secondary}>
+                <Text weight="semibold" size={type.helper} color={colors.text}>
                   Main points, one on each line
                 </Text>
                 <TextInput
@@ -170,27 +145,44 @@ export default function RecordingDetail() {
                   accessibilityLabel="Main points"
                   style={[styles.input, styles.area]}
                 />
-              </>
+              </Panel>
             ) : (
               <>
-                <Text size={type.body} color={colors.text} style={{ lineHeight: 19 }}>
-                  {rec.summary}
-                </Text>
-                {rec.points.map((p) => (
-                  <View key={p} style={styles.point}>
-                    <View style={styles.dot} />
-                    <Text size={type.body} color={colors.body} style={{ flex: 1, lineHeight: 18 }}>
-                      {p}
-                    </Text>
-                  </View>
-                ))}
+                <Lead icon={Sparkles} title="What it was about" line={rec.summary} />
+                {rec.points.length ? <SectionLabel>Main points</SectionLabel> : null}
+                {rec.points.length ? <Points items={rec.points} icon={Check} numbered /> : null}
               </>
             )}
+            {own ? (
+              <Button
+                label={editing ? 'Save summary' : 'Change summary'}
+                kind={editing ? 'main' : 'soft'}
+                icon={editing ? Check : Pencil}
+                onPress={() => {
+                  if (editing) {
+                    change(rec.id, {
+                      summary: summary.trim(),
+                      points: points
+                        .split('\n')
+                        .map((p) => p.trim())
+                        .filter(Boolean),
+                    });
+                  } else {
+                    setSummary(rec.summary);
+                    setPoints(rec.points.join('\n'));
+                  }
+                  setEditing((e) => !e);
+                }}
+              />
+            ) : null}
+            <Text size={type.helper} color={colors.secondary} style={styles.center}>
+              Written by the assistant from what was said.
+            </Text>
           </View>
         ) : null}
 
         {tab === 'words' ? (
-          <>
+          <View style={styles.stack}>
             <View style={styles.search}>
               <Search size={16} color={colors.secondary} />
               <TextInput
@@ -208,7 +200,8 @@ export default function RecordingDetail() {
               ) : null}
             </View>
             {shown.length ? (
-              <View style={styles.card}>
+              // Who spoke, when and what, as in a conversation.
+              <Group>
                 {shown.map((l) => (
                   <Tap
                     key={l.at}
@@ -218,41 +211,48 @@ export default function RecordingDetail() {
                       setFixText(l.text);
                     }}
                     accessibilityLabel={`${asClock(l.at)}, ${l.who}: ${l.text}${own ? '. Correct this line' : ''}`}
-                    style={styles.line}>
-                    <Text weight="medium" size={type.label} color={colors.tealDark} style={styles.at}>
-                      {asClock(l.at)}
-                    </Text>
-                    <View style={{ flex: 1 }}>
-                      <Text weight="semibold" size={type.helper} color={colors.text}>
-                        {l.who}
-                      </Text>
-                      <Text size={type.body} color={colors.body} style={{ lineHeight: 18 }}>
+                    style={styles.line}
+                    pressedStyle={{ backgroundColor: colors.tealRow }}>
+                    <Avatar name={l.who} size={34} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <View style={styles.lineTop}>
+                        <Text weight="semibold" size={type.helper} color={colors.text} style={{ flex: 1 }}>
+                          {l.who}
+                        </Text>
+                        <Text weight="medium" size={type.label} color={colors.secondary} style={styles.at}>
+                          {asClock(l.at)}
+                        </Text>
+                      </View>
+                      <Text size={type.body} color={colors.body} style={{ lineHeight: 19 }}>
                         {l.text}
                       </Text>
                     </View>
-                    {own ? <Pencil size={13} color={colors.empty} /> : null}
                   </Tap>
                 ))}
-              </View>
+              </Group>
             ) : (
-              <Text size={type.helper} color={colors.secondary} style={styles.center}>
-                {q ? `Nobody said “${find.trim()}”.` : 'Nothing was said in this recording.'}
-              </Text>
+              <Empty
+                title={q ? 'No match' : 'No words'}
+                line={q ? `Nobody said “${find.trim()}”.` : 'Nothing was said in this recording.'}
+              />
             )}
             {own && shown.length ? (
               <Text size={type.label} color={colors.secondary} style={styles.center}>
                 Tap a line to correct a word the assistant heard wrong.
               </Text>
             ) : null}
-          </>
+          </View>
         ) : null}
 
         {tab === 'todos' ? (
           rec.suggestions.length ? (
-            <>
-              <Text size={type.helper} color={colors.secondary}>
-                The assistant only suggests. Nothing goes to anyone until you check it and give it.
-              </Text>
+            <View style={styles.stack}>
+              <Lead
+                icon={ListTodo}
+                tone="purple"
+                title={waiting.length ? `${waiting.length} to check` : 'All checked'}
+                line="The assistant only suggests. Nothing goes to anyone until you give it."
+              />
               {rec.suggestions.map((s) => (
                 <SuggestionCard
                   key={s.id}
@@ -263,11 +263,9 @@ export default function RecordingDetail() {
                   onDismiss={() => dismiss(rec.id, s.id)}
                 />
               ))}
-            </>
+            </View>
           ) : (
-            <Text size={type.helper} color={colors.secondary} style={styles.center}>
-              The assistant found no to-dos in this recording.
-            </Text>
+            <Empty title="No to-dos" line="The assistant found none in this recording." />
           )
         ) : null}
 
@@ -293,9 +291,7 @@ export default function RecordingDetail() {
               ))}
             </View>
           ) : (
-            <Text size={type.helper} color={colors.secondary} style={styles.center}>
-              No screenshots were taken. Use “Take screenshot” while a recording runs.
-            </Text>
+            <Empty title="No screenshots" line="Ones taken with the desktop extension show here." />
           )
         ) : null}
       </Swap>
@@ -310,20 +306,18 @@ export default function RecordingDetail() {
         {shot ? (
           <>
             <CameraPreview name={rec.by} height={180} bare />
-            <Text size={type.body} color={colors.body} style={{ lineHeight: 18 }}>
-              {shot.caption}
-            </Text>
+            <Lead icon={ImageIcon} title="What was being said" line={shot.caption} />
             <Text size={type.label} color={colors.secondary}>
               Demo: the picture is a stand-in. A real build saves the camera picture of this moment.
             </Text>
             {own ? (
               <>
-                <Text weight="semibold" size={type.label} color={colors.secondary} style={styles.caps}>
+                <SectionLabel>
                   {shotShared.length ? `Shared with ${shotShared.length}` : 'Share this screenshot'}
-                </Text>
-                <Chips
+                </SectionLabel>
+                <PeoplePicker
                   label="Share screenshot with"
-                  options={teammates.map((t) => t.name)}
+                  people={everyone}
                   chosen={shotShared}
                   onToggle={(p) =>
                     change(rec.id, {
@@ -398,20 +392,27 @@ export default function RecordingDetail() {
         line={rec.sharedWith.length ? `Shared with ${rec.sharedWith.length}` : 'Not shared yet'}
         icon={Share2}>
         {own ? (
-          <Chips
-            label="Share with"
-            options={teammates.map((t) => t.name)}
-            chosen={rec.sharedWith}
-            onToggle={(p) =>
-              change(rec.id, {
-                sharedWith: rec.sharedWith.includes(p) ? rec.sharedWith.filter((x) => x !== p) : [...rec.sharedWith, p],
-              })
-            }
-          />
+          <>
+            <Lead
+              icon={Share2}
+              title={rec.sharedWith.length ? `${rec.sharedWith.length} can open this` : 'Only you can open this'}
+              line="Tap a person to share it with them. Tap again to stop."
+            />
+            <PeoplePicker
+              label="Share with"
+              people={everyone}
+              chosen={rec.sharedWith}
+              onToggle={(p) =>
+                change(rec.id, {
+                  sharedWith: rec.sharedWith.includes(p)
+                    ? rec.sharedWith.filter((x) => x !== p)
+                    : [...rec.sharedWith, p],
+                })
+              }
+            />
+          </>
         ) : (
-          <Text size={type.helper} color={colors.body}>
-            {rec.by} shared this with you. Only they can share it with more people.
-          </Text>
+          <Lead icon={Lock} tone="grey" title={`Shared by ${rec.by}`} line="Only they can share it with more people." />
         )}
         <Button
           label={copied ? 'Link copied' : 'Copy link'}
@@ -441,8 +442,9 @@ export default function RecordingDetail() {
               const f = folders.find((x) => x.id === fid);
               const on = rec.folder === fid;
               return (
-                <ListRow
+                <ChoiceRow
                   key={fid ?? 'none'}
+                  left={<Badge icon={f ? FolderIcon : Lock} tone={f ? 'amber' : 'grey'} />}
                   title={f ? f.name : 'No folder'}
                   line={
                     f
@@ -451,7 +453,7 @@ export default function RecordingDetail() {
                         : `${f.access.length} people can open it`
                       : 'Only people you share it with'
                   }
-                  right={on ? <DoneMark /> : null}
+                  on={on}
                   label={`${f ? f.name : 'No folder'}${on ? ', chosen' : ''}`}
                   onPress={() => {
                     change(rec.id, { folder: fid });
@@ -462,9 +464,12 @@ export default function RecordingDetail() {
             })}
           </Group>
         ) : (
-          <Text size={type.helper} color={colors.body}>
-            {folder ? `This is in “${folder.name}”.` : 'This is not in a folder.'} Only {rec.by} can move it.
-          </Text>
+          <Lead
+            icon={FolderIcon}
+            tone="amber"
+            title={folder ? `In “${folder.name}”` : 'Not in a folder'}
+            line={`Only ${rec.by} can move it.`}
+          />
         )}
       </Sheet>
     </Screen>
@@ -475,7 +480,7 @@ export default function RecordingDetail() {
 function Action({ icon: Icon, label, onPress }: { icon: typeof Share2; label: string; onPress: () => void }) {
   return (
     <Tap onPress={onPress} accessibilityLabel={label} style={styles.action}>
-      <Icon size={15} color={colors.white} />
+      <Icon size={18} color={colors.mint} strokeWidth={2.2} />
       <Text weight="semibold" size={type.helper} color={colors.white} numberOfLines={1}>
         {label}
       </Text>
@@ -582,49 +587,36 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   thumb: {
     width: '48.5%',
-    borderRadius: 14,
+    borderRadius: 18,
     overflow: 'hidden',
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.06)',
   },
   thumbFoot: { padding: 8, gap: 1 },
-  caps: { textTransform: 'uppercase', letterSpacing: 0.8 },
   actions: { flexDirection: 'row', gap: 6, marginTop: 12 },
   action: {
     flex: 1,
-    minHeight: 38,
-    flexDirection: 'row',
+    minHeight: 58,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    borderRadius: 19,
+    gap: 5,
+    paddingHorizontal: 6,
+    borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.15)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.3)',
   },
   card: {
-    gap: 8,
-    padding: 12,
-    borderRadius: 16,
+    gap: 10,
+    padding: 15,
+    borderRadius: 20,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: '0 1px 2px rgba(11,59,60,0.04), 0 10px 24px -10px rgba(11,59,60,0.10)',
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  edit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    height: 26,
-    paddingHorizontal: 9,
-    borderRadius: 13,
-    backgroundColor: colors.tealSoft,
-  },
-  point: { flexDirection: 'row', gap: 8 },
-  dot: { width: 5, height: 5, borderRadius: 3, marginTop: 7, backgroundColor: colors.teal },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -644,8 +636,10 @@ const styles = StyleSheet.create({
     color: colors.text,
     paddingVertical: 8,
   },
-  line: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
-  at: { width: 38, fontVariant: ['tabular-nums'], lineHeight: 17 },
+  stack: { gap: 12 },
+  line: { flexDirection: 'row', gap: 11, paddingHorizontal: 13, paddingVertical: 11, backgroundColor: colors.white },
+  lineTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  at: { fontVariant: ['tabular-nums'] },
   input: {
     ...noOutline,
     minHeight: 44,

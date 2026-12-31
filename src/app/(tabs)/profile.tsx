@@ -8,8 +8,15 @@ import {
   FileText,
   CircleHelp,
   Clock,
+  CloudOff,
   CloudUpload,
   Globe,
+  Image as ImageIcon,
+  KeyRound,
+  Moon,
+  ShieldCheck,
+  Siren,
+  Sun,
   CalendarCheck,
   CalendarClock,
   Check,
@@ -28,7 +35,8 @@ import {
 import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
-import { Badge, Chevron, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { Badge, Chevron, FLOAT, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
+import { ChoiceRow, Lead, Points } from '@/components/Panels';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { CardArt } from '@/components/OnboardingArt';
@@ -84,7 +92,7 @@ export default function Profile() {
   // Hours are rounded to the half hour; a daily log counts as four.
   const weekHours = Math.round(thisWeek.reduce((sum, v) => sum + (v.daily ? 4 : (v.end - v.start) / 60), 0) * 2) / 2;
   const toRenew = credentials.filter((c) => c.tone !== 'green').length;
-  const toSign = documents.filter((d) => d.status === 'to_sign').length;
+  const toSign = documents.filter((d) => d.status === 'to_sign' || d.status === 'requested').length;
   const pendingOff = timeOff.filter((t) => t.status === 'pending').length;
 
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -163,13 +171,19 @@ export default function Profile() {
 
   return (
     <Screen eyebrow="Profile" title="My account" art="bloom" hero={hero}>
-      <SectionLabel>My account</SectionLabel>
+      <SectionLabel>About me</SectionLabel>
       <Group>
         <ListRow
           left={<Badge icon={UserRound} tone="teal" />}
           title="Profile and employment"
-          line="Contact details, employee ID, services, password"
+          line="Contact details, services, password"
           onPress={() => router.navigate('/account')}
+        />
+        <ListRow
+          left={<Badge icon={UserCog} tone="blue" />}
+          title="My role and access"
+          right={value(services[role].short)}
+          onPress={() => router.navigate('/role')}
         />
       </Group>
 
@@ -180,15 +194,6 @@ export default function Profile() {
           title="Fix my clock times"
           right={timesToFix.length ? <Count n={timesToFix.length} /> : value('None to fix')}
           onPress={() => router.navigate('/time-corrections')}
-        />
-        <ListRow
-          left={<Badge icon={GraduationCap} tone="purple" />}
-          title="Training & credentials"
-          right={value(
-            restricted ? 'Expired' : toRenew ? `${toRenew} to renew` : `${trainingHours}/${inService.required}h`,
-            restricted ? tones.red.fg : toRenew ? tones.amber.fg : colors.secondary,
-          )}
-          onPress={() => router.navigate('/training')}
         />
         <ListRow
           left={<Badge icon={CalendarClock} tone="blue" />}
@@ -205,11 +210,24 @@ export default function Profile() {
             onPress={() => router.navigate('/notes')}
           />
         ) : null}
+      </Group>
+
+      <SectionLabel>My records</SectionLabel>
+      <Group>
         <ListRow
-          left={<Badge icon={Video} tone="red" />}
-          title="Recordings"
-          right={value(myTodos.length ? `${myTodos.length} to-do` : `${recordings.length} saved`)}
-          onPress={() => router.navigate('/recordings')}
+          left={<Badge icon={GraduationCap} tone="purple" />}
+          title="Training & credentials"
+          right={value(
+            restricted ? 'Expired' : toRenew ? `${toRenew} to renew` : `${trainingHours}/${inService.required}h`,
+            restricted ? tones.red.fg : toRenew ? tones.amber.fg : colors.secondary,
+          )}
+          onPress={() => router.navigate('/training')}
+        />
+        <ListRow
+          left={<Badge icon={FileText} tone="amber" />}
+          title="Documents"
+          right={toSign ? <Count n={toSign} /> : value('All done')}
+          onPress={() => router.navigate('/documents')}
         />
         <ListRow
           left={<Badge icon={Banknote} tone="green" />}
@@ -218,16 +236,10 @@ export default function Profile() {
           onPress={() => router.navigate('/payroll')}
         />
         <ListRow
-          left={<Badge icon={FileText} tone="amber" />}
-          title="Documents"
-          right={toSign ? <Count n={toSign} /> : value('All signed')}
-          onPress={() => router.navigate('/documents')}
-        />
-        <ListRow
-          left={<Badge icon={UserCog} tone="teal" />}
-          title="My role and access"
-          right={value(services[role].short)}
-          onPress={() => router.navigate('/role')}
+          left={<Badge icon={Video} tone="red" />}
+          title="Recordings"
+          right={value(myTodos.length ? `${myTodos.length} to-do` : `${recordings.length} saved`)}
+          onPress={() => router.navigate('/recordings')}
         />
       </Group>
 
@@ -345,65 +357,158 @@ export default function Profile() {
         LiliPad OS · Caregiver app
       </Text>
 
-      <Sheet open={panel === 'appearance'} onClose={close} title="Appearance">
-        <Choices
-          value="light"
-          options={[
-            { key: 'light', name: 'Light', line: 'Easy to read in a bright room' },
-            { key: 'dark', name: 'Dark', line: 'Not available yet', off: true },
-          ]}
-        />
-        <Note>LiliPad OS uses its light look for now, so it stays easy to read in a bright room.</Note>
+      <Sheet
+        open={panel === 'appearance'}
+        onClose={close}
+        title="Appearance"
+        line="How the app looks"
+        icon={Palette}
+        tone="purple">
+        <Lead icon={Palette} tone="purple" title="Light for now" line="It stays easy to read in a bright room." />
+        <Group>
+          <ChoiceRow
+            left={<Badge icon={Sun} tone="amber" />}
+            title="Light"
+            line="On"
+            on
+            label="Light, Easy to read in a bright room"
+            onPress={close}
+          />
+          <ChoiceRow
+            left={<Badge icon={Moon} tone="grey" />}
+            title="Dark"
+            line="Not available yet"
+            on={false}
+            off
+            label="Dark, Not available yet"
+            onPress={close}
+          />
+        </Group>
       </Sheet>
 
-      <Sheet open={panel === 'language'} onClose={close} title="Language">
-        <Choices
-          value={language}
-          options={languages.map((l) => ({ key: l.code, name: l.name, line: LANGUAGE_NAMES[l.code] }))}
-          onChange={(code) => {
-            saveLanguage(code);
-            setLanguage(code);
+      <Sheet
+        open={panel === 'language'}
+        onClose={close}
+        title="Language"
+        line="Saved on this phone"
+        icon={Globe}
+        tone="blue">
+        <Lead
+          icon={Globe}
+          tone="blue"
+          title="Which language do you prefer?"
+          line="The screens are in English only in this demo."
+        />
+        <View accessibilityRole="radiogroup">
+          <Group>
+            {languages.map((l) => (
+              <ChoiceRow
+                key={l.code}
+                left={
+                  <View style={styles.code}>
+                    <Text weight="bold" size={type.helper} color={tones.blue.fg}>
+                      {l.code.toUpperCase()}
+                    </Text>
+                  </View>
+                }
+                title={l.name}
+                line={LANGUAGE_NAMES[l.code] === l.name ? undefined : LANGUAGE_NAMES[l.code]}
+                on={l.code === language}
+                label={`${l.name}, ${LANGUAGE_NAMES[l.code]}`}
+                onPress={() => {
+                  saveLanguage(l.code);
+                  setLanguage(l.code);
+                }}
+              />
+            ))}
+          </Group>
+        </View>
+      </Sheet>
+
+      <Sheet
+        open={panel === 'privacy'}
+        onClose={close}
+        title="Privacy & Security"
+        line={`Signed in as ${me.email}`}
+        icon={Lock}
+        tone="grey">
+        <Lead
+          icon={ShieldCheck}
+          tone="green"
+          title="Your details stay on this phone"
+          line="Demo: no real account or server is connected."
+        />
+        <SectionLabel>What the app uses</SectionLabel>
+        <Group>
+          <ListRow
+            left={<Badge icon={MapPin} tone="green" />}
+            title="Location"
+            line="Only to check clock in and clock out"
+          />
+          <ListRow
+            left={<Badge icon={ImageIcon} tone="purple" />}
+            title="Photos and files"
+            line="Only the ones you choose to add"
+          />
+        </Group>
+        <SectionLabel>Your sign-in</SectionLabel>
+        <ListRow
+          left={<Badge icon={KeyRound} tone="amber" />}
+          title="Change password"
+          line="Under Profile and employment"
+          onPress={() => {
+            close();
+            router.navigate('/account');
           }}
         />
-        <Note>Your choice is saved on this phone. The screens are in English only in this demo.</Note>
       </Sheet>
 
-      <Sheet open={panel === 'privacy'} onClose={close} title="Privacy & Security">
-        <Group>
-          <ListRow title="Signed in as" line={me.email} />
-          <ListRow title="Change password" line="Not connected in this demo" />
-          <ListRow title="Location" line="Used only to check clock in and clock out" />
-          <ListRow title="Photos and files" line="Added to a visit note only when you choose them" />
-        </Group>
-        <Note>Demo: everything you enter stays on this phone. No real account or server is connected.</Note>
+      <Sheet
+        open={panel === 'sync'}
+        onClose={close}
+        title="Offline Sync"
+        line="Work without a connection"
+        icon={CloudUpload}
+        tone="teal">
+        <Lead
+          icon={online ? CloudUpload : CloudOff}
+          tone={online ? 'teal' : 'amber'}
+          title={
+            !online
+              ? 'You are offline'
+              : syncing
+                ? 'Sending your changes'
+                : pendingSync.length
+                  ? 'Waiting to send'
+                  : 'Everything is sent'
+          }
+          line={
+            online
+              ? 'If you lose the connection, keep working. Changes are saved here and sent later.'
+              : 'Keep working. Your changes are saved here and sent when you are back online.'
+          }
+        />
+        <View style={styles.numbers}>
+          <Tally n={syncing ? 0 : pendingSync.length} label="Waiting" />
+          <Tally n={syncing ? pendingSync.length : 0} label="Sending" />
+          <Tally n={drafts.length} label="Open visits" />
+        </View>
+        <Note>Demo: no server is connected yet, so nothing leaves this phone.</Note>
       </Sheet>
 
-      <Sheet open={panel === 'sync'} onClose={close} title="Offline Sync">
-        <Group>
-          <ListRow
-            title="Connection"
-            right={value(online ? 'Online' : 'Offline', online ? colors.tealDark : tones.red.fg)}
-          />
-          <ListRow title="Waiting to sync" right={value(String(syncing ? 0 : pendingSync.length))} />
-          <ListRow title="Syncing now" right={value(String(syncing ? pendingSync.length : 0))} />
-          <ListRow title="Draft visits" line="Clocked in, not clocked out yet" right={value(String(drafts.length))} />
-        </Group>
-        <Note>
-          You can keep working without a connection. Changes are saved on this phone and sent when you are back online.
-          Demo: no server is connected yet, so nothing leaves this phone.
-        </Note>
-      </Sheet>
-
-      <Sheet open={panel === 'location'} onClose={close} title="Location Services">
-        <Group>
-          <ListRow
-            title="Location while using the app"
-            right={value(
-              located === null ? 'Checking…' : located ? 'On' : 'Off',
-              located === false ? tones.red.fg : colors.tealDark,
-            )}
-          />
-        </Group>
+      <Sheet
+        open={panel === 'location'}
+        onClose={close}
+        title="Location Services"
+        line="For clocking in and out"
+        icon={MapPin}
+        tone="green">
+        <Lead
+          icon={MapPin}
+          tone={located === false ? 'red' : 'green'}
+          title={located === null ? 'Checking…' : located ? 'Location is on' : 'Location is off'}
+          line="Your state requires the place of each visit to be recorded (electronic visit verification)."
+        />
         {located === false ? (
           <Button
             label="Turn on location"
@@ -411,24 +516,36 @@ export default function Profile() {
             onPress={async () => setLocated((await askForLocation()).granted)}
           />
         ) : null}
-        <Note>
-          Your state requires the location of each visit to be recorded for the services you provide (electronic visit
-          verification). It is read when you clock in and out and not followed at other times. Your phone lets you turn
-          it off, so the app reminds you on Home and at each clock in instead of blocking you. Demo: the distance to the
-          home is not checked yet.
-        </Note>
+        <SectionLabel>How it is used</SectionLabel>
+        <Points
+          icon={Check}
+          items={[
+            'Read only when you clock in and clock out',
+            'You are not followed at any other time',
+            'If it is off, the app reminds you. It does not block you',
+          ]}
+        />
+        <Note>Demo: the distance to the home is not checked yet.</Note>
       </Sheet>
 
       <Sheet
         open={panel === 'notify'}
         onClose={close}
         title="Notification settings"
-        line="Choose what you are told about">
+        line="Choose what you are told about"
+        icon={Bell}
+        tone="amber">
+        <Lead
+          icon={Bell}
+          tone="amber"
+          title="Critical alerts are always on"
+          line="A cancelled visit always reaches you. Pick push or text for those under Communication."
+        />
         <View style={styles.switches}>
           {notifyTopics.map((t, i) => (
             <View key={t.key} style={[styles.switchRow, i > 0 && styles.switchRule]}>
               <View style={{ flex: 1, gap: 1 }}>
-                <Text weight="semibold" size={type.body} color={colors.text}>
+                <Text weight="medium" size={type.cardTitle} color={colors.text}>
                   {t.title}
                 </Text>
                 <Text size={type.helper} color={colors.secondary}>
@@ -445,10 +562,7 @@ export default function Profile() {
             </View>
           ))}
         </View>
-        <Note>
-          Critical alerts, such as a cancelled visit, always reach you. Choose push or text message for those under
-          Communication. Demo: no notification is really sent yet.
-        </Note>
+        <Note>Demo: no notification is really sent yet.</Note>
       </Sheet>
 
       {/* No logging out during a visit: the client confirms and signs at clock-out first. A caregiver who
@@ -458,8 +572,30 @@ export default function Profile() {
         onClose={close}
         title={mustClose.length ? 'Clock out before you log out' : 'Log out?'}
         line={`Signed in as ${me.email}`}
-        icon={mustClose.length ? Clock : undefined}
-        tone="amber">
+        icon={mustClose.length ? Clock : LogOut}
+        tone={mustClose.length ? 'amber' : 'red'}>
+        <Lead
+          icon={mustClose.length ? Clock : LogOut}
+          tone={mustClose.length || drafts.length ? 'amber' : 'grey'}
+          title={
+            mustClose.length
+              ? 'The client signs before you leave'
+              : drafts.length
+                ? 'A visit was not clocked out'
+                : pendingSync.length
+                  ? 'Some changes are not sent yet'
+                  : 'See you next time'
+          }
+          line={
+            mustClose.length
+              ? `${closeLine} If you must leave early, call the office.`
+              : drafts.length
+                ? 'The time to clock out has passed. You can log out, but call the office to have the visit closed.'
+                : pendingSync.length
+                  ? 'They stay on this phone and are there when you sign in again.'
+                  : 'To sign in again you need your email, password and a new code.'
+          }
+        />
         {mustClose.length ? (
           <Group>
             {mustClose.map((v) => (
@@ -472,15 +608,6 @@ export default function Profile() {
             ))}
           </Group>
         ) : null}
-        <Note>
-          {mustClose.length
-            ? `The client needs to confirm and sign before you leave. ${closeLine} If you must leave early, call the office.`
-            : drafts.length
-              ? 'The time to clock out of your visit has passed. You can log out, but call the office to have the visit closed.'
-              : pendingSync.length
-                ? 'You have changes not sent yet. They stay on this phone and are there when you sign in again.'
-                : 'You will need your email, password and a new code to sign in again.'}
-        </Note>
         {mustClose.map((v) => (
           <Button
             key={v.id}
@@ -509,7 +636,14 @@ export default function Profile() {
         <Button label="Stay signed in" kind="soft" onPress={close} />
       </Sheet>
 
-      <Sheet open={panel === 'help'} onClose={close} title="Help & Support">
+      <Sheet
+        open={panel === 'help'}
+        onClose={close}
+        title="Help & Support"
+        line="We are here to help"
+        icon={CircleHelp}
+        tone="teal">
+        <Lead icon={Siren} tone="red" title="In an emergency, call 911 first" line="Then tell your agency." />
         <Group>
           <ListRow
             left={<Badge icon={Phone} tone="teal" />}
@@ -542,7 +676,7 @@ export default function Profile() {
             }}
           />
         </Group>
-        <Note>In an emergency call 911 first, then your agency. The office number here is made up for the demo.</Note>
+        <Note>The numbers here are made up for the demo.</Note>
       </Sheet>
     </Screen>
   );
@@ -554,49 +688,16 @@ const LANGUAGE_NAMES: Record<LanguageCode, string> = {
   es: 'Spanish',
 };
 
-/**
- * Pick one from a short list: a single card with a hairline between the rows and a round mark at
- * the end of each. The chosen row has a soft teal wash and a filled mark. Nothing here leads to
- * another screen, so there are no arrows.
- */
-function Choices<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: { key: T; name: string; line?: string; off?: boolean }[];
-  value: T;
-  onChange?: (next: T) => void;
-}) {
+/** One count on a white tile: how many, and of what. */
+function Tally({ n, label }: { n: number; label: string }) {
   return (
-    <View style={styles.choices} accessibilityRole="radiogroup">
-      {options.map((o, i) => {
-        const on = o.key === value;
-        return (
-          <Tap
-            key={o.key}
-            onPress={o.off || !onChange ? undefined : () => onChange(o.key)}
-            disabled={o.off}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: on, disabled: !!o.off }}
-            accessibilityLabel={`${o.name}${o.line ? `, ${o.line}` : ''}`}
-            style={[styles.choice, i > 0 && styles.choiceRule, on && styles.choiceOn, o.off && { opacity: 0.5 }]}>
-            <View style={styles.choiceText}>
-              <Text weight="semibold" size={13} color={colors.text} style={styles.choiceName}>
-                {o.name}
-              </Text>
-              {o.line && o.line !== o.name ? (
-                <Text size={type.label} color={colors.secondary}>
-                  {o.line}
-                </Text>
-              ) : null}
-            </View>
-            <View style={[styles.radio, on && styles.radioOn]}>
-              {on ? <Check size={14} color={colors.white} strokeWidth={3.2} /> : null}
-            </View>
-          </Tap>
-        );
-      })}
+    <View style={styles.number}>
+      <Text weight="bold" size={20} color={n ? colors.text : colors.empty}>
+        {n}
+      </Text>
+      <Text size={type.helper} color={colors.secondary}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -615,7 +716,7 @@ function Count({ n }: { n: number }) {
 /** A quiet line of explanation at the foot of a sheet. */
 function Note({ children }: { children: string }) {
   return (
-    <Text size={type.helper} color={colors.secondary} style={{ lineHeight: 19 }}>
+    <Text size={type.helper} color={colors.secondary} style={{ lineHeight: 18, textAlign: 'center' }}>
       {children}
     </Text>
   );
@@ -623,13 +724,14 @@ function Note({ children }: { children: string }) {
 
 const styles = StyleSheet.create({
   switches: {
-    paddingHorizontal: 12,
-    borderRadius: 18,
+    paddingHorizontal: 15,
+    borderRadius: 20,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 9 },
   switchRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   stack: { marginTop: 12, marginBottom: 6 },
   who: {
@@ -689,37 +791,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.24)',
   },
-  choices: {
-    borderRadius: 24,
-    overflow: 'hidden',
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: 'rgba(11,59,60,0.06)',
-  },
-  choice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 48,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-  },
-  choiceRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  choiceOn: { backgroundColor: colors.tealSoft },
-  // Every name starts at the same edge, whichever way its own script runs.
-  choiceText: { flex: 1, gap: 1, alignItems: 'flex-start' },
-  choiceName: { writingDirection: 'ltr', textAlign: 'left' },
-  radio: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+  code: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
+    backgroundColor: '#DFEAFE',
   },
-  radioOn: { borderColor: colors.teal, backgroundColor: colors.teal },
+  numbers: { flexDirection: 'row', gap: 10 },
+  number: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 1,
+    paddingVertical: 13,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
+    boxShadow: FLOAT,
+  },
   count: {
     minWidth: 22,
     height: 22,
