@@ -99,7 +99,7 @@ export default function Visits() {
   );
 
   return (
-    <Screen eyebrow="My visits" title="Visits" art="visits" hero={hero}>
+    <Screen title="Visits" art="visits" hero={hero}>
       <FadeIn key={tab} soft style={styles.stack}>
         {tab === 'finish' ? (
           <>

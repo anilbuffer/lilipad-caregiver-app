@@ -1,6 +1,6 @@
 import { ChevronDown, ClipboardCheck, HandHeart, Heart, Phone, Pill, ShieldAlert, Target } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Face } from '@/components/Art';
@@ -13,18 +13,18 @@ import { careGroups, optionalTasks } from '@/data/careConfig';
 import { carePlans } from '@/data/carePlans';
 import { howTaken, medList, medRole } from '@/data/medications';
 import { services, type ServiceLine } from '@/data/services';
-import { colors, headerGradient, shadow, space, type } from '@/theme';
+import { colors, headerGradient, radius, shadow, space, type } from '@/theme';
 
 /**
- * A person's care plan, for reading: what to be careful about, the goals, the tasks for each
- * service, medications, how they like things, and who to call. The Care Plan tab and the
+ * A person's care plan, for reading: what to be careful about, the tasks for each service,
+ * medications, the goals, how they like things, and who to call. The Care Plan tab and the
  * "Care plan" side of a visit both show this, so the two never disagree.
  */
 export function PlanBody({
   name,
   lines,
   summary,
-  lead,
+  record,
 }: {
   /** The client's name, as it is written on their visits. */
   name: string;
@@ -32,8 +32,8 @@ export function PlanBody({
   lines: ServiceLine[];
   /** Starts with what the support is for and when the plan was last reviewed. */
   summary?: boolean;
-  /** Shown above the parts of the plan, under the summary. */
-  lead?: ReactNode;
+  /** Inside the client's record, where medications and people have a tab of their own: left out here. */
+  record?: boolean;
 }) {
   const [line, setLine] = useState<ServiceLine | null>(null);
   const plan = carePlans[name];
@@ -92,16 +92,11 @@ export function PlanBody({
         </View>
       ) : null}
 
-      {lead}
-
       {/* The whole plan on one page, in the order it is needed: what to be careful about comes first. */}
       {plan ? (
         <>
           <SectionLabel>Be careful</SectionLabel>
           <Points items={plan.precautions} icon={ShieldAlert} tone="amber" />
-
-          <SectionLabel>Goals</SectionLabel>
-          <Points items={plan.goals} icon={Target} tone="purple" numbered />
         </>
       ) : null}
 
@@ -135,7 +130,7 @@ export function PlanBody({
         </Group>
       </FadeIn>
 
-      {meds.length ? (
+      {meds.length && !record ? (
         <>
           <SectionLabel>Medications</SectionLabel>
           <Group>
@@ -158,9 +153,16 @@ export function PlanBody({
 
       {plan ? (
         <>
+          <SectionLabel>Goals</SectionLabel>
+          <Points items={plan.goals} icon={Target} tone="purple" numbered />
+
           <SectionLabel>{`What ${first} likes`}</SectionLabel>
           <Points items={plan.preferences} icon={Heart} tone="red" />
+        </>
+      ) : null}
 
+      {plan && !record ? (
+        <>
           <SectionLabel>Who to call</SectionLabel>
           <Group>
             {plan.contacts.map((c) => (
@@ -184,9 +186,11 @@ export function PlanBody({
         </>
       ) : null}
 
-      <Text size={type.label} color={colors.secondary} style={styles.center}>
-        Demo plan. The goals, precautions, medications and contacts are made up.
-      </Text>
+      {record ? null : (
+        <Text size={type.label} color={colors.secondary} style={styles.center}>
+          Demo plan. The goals, precautions, medications and contacts are made up.
+        </Text>
+      )}
     </View>
   );
 }
@@ -247,7 +251,7 @@ const styles = StyleSheet.create({
   about: {
     gap: 8,
     padding: 13,
-    borderRadius: 26,
+    borderRadius: radius.card,
     overflow: 'hidden',
     backgroundColor: colors.header,
     borderWidth: 1,

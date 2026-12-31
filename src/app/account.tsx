@@ -16,6 +16,7 @@ import {
 import { useState } from 'react';
 import { Image, StyleSheet, TextInput, View } from 'react-native';
 
+import { HeroWho, heroRing } from '@/components/HeroWho';
 import { Badge, Group, ListRow, SectionLabel, Sheet } from '@/components/List';
 import { Lead, Panel } from '@/components/Panels';
 import { Button, Screen, StatusTag, Tap, Text } from '@/components/ui';
@@ -64,33 +65,17 @@ export default function Account() {
     }
   };
 
-  const hero = (
-    <View style={styles.who}>
-      <Tap onPress={pickPhoto} accessibilityLabel="Change my photo" style={styles.ring}>
-        {photo ? <Image source={{ uri: photo }} style={styles.photo} /> : <Avatar name={me.name} size={76} />}
-        <View style={styles.camera}>
-          <Camera size={14} color={colors.header} strokeWidth={2.4} />
-        </View>
-      </Tap>
-      <Text weight="bold" size={17} color={colors.white} style={{ letterSpacing: -0.3 }}>
-        {me.name}
-      </Text>
-      {/* The service and the job title; the service is left out when the title already starts with it. */}
-      <View style={styles.role}>
-        {me.title.startsWith(info.short) ? null : (
-          <Text weight="bold" size={type.helper} color={colors.mint}>
-            {info.short}
-          </Text>
-        )}
-        <Text weight="semibold" size={type.helper} color={colors.white} numberOfLines={1}>
-          {me.title}
-        </Text>
+  const picture = (
+    <Tap onPress={pickPhoto} accessibilityLabel="Change my photo" hitSlop={4} style={heroRing}>
+      {photo ? <Image source={{ uri: photo }} style={styles.photo} /> : <Avatar name={me.name} size={44} />}
+      <View style={styles.camera}>
+        <Camera size={11} color={colors.header} strokeWidth={2.4} />
       </View>
-    </View>
+    </Tap>
   );
 
   return (
-    <Screen back eyebrow="Profile" title="My account" art="bloom" hero={hero}>
+    <Screen back art="bloom" beside={<HeroWho picture={picture} name={me.name} />}>
       {problem ? (
         <Text weight="semibold" size={type.helper} color={tones.red.fg}>
           {problem}
@@ -283,34 +268,14 @@ function Rule({ ok, bad, text }: { ok: boolean; bad: boolean; text: string }) {
 
 const styles = StyleSheet.create({
   center: { textAlign: 'center' },
-  who: { alignItems: 'center', gap: 3, marginTop: 11 },
-  role: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 28,
-    marginTop: 5,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  ring: {
-    padding: 3,
-    borderRadius: 44,
-    borderWidth: 2,
-    borderColor: colors.mint,
-    marginBottom: 6,
-  },
-  photo: { width: 76, height: 76, borderRadius: 38 },
+  photo: { width: 44, height: 44, borderRadius: 22 },
   camera: {
     position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    right: -5,
+    bottom: -4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.mint,

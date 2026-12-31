@@ -70,7 +70,7 @@ export default function Notes() {
   const nothing = !notesToWrite.length && !returned.length && !waiting.length && !approved.length;
 
   return (
-    <Screen back eyebrow="Notes assistant" title="Visit notes" art="bloom" hero={hero}>
+    <Screen back title="Visit notes" art="bloom" hero={hero}>
       <Lead
         icon={Sparkles}
         tone="purple"

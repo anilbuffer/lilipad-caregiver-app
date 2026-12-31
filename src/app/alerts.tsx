@@ -121,12 +121,7 @@ export default function Alerts() {
   const empty = !needs.length && shown.every((k) => !rest.some((a) => a.kind === k.id));
 
   return (
-    <Screen
-      back
-      eyebrow={badge ? `${badge} need${badge === 1 ? 's' : ''} you` : 'All caught up'}
-      title="Alerts"
-      art="bloom"
-      hero={hero}>
+    <Screen back title="Alerts" art="bloom" hero={hero}>
       {empty ? (
         <Message icon={PartyPopper} tone="green" title="Nothing here" line="New alerts will show up in this list." />
       ) : null}

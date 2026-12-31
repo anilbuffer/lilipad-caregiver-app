@@ -61,7 +61,7 @@ export default function AddressOverrideScreen() {
 
   if (!name || !isConfidential(name)) {
     return (
-      <Screen back eyebrow="Office · Demo" title="Not a confidential address">
+      <Screen back title="Not a confidential address">
         <Message
           icon={X}
           tone="grey"
@@ -116,15 +116,13 @@ export default function AddressOverrideScreen() {
   };
 
   return (
-    <Screen
-      back
-      art="bloom"
-      eyebrow="Office · Demo"
-      title="Address confidentiality"
-      intro={`${name}. What the office controls, shown here for the demo.`}>
+    <Screen back art="bloom" title="Address confidentiality">
       <View style={styles.status}>
         <Badge icon={on ? ShieldCheck : Lock} tone={on ? 'green' : 'amber'} />
         <View style={{ flex: 1, gap: 2 }}>
+          <Text weight="semibold" size={type.helper} color={colors.tealDark}>
+            {name}
+          </Text>
           <Text weight="bold" size={type.cardTitle} color={colors.text}>
             {on ? 'Substitute address is on' : 'Substitute address is off'}
           </Text>

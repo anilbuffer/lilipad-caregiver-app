@@ -33,7 +33,7 @@ export default function IncidentReportScreen() {
   const report = incidents.find((r) => r.id === id);
   if (!report) {
     return (
-      <Screen back eyebrow="Incident report" title="Report not found">
+      <Screen back title="Report not found">
         <Message icon={X} tone="red" title="This report could not be opened." line="Go back and pick it again." />
       </Screen>
     );
@@ -63,7 +63,7 @@ function Body({ report: r }: { report: IncidentReport }) {
   const allChecked = reviewChecks.every((c) => ticked.includes(c));
 
   return (
-    <Screen back art="bloom" eyebrow={r.id} title={`${r.kind} · ${r.client.split(' ')[0]}`} intro={r.when}>
+    <Screen back art="bloom" title={`${r.kind} · ${r.client.split(' ')[0]}`}>
       {/* Where it stands, and the clock on the case manager notice. */}
       <View style={styles.card}>
         <View style={styles.line}>
@@ -167,6 +167,7 @@ function Body({ report: r }: { report: IncidentReport }) {
       <SectionLabel>The report</SectionLabel>
       <View style={styles.card}>
         <Fact label="What kind" value={`${r.kind} · ${level?.label}`} />
+        <Fact label="Report number" value={r.id} />
         <Fact label="When and where" value={r.where ? `${r.when} · ${r.where}` : r.when} />
         <Fact label="Found out" value={r.discovered} />
         <Fact label="What happened" value={r.what} />

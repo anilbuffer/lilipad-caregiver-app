@@ -38,7 +38,7 @@ export default function SignOff() {
 
   if (!visit || !visit.confirmation || !remote) {
     return (
-      <Screen back eyebrow="Remote sign-off" title="Nothing to sign">
+      <Screen back title="Nothing to sign">
         <Message
           icon={X}
           tone="red"
@@ -92,9 +92,7 @@ function Body({ visit: v }: { visit: Visit }) {
     <Screen
       back
       art="bloom"
-      eyebrow="Limited access · Responsible party"
       title={open ? 'Sign this visit' : remote.status === 'signed' ? 'Visit signed' : 'Sent to the agency'}
-      intro={open ? `Signed in as ${who}. You see only the visits waiting for your signature.` : `Signed in as ${who}.`}
       footer={
         open ? (
           <View style={{ gap: 8 }}>
@@ -116,7 +114,8 @@ function Body({ visit: v }: { visit: Visit }) {
       <View style={styles.limited}>
         <ShieldCheck size={16} color={colors.tealDark} strokeWidth={2.2} />
         <Text size={type.label} color={colors.tealDark} style={{ flex: 1 }}>
-          Demo of the responsible party’s app. No care plan, notes, medications or other visits are shown here.
+          Signed in as {who}. Demo of the responsible party’s app. No care plan, notes, medications or other visits are
+          shown here.
         </Text>
       </View>
 

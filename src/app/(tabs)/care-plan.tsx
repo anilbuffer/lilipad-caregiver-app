@@ -1,19 +1,20 @@
 import { useRouter } from 'expo-router';
-import { CalendarClock, ChevronRight, Heart, Search, ShieldAlert, X } from 'lucide-react-native';
+import { CalendarClock, Heart, Navigation, Phone, Search, ShieldAlert, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { useAddressGate } from '@/components/AddressGate';
+import { Chevron, SectionLabel } from '@/components/List';
 import { GlassTile, Message, Screen, Stats, Tap, Text } from '@/components/ui';
-import { Avatar, Rise } from '@/components/visit';
+import { Avatar, callNumber, Rise } from '@/components/visit';
 import { carePlans } from '@/data/carePlans';
 import { recordFor } from '@/data/clients';
-import { formatDay, formatRange, sameDay, type Visit } from '@/data/mock';
-import { services, type ServiceLine } from '@/data/services';
+import { formatDay, formatRange, formatTime, sameDay, type Visit } from '@/data/mock';
 import { listAddress } from '@/data/confidential';
 import { useStore } from '@/store';
 import { colors, fonts, noOutline, radius, shadow, tones, type } from '@/theme';
 
-type Client = { name: string; address: string; lines: ServiceLine[]; next?: Visit; visits: number };
+type Client = { name: string; address: string; phone?: string; next?: Visit };
 
 /**
  * My clients: the people on this caregiver's schedule, and nobody else. Each row says who they
@@ -21,7 +22,6 @@ type Client = { name: string; address: string; lines: ServiceLine[]; next?: Visi
  * about. Opening one shows their whole record.
  */
 export default function Clients() {
-  const router = useRouter();
   const { visits, today } = useStore();
   const [find, setFind] = useState('');
 
@@ -29,16 +29,20 @@ export default function Clients() {
   const clients = useMemo(() => {
     const found = new Map<string, Client>();
     for (const v of visits) {
-      const c = found.get(v.client) ?? { name: v.client, address: v.address, lines: [], visits: 0 };
-      if (!c.lines.includes(v.line)) c.lines.push(v.line);
+      const c = found.get(v.client) ?? { name: v.client, address: v.address };
+      if (!c.phone && v.phone) c.phone = v.phone;
       if (!c.next && v.day >= today && (v.status === 'scheduled' || v.status === 'in_progress')) c.next = v;
-      c.visits += 1;
       found.set(v.client, c);
     }
     return [...found.values()];
   }, [visits, today]);
 
   const shown = clients.filter((c) => c.name.toLowerCase().includes(find.trim().toLowerCase()));
+  const onToday = (c: Client) => !!c.next && sameDay(c.next.day, today);
+  const groups = [
+    { title: 'Today', list: shown.filter(onToday) },
+    { title: 'Other days', list: shown.filter((c) => !onToday(c)) },
+  ];
   const seenToday = clients.filter((c) => c.next && sameDay(c.next.day, today)).length;
   const cautions = clients.reduce((n, c) => n + (carePlans[c.name]?.precautions.length ?? 0), 0);
 
@@ -51,7 +55,7 @@ export default function Clients() {
   );
 
   return (
-    <Screen eyebrow="People you support" title="My clients" art="bloom" hero={hero}>
+    <Screen title="My clients" art="bloom" hero={hero}>
       {clients.length > 3 ? (
         <View style={styles.search}>
           <Search size={17} color={colors.secondary} />
@@ -85,53 +89,18 @@ export default function Clients() {
         </Text>
       ) : null}
 
-      {shown.map((c, i) => {
-        const record = recordFor(c.name);
-        const careful = carePlans[c.name]?.precautions.length ?? 0;
-        const isToday = c.next && sameDay(c.next.day, today);
-        return (
-          <Rise key={c.name} order={i}>
-            <Tap
-              onPress={() => router.navigate({ pathname: '/client/[name]', params: { name: c.name } })}
-              accessibilityLabel={`${c.name}, ${c.lines.map((l) => services[l].name).join(', ')}. Open record`}
-              style={styles.card}
-              pressedStyle={{ backgroundColor: colors.tealRow }}>
-              <View style={styles.top}>
-                <Avatar name={c.name} size={42} />
-                <View style={{ flex: 1, gap: 1 }}>
-                  <Text weight="semibold" size={type.cardTitle} color={colors.text} numberOfLines={1}>
-                    {c.name}
-                  </Text>
-                  <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
-                    {record.age} years · {listAddress(c.name, c.address).split(',')[0]}
-                  </Text>
-                </View>
-                <ChevronRight size={18} color={colors.tealDark} strokeWidth={2.2} opacity={0.7} />
-              </View>
-              <View style={styles.foot}>
-                <View style={styles.pill}>
-                  <CalendarClock size={13} color={colors.tealDark} strokeWidth={2.2} />
-                  <Text weight="semibold" size={type.label} color={colors.tealDark} numberOfLines={1}>
-                    {c.next
-                      ? isToday
-                        ? `Today · ${c.next.daily ? 'All day' : formatRange(c.next)}`
-                        : `Next: ${formatDay(c.next.day)}`
-                      : 'No visit coming up'}
-                  </Text>
-                </View>
-                {careful ? (
-                  <View style={[styles.pill, { backgroundColor: tones.amber.bg }]}>
-                    <ShieldAlert size={13} color={tones.amber.fg} strokeWidth={2.2} />
-                    <Text weight="semibold" size={type.label} color={tones.amber.fg}>
-                      {careful} to be careful
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </Tap>
-          </Rise>
-        );
-      })}
+      {groups.map((g) =>
+        g.list.length ? (
+          <View key={g.title} style={styles.stack}>
+            <SectionLabel>{g.title}</SectionLabel>
+            {g.list.map((c, i) => (
+              <Rise key={c.name} order={i}>
+                <ClientCard client={c} today={today} />
+              </Rise>
+            ))}
+          </View>
+        ) : null,
+      )}
 
       {shown.length ? (
         <Text size={type.label} color={colors.secondary} style={{ textAlign: 'center' }}>
@@ -142,7 +111,93 @@ export default function Clients() {
   );
 }
 
+/**
+ * One client: who they are, the first thing to be careful about, when you see them, and the two
+ * things needed on the way there. The top opens the whole record.
+ */
+function ClientCard({ client: c, today }: { client: Client; today: Date }) {
+  const router = useRouter();
+  // Directions to a confidential address follow the same rule here as everywhere else.
+  const place = useAddressGate(c.name, c.address);
+  const care = carePlans[c.name]?.precautions ?? [];
+  const next = c.next;
+  const live = next?.status === 'in_progress';
+  const when = !next
+    ? 'No visit coming up'
+    : live
+      ? next.daily
+        ? 'With you today'
+        : `Now · until ${formatTime(next.end)}`
+      : `${sameDay(next.day, today) ? 'Today' : formatDay(next.day)} · ${next.daily ? 'All day' : formatRange(next)}`;
+  return (
+    <View style={styles.card}>
+      <Tap
+        onPress={() => router.navigate({ pathname: '/client/[name]', params: { name: c.name } })}
+        accessibilityLabel={`${c.name}. ${when}. ${care.length} precautions. Open record`}
+        style={styles.open}
+        pressedStyle={{ backgroundColor: colors.tealRow }}>
+        <View style={styles.top}>
+          <Avatar name={c.name} size={46} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text weight="semibold" size={15} color={colors.text} numberOfLines={1}>
+              {c.name}
+            </Text>
+            <Text size={type.helper} color={colors.secondary} numberOfLines={1}>
+              {recordFor(c.name).age} years · {listAddress(c.name, c.address).split(',')[0]}
+            </Text>
+          </View>
+          <Chevron />
+        </View>
+        {care.length ? (
+          <View style={styles.careful}>
+            <ShieldAlert size={14} color={tones.amber.fg} strokeWidth={2.2} />
+            <Text weight="medium" size={type.helper} color={colors.text} style={{ flex: 1 }} numberOfLines={1}>
+              {care[0]}
+            </Text>
+            {care.length > 1 ? (
+              <Text weight="semibold" size={type.label} color={tones.amber.fg}>
+                +{care.length - 1} more
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+      </Tap>
+      <View style={styles.foot}>
+        {live ? <View style={styles.live} /> : <CalendarClock size={15} color={colors.tealDark} strokeWidth={2.1} />}
+        <Text
+          weight="semibold"
+          size={type.helper}
+          color={next ? colors.tealDark : colors.secondary}
+          style={{ flex: 1 }}
+          numberOfLines={1}>
+          {when}
+        </Text>
+        {c.phone ? (
+          <Tap
+            onPress={() => callNumber(c.phone!)}
+            accessibilityLabel={`Call ${c.name}`}
+            hitSlop={4}
+            style={styles.round}
+            pressedStyle={{ backgroundColor: '#CDEEE3' }}>
+            <Phone size={16} color={colors.tealDark} strokeWidth={2.2} />
+          </Tap>
+        ) : null}
+        <Tap
+          onPress={place.directions}
+          disabled={!place.allow.ok}
+          accessibilityLabel={`Directions to ${c.name}`}
+          hitSlop={4}
+          style={[styles.round, !place.allow.ok && { opacity: 0.4 }]}
+          pressedStyle={{ backgroundColor: '#CDEEE3' }}>
+          <Navigation size={16} color={colors.tealDark} strokeWidth={2.2} />
+        </Tap>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  stack: { gap: 12 },
   tiles: { marginTop: 14 },
   search: {
     flexDirection: 'row',
@@ -163,21 +218,40 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   card: {
-    padding: 12,
-    gap: 10,
     borderRadius: radius.card,
+    overflow: 'hidden',
     backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: 'rgba(11,59,60,0.05)',
     boxShadow: shadow.card,
   },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  foot: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  pill: {
+  open: { gap: 10, paddingHorizontal: 13, paddingTop: 12, paddingBottom: 10 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  careful: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: colors.tealSoft,
+    gap: 7,
+    minHeight: 32,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: tones.amber.bg,
+  },
+  foot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 13,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  live: { width: 8, height: 8, borderRadius: 4, marginHorizontal: 3, backgroundColor: colors.teal },
+  round: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#DDF3EC',
   },
 });

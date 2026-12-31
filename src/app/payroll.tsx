@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import {
-  Banknote,
-  CalendarCheck,
   Car,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ClockAlert,
   FileQuestion,
@@ -45,6 +45,11 @@ const amount = (n: number, unit: 'hour' | 'day') => {
   const shown = Number.isInteger(n) ? String(n) : n.toFixed(1);
   return `${shown} ${unit === 'day' ? (n === 1 ? 'day' : 'days') : n === 1 ? 'hour' : 'hours'}`;
 };
+/** "Today", "Tomorrow" or "In 8 days". */
+const inDays = (day: Date, today: Date) => {
+  const n = Math.round((day.getTime() - today.getTime()) / 86400000);
+  return n <= 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`;
+};
 const short = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 type Part = 'pay' | 'hours' | 'statements' | 'help';
@@ -69,6 +74,7 @@ export default function Payroll() {
   const [query, setQuery] = useState<PayQuery | null>(null);
   const [now, ...past] = pay;
   const unit = now.unit;
+  const last = past[0];
 
   // Hours that are recorded but not yet approved: finished visits in this period whose clock
   // times still need fixing or checking. They are paid once the office approves them.
@@ -90,7 +96,6 @@ export default function Payroll() {
 
   const total = {
     // Only closed periods have amounts: nothing is estimated for the period still being worked.
-    gross: past.reduce((sum, p) => sum + p.gross + p.mileage, 0),
     net: past.reduce((sum, p) => sum + p.net, 0),
     units: past.reduce((sum, p) => sum + p.units, 0),
   };
@@ -99,20 +104,31 @@ export default function Payroll() {
 
   const hero = (
     <>
-      <Glass style={styles.hero}>
-        <Text weight="semibold" size={type.label} color={colors.mint} style={styles.caps}>
-          Paid · last {past.length} pay periods
-        </Text>
-        <Text weight="bold" size={24} color={colors.white} style={styles.big}>
-          {formatMoney(total.gross)}
-        </Text>
-        <Text size={type.helper} color={softWhite}>
-          {formatMoney(total.net)} take-home · {amount(total.units, unit)} worked
-        </Text>
-        <View style={styles.heroFoot}>
-          <CalendarCheck size={15} color={colors.mint} />
-          <Text weight="medium" size={type.helper} color={colors.white} style={{ flex: 1 }}>
-            Next pay day: {formatDay(now.payDay)}
+      {/* The two things looked up most: what the last pay was, and when the next one comes. */}
+      <Glass
+        style={styles.hero}
+        onPress={last ? () => setOpen(last) : undefined}
+        accessibilityLabel={
+          last ? `Last pay ${formatMoney(last.net)}, paid ${formatShortDay(last.payDay)}. Open the pay stub` : undefined
+        }>
+        <View style={{ flex: 1.15, gap: 2 }}>
+          <Text weight="medium" size={type.label} color={softWhite}>
+            {last ? `Last pay · ${formatShortDay(last.payDay)}` : 'Last pay'}
+          </Text>
+          <Text weight="bold" size={22} color={colors.white} style={styles.big}>
+            {last ? formatMoney(last.net) : '—'}
+          </Text>
+        </View>
+        <View style={styles.heroRule} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text weight="medium" size={type.label} color={softWhite}>
+            Next pay day
+          </Text>
+          <Text weight="semibold" size={type.cardTitle} color={colors.white}>
+            {formatDay(now.payDay)}
+          </Text>
+          <Text weight="semibold" size={type.label} color={colors.mint}>
+            {inDays(now.payDay, today)}
           </Text>
         </View>
       </Glass>
@@ -130,7 +146,7 @@ export default function Payroll() {
   );
 
   return (
-    <Screen back eyebrow="My record" title="Pay and earnings" art="bloom" hero={hero}>
+    <Screen back title="Pay and earnings" art="bloom" hero={hero}>
       {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
       <Swap id={part}>
         {part === 'pay' ? (
@@ -146,71 +162,65 @@ export default function Payroll() {
                     {period(now)} · recorded so far
                   </Text>
                 </View>
-                <StatusTag label="Open" tone="blue" />
+                <StatusTag label={`Closes ${formatShortDay(now.to)}`} tone="blue" />
               </View>
-              {/* How much of it is already approved. */}
-              <View style={styles.bar}>
-                <View style={[styles.barFill, { width: `${now.units ? (approved / now.units) * 100 : 0}%` }]} />
-                {pending ? <View style={[styles.barWait, { flex: 1 }]} /> : null}
+              <Split approved={approved} pending={pending} unit={unit} />
+              <View style={styles.cells}>
+                <Cell label="Mileage" value={now.miles ? `${now.miles} miles` : 'None'} />
+                <Cell label="Overtime" value={now.overtime ? amount(now.overtime, 'hour') : 'None'} line />
+                <Cell label="Pay stub" value={formatShortDay(now.payDay)} line />
               </View>
-              <Line icon={Check} label="Approved" value={amount(approved, unit)} />
-              {pending ? <Line icon={Hourglass} label="Waiting for the office" value={amount(pending, unit)} /> : null}
-              {now.overtime ? (
-                <Line icon={TrendingUp} label="Overtime hours" value={amount(now.overtime, 'hour')} />
-              ) : null}
-              {now.miles ? <Line icon={Car} label="Mileage" value={`${now.miles} miles`} /> : null}
-              <Line icon={CalendarCheck} label="Closes" value={formatShortDay(now.to)} />
             </Panel>
-            <Text size={type.helper} color={colors.secondary}>
-              Your pay is worked out after the period closes. The pay stub appears here on {formatShortDay(now.payDay)}.
-            </Text>
+            {pending ? (
+              <ListRow
+                left={<Badge icon={Hourglass} tone="amber" />}
+                title={`${amount(pending, unit)} not approved yet`}
+                line="See what is holding them"
+                onPress={() => setPart('hours')}
+              />
+            ) : null}
 
-            <SectionLabel>Previous pay periods</SectionLabel>
-            <Group>
-              {past.map((p) => (
-                <ListRow
-                  key={p.id}
-                  left={<Badge icon={Banknote} tone="green" />}
-                  title={period(p)}
-                  line={`${amount(p.units, p.unit)} · Paid ${formatShortDay(p.payDay)}`}
-                  right={
-                    <Text weight="semibold" size={type.body} color={colors.text} style={styles.number}>
-                      {formatMoney(p.net)}
-                    </Text>
-                  }
-                  label={`Pay period ${period(p)}, ${formatMoney(p.net)}. Open the statement`}
-                  onPress={() => setOpen(p)}
-                />
-              ))}
-            </Group>
+            <SectionLabel>Take-home pay</SectionLabel>
+            <Panel>
+              <View>
+                <Text weight="bold" size={20} color={colors.text} style={styles.bigDark}>
+                  {formatMoney(total.net)}
+                </Text>
+                <Text size={type.helper} color={colors.secondary}>
+                  Last {past.length} pay periods · {amount(total.units, unit)}
+                </Text>
+              </View>
+              <PayBars stubs={past} onOpen={setOpen} />
+            </Panel>
+            <Text size={type.helper} color={colors.secondary} style={styles.center}>
+              Tap a bar to open its pay stub.
+            </Text>
           </Rise>
         ) : null}
 
         {part === 'hours' ? (
           <Rise key="hours" style={styles.stack}>
-            <PickChips
-              options={pay.map((p, i) => (i === 0 ? 'This period' : period(p)))}
-              value={at === 0 ? 'This period' : period(shown)}
-              onPick={(label) =>
-                setAt(
-                  Math.max(
-                    0,
-                    pay.findIndex((p, i) => (i === 0 ? 'This period' : period(p)) === label),
-                  ),
-                )
-              }
-              name="Pay period"
-            />
-
-            <SectionLabel>Recorded working hours</SectionLabel>
             <Panel>
+              {/* One pay period at a time, newest first, as the calendar moves through weeks. */}
               <View style={styles.cardTop}>
+                <Step back label="Earlier pay period" off={at === pay.length - 1} onPress={() => setAt(at + 1)} />
+                <View style={{ flex: 1, alignItems: 'center' }}>
+                  <Text weight="semibold" size={type.cardTitle} color={colors.text}>
+                    {at === 0 ? 'This period' : period(shown)}
+                  </Text>
+                  <Text size={type.label} color={colors.secondary}>
+                    {at === 0 ? period(shown) : `Paid ${formatShortDay(shown.payDay)}`}
+                  </Text>
+                </View>
+                <Step label="Later pay period" off={at === 0} onPress={() => setAt(at - 1)} />
+              </View>
+              <View style={[styles.cardTop, styles.ruled]}>
                 <View style={{ flex: 1 }}>
                   <Text weight="bold" size={20} color={colors.text} style={styles.bigDark}>
                     {amount(shown.units, shown.unit)}
                   </Text>
                   <Text size={type.helper} color={colors.secondary}>
-                    {period(shown)} · from your clock times
+                    From your clock times
                   </Text>
                 </View>
                 <StatusTag label={shown.open ? 'Open' : 'Closed'} tone={shown.open ? 'blue' : 'grey'} />
@@ -218,49 +228,40 @@ export default function Payroll() {
               {shown.weeks.map((w, i) => (
                 <Week key={i} label={`Week ${i + 1}`} value={w} unit={shown.unit} />
               ))}
+              <View style={styles.ruled}>
+                <Split
+                  approved={at === 0 ? approved : shown.units}
+                  pending={at === 0 ? pending : 0}
+                  unit={shown.unit}
+                />
+              </View>
             </Panel>
 
-            <SectionLabel>Approved and pending</SectionLabel>
-            <View style={styles.pair}>
-              <Tile
-                icon={Check}
-                tone="green"
-                label="Approved"
-                value={short(at === 0 ? approved : shown.units)}
-                line={at === 0 ? 'Will be paid' : 'Paid'}
-              />
-              <Tile
-                icon={Hourglass}
-                tone="amber"
-                label="Pending"
-                value={short(at === 0 ? pending : 0)}
-                line={at === 0 && pending ? 'Waiting for the office' : 'Nothing waiting'}
-              />
-            </View>
-            {at === 0 && held.length ? (
-              <Group>
-                {held.map((v) => (
-                  <ListRow
-                    key={v.id}
-                    left={<Badge icon={ClockAlert} tone="amber" />}
-                    title={`${v.client} · ${formatShortDay(v.day)}`}
-                    line={
-                      v.unscheduled?.approval === 'pending'
-                        ? 'Unscheduled visit, waiting for approval'
-                        : statusLabel[v.status]
-                    }
-                    onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
-                  />
-                ))}
-              </Group>
-            ) : null}
-            {at === 0 && timesToFix.length ? (
-              <ListRow
-                left={<Badge icon={TimerReset} tone="red" />}
-                title="Fix my clock times"
-                line={`${timesToFix.length} missing. Hours are not paid until they are fixed`}
-                onPress={() => router.navigate('/time-corrections')}
-              />
+            {at === 0 && (held.length || timesToFix.length) ? (
+              <>
+                <SectionLabel>Holding up your pay</SectionLabel>
+                <Group>
+                  {timesToFix.length ? (
+                    <ListRow
+                      left={<Badge icon={TimerReset} tone="red" />}
+                      title="Fix my clock times"
+                      line={`${timesToFix.length} missing. Not paid until fixed`}
+                      onPress={() => router.navigate('/time-corrections')}
+                    />
+                  ) : null}
+                  {held.map((v) => (
+                    <ListRow
+                      key={v.id}
+                      left={<Badge icon={ClockAlert} tone="amber" />}
+                      title={v.client}
+                      line={`${formatDay(v.day)} · ${
+                        v.unscheduled?.approval === 'pending' ? 'Unscheduled, waiting' : statusLabel[v.status]
+                      }`}
+                      onPress={() => router.navigate({ pathname: '/visit/[id]', params: { id: v.id } })}
+                    />
+                  ))}
+                </Group>
+              </>
             ) : null}
 
             <SectionLabel>Overtime</SectionLabel>
@@ -291,21 +292,28 @@ export default function Payroll() {
 
         {part === 'statements' ? (
           <Rise key="statements" style={styles.stack}>
-            <SectionLabel>Pay stubs</SectionLabel>
+            {/* Every payment with its pay stub: the date it was paid, the amount and the period. */}
+            <SectionLabel>Payments and pay stubs</SectionLabel>
             <Group>
+              <ListRow
+                left={<PayDate on={now.payDay} tone="blue" />}
+                title="Worked out after closing"
+                line={period(now)}
+                right={<StatusTag label="Next" tone="blue" />}
+              />
               {past.map((p) => (
                 <ListRow
                   key={p.id}
-                  left={<Badge icon={Receipt} tone="teal" />}
-                  title={`Pay stub ${p.statement}`}
-                  line={`${period(p)} · ${formatMoney(p.net)}`}
-                  label={`Pay statement ${p.statement}, ${period(p)}, ${formatMoney(p.net)}`}
+                  left={<PayDate on={p.payDay} />}
+                  title={formatMoney(p.net)}
+                  line={`${period(p)} · ${amount(p.units, p.unit)}`}
+                  label={`Paid ${formatShortDay(p.payDay)}, ${formatMoney(p.net)}, for ${period(p)}. Open pay stub ${p.statement}`}
                   onPress={() => setOpen(p)}
                 />
               ))}
             </Group>
             <Text size={type.helper} color={colors.secondary}>
-              The pay stub for this period is ready on {formatDay(now.payDay)}.
+              {now.method}
             </Text>
 
             {/* Year-end tax forms come from the payroll provider. */}
@@ -326,21 +334,6 @@ export default function Payroll() {
             <Text size={type.helper} color={colors.secondary}>
               Pay stubs and tax forms are provided through {payrollProvider}.
             </Text>
-
-            <SectionLabel>Payment history</SectionLabel>
-            <Group>
-              <Payment on={now.payDay} value="After closing" method={now.method} tag="Scheduled" tone="blue" />
-              {past.map((p) => (
-                <Payment
-                  key={p.id}
-                  on={p.payDay}
-                  value={formatMoney(p.net)}
-                  method={p.method}
-                  tag="Paid"
-                  tone="green"
-                />
-              ))}
-            </Group>
           </Rise>
         ) : null}
 
@@ -417,14 +410,31 @@ export default function Payroll() {
         icon={Receipt}
         tone="green">
         {open ? (
-          <Lead icon={Banknote} tone="green" title="Take-home pay">
-            <Text weight="bold" size={28} color={colors.header} style={styles.net}>
-              {formatMoney(open.net)}
-            </Text>
-            <Text size={type.helper} color={colors.body}>
-              Paid {formatShortDay(open.payDay)}
-            </Text>
-          </Lead>
+          <Panel>
+            <View style={styles.cardTop}>
+              <View style={{ flex: 1 }}>
+                <Text size={type.helper} color={colors.secondary}>
+                  Take-home pay
+                </Text>
+                <Text weight="bold" size={26} color={colors.header} style={styles.net}>
+                  {formatMoney(open.net)}
+                </Text>
+              </View>
+              <StatusTag label={`Paid ${formatShortDay(open.payDay)}`} tone="green" />
+            </View>
+            <View style={styles.bar}>
+              <View style={[styles.barFill, { flex: open.net }]} />
+              <View style={[styles.barOff, { flex: open.deductions.reduce((sum, d) => sum + d.amount, 0) }]} />
+            </View>
+            <View style={styles.legend}>
+              <Key color={colors.teal} label="Take-home" value={formatMoney(open.net)} />
+              <Key
+                color="#A9B8B5"
+                label="Taken off"
+                value={formatMoney(open.deductions.reduce((sum, d) => sum + d.amount, 0))}
+              />
+            </View>
+          </Panel>
         ) : null}
         {open ? <SectionLabel>How it adds up</SectionLabel> : null}
         {open ? <Breakdown stub={open} /> : null}
@@ -615,7 +625,7 @@ function Track({ status }: { status: PayQueryStatus }) {
   return (
     <View style={styles.track} accessibilityLabel={`Status: ${queryLabel[status]}`}>
       {order.map((s, i) => (
-        <View key={s} style={styles.trackStep}>
+        <View key={s} style={i < 2 ? styles.trackStep : { gap: 5 }}>
           <View style={styles.trackTop}>
             <View style={[styles.trackDot, i <= reached && styles.trackDotOn]}>
               {i <= reached ? <Check size={10} color={colors.white} strokeWidth={3.5} /> : null}
@@ -714,57 +724,93 @@ function Week({ label, value, unit }: { label: string; value: number; unit: 'hou
   );
 }
 
-function Tile({
-  icon: Icon,
-  tone,
-  label,
-  value,
-  line,
-}: {
-  icon: typeof Clock;
-  tone: Tone;
-  label: string;
-  value: string;
-  line: string;
-}) {
+/** How many of the hours are approved and how many still wait, as one bar with its key. */
+function Split({ approved, pending, unit }: { approved: number; pending: number; unit: 'hour' | 'day' }) {
   return (
-    <View style={[styles.tile, { backgroundColor: tones[tone].bg }]}>
-      <View style={styles.line}>
-        <Icon size={15} color={tones[tone].fg} strokeWidth={2.4} />
-        <Text weight="semibold" size={type.label} color={tones[tone].fg}>
-          {label}
-        </Text>
+    <View style={{ gap: 9 }}>
+      <View style={styles.bar}>
+        {approved ? <View style={[styles.barFill, { flex: approved }]} /> : null}
+        {pending ? <View style={[styles.barWait, { flex: pending }]} /> : null}
       </View>
-      <Text weight="bold" size={20} color={colors.text} style={styles.bigDark}>
-        {value}
-      </Text>
-      <Text size={type.label} color={colors.secondary}>
-        {line}
+      <View style={styles.legend}>
+        <Key color={colors.teal} label="Approved" value={amount(approved, unit)} />
+        <Key color={WAIT} label="Waiting" value={pending ? amount(pending, unit) : 'None'} />
+      </View>
+    </View>
+  );
+}
+
+function Key({ color, label, value }: { color: string; label: string; value: string }) {
+  return (
+    <View style={styles.key}>
+      <View style={[styles.keyDot, { backgroundColor: color }]} />
+      <Text size={type.helper} color={colors.secondary}>
+        {label}{' '}
+        <Text weight="semibold" size={type.helper} color={colors.text} style={styles.number}>
+          {value}
+        </Text>
       </Text>
     </View>
   );
 }
 
-function Payment({
-  on,
-  value,
-  method,
-  tag,
-  tone,
-}: {
-  on: Date;
-  value: string;
-  method: string;
-  tag: string;
-  tone: Tone;
-}) {
+/** One small fact in a row of three. `line` draws the hairline before it. */
+function Cell({ label, value, line }: { label: string; value: string; line?: boolean }) {
   return (
-    <ListRow
-      left={<DayTile day={formatShortDay(on).split(' ')[0]} date={on.getDate()} tone={tone} />}
-      title={value}
-      line={method}
-      right={<StatusTag label={tag} tone={tone} />}
-    />
+    <View style={[styles.cell, line && styles.cellLine]}>
+      <Text size={type.label} color={colors.secondary}>
+        {label}
+      </Text>
+      <Text weight="semibold" size={type.body} color={colors.text} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+/** Take-home pay for each closed period, oldest first. Every bar starts at zero and opens its pay stub. */
+function PayBars({ stubs, onOpen }: { stubs: PayStub[]; onOpen: (stub: PayStub) => void }) {
+  const most = Math.max(1, ...stubs.map((p) => p.net));
+  return (
+    <View style={styles.bars}>
+      {[...stubs].reverse().map((p) => (
+        <Tap
+          key={p.id}
+          onPress={() => onOpen(p)}
+          accessibilityLabel={`Paid ${formatShortDay(p.payDay)}, ${formatMoney(p.net)}. Open the pay stub`}
+          style={styles.barCol}
+          pressedStyle={{ backgroundColor: colors.tealRow }}>
+          <Text weight="semibold" size={type.helper} color={colors.text} style={styles.number}>
+            {formatMoney(p.net)}
+          </Text>
+          <View style={[styles.payBar, { height: Math.round((p.net / most) * 64) }]} />
+          <Text size={type.label} color={colors.secondary}>
+            {formatShortDay(p.payDay)}
+          </Text>
+        </Tap>
+      ))}
+    </View>
+  );
+}
+
+/** The day a payment arrives, as a calendar page: the month over the date. */
+function PayDate({ on, tone }: { on: Date; tone?: Tone }) {
+  return <DayTile day={formatShortDay(on).split(' ')[0]} date={on.getDate()} tone={tone} />;
+}
+
+/** The round arrows that move between pay periods. */
+function Step({ back, label, off, onPress }: { back?: boolean; label: string; off: boolean; onPress: () => void }) {
+  const Icon = back ? ChevronLeft : ChevronRight;
+  return (
+    <Tap
+      onPress={onPress}
+      disabled={off}
+      accessibilityLabel={label}
+      hitSlop={5}
+      style={[styles.step, off && { opacity: 0.35 }]}
+      pressedStyle={{ backgroundColor: '#CDEEE3' }}>
+      <Icon size={17} color={colors.tealDark} strokeWidth={2.4} />
+    </Tap>
   );
 }
 
@@ -815,23 +861,47 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
   );
 }
 
+const WAIT = '#F0A93B';
+
 const styles = StyleSheet.create({
   stack: { gap: 12 },
   caps: { textTransform: 'uppercase', letterSpacing: 1 },
   center: { textAlign: 'center' },
   number: { fontVariant: ['tabular-nums'] },
-  hero: { padding: 13, gap: 3, marginTop: 14 },
-  big: { letterSpacing: -1, lineHeight: 36, fontVariant: ['tabular-nums'] },
-  bigDark: { letterSpacing: -0.6, lineHeight: 25, fontVariant: ['tabular-nums'] },
-  heroFoot: {
+  hero: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.22)',
+    gap: 14,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    marginTop: 12,
   },
+  heroRule: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.35)' },
+  ruled: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  cells: {
+    flexDirection: 'row',
+    paddingTop: 11,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  cell: { flex: 1, gap: 1 },
+  cellLine: { paddingLeft: 12, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 },
+  key: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  keyDot: { width: 8, height: 8, borderRadius: 4 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', borderTopWidth: 0 },
+  barCol: { flex: 1, alignItems: 'center', gap: 5, paddingVertical: 6, borderRadius: 14 },
+  payBar: { width: 24, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: colors.teal },
+  step: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#DDF3EC',
+  },
+  big: { letterSpacing: -0.8, lineHeight: 28, fontVariant: ['tabular-nums'] },
+  bigDark: { letterSpacing: -0.6, lineHeight: 25, fontVariant: ['tabular-nums'] },
   card: {
     padding: 15,
     gap: 14,
@@ -856,9 +926,10 @@ const styles = StyleSheet.create({
   outlined: { borderWidth: 1, borderColor: 'rgba(11,59,60,0.1)' },
   pair: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, padding: 12, gap: 4, borderRadius: 18 },
-  bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.line },
+  bar: { flexDirection: 'row', gap: 2, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.line },
   barFill: { height: 8, backgroundColor: colors.teal },
-  barWait: { height: 8, backgroundColor: '#F6C667' },
+  barWait: { height: 8, backgroundColor: WAIT },
+  barOff: { height: 8, backgroundColor: '#A9B8B5' },
   barOver: { height: 8, backgroundColor: tones.purple.edge },
   method: {
     flexDirection: 'row',

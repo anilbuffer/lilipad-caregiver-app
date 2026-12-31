@@ -24,12 +24,7 @@ export default function Role() {
   const cannot = access.filter((a) => !a.allowed).map((a) => a.label);
 
   return (
-    <Screen
-      back
-      eyebrow="Demo"
-      title="My role and access"
-      intro="Each role sees only its own visits, people and tools."
-      art="bloom">
+    <Screen back title="My role and access" art="bloom">
       <Lead icon={UserCog} title={`You are ${now.name}`} line={now.scenario} />
 
       <SectionLabel>Try another role</SectionLabel>

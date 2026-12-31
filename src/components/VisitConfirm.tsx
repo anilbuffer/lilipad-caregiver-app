@@ -135,9 +135,7 @@ export function VisitConfirm({
       back
       onBack={onBack}
       art="bloom"
-      eyebrow="Clock out · Last step"
       title="Confirm the visit"
-      intro={`Please hand the phone to ${first} or their representative.`}
       footer={
         <View style={{ gap: 8 }}>
           <Text size={type.label} color={colors.secondary} style={{ textAlign: 'center' }}>
@@ -167,6 +165,9 @@ export function VisitConfirm({
       </Rows>
 
       <SectionLabel>Who is confirming?</SectionLabel>
+      <Text size={type.helper} color={colors.secondary}>
+        Hand the phone to {first} or their representative.
+      </Text>
       <View style={styles.people} accessibilityRole="radiogroup">
         {choices.map((p) => {
           const on = p.key === by;

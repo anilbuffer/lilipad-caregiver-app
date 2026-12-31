@@ -61,7 +61,7 @@ export default function RecordingDetail() {
 
   if (!rec)
     return (
-      <Screen back eyebrow="Recordings" title="Not found" art="bloom">
+      <Screen back title="Not found" art="bloom">
         <Text size={type.body} color={colors.body}>
           This recording is not here, or you do not have permission to open it.
         </Text>
@@ -112,13 +112,19 @@ export default function RecordingDetail() {
   );
 
   return (
-    <Screen
-      back
-      eyebrow={`${rec.when} · ${still ? 'Screenshot' : asLength(rec.seconds)} · by ${own ? 'you' : rec.by}`}
-      title={rec.name}
-      intro={rec.people.length ? `With ${rec.people.filter((p) => p !== me.name).join(', ') || 'you'}` : undefined}
-      art="bloom"
-      hero={hero}>
+    <Screen back title={rec.name} art="bloom" hero={hero}>
+      {/* When it was made, by whom, and who was there. */}
+      <Text size={type.helper} color={colors.secondary}>
+        {[
+          rec.when,
+          still ? 'Screenshot' : asLength(rec.seconds),
+          `by ${own ? 'you' : rec.by}`,
+          rec.people.length ? `with ${rec.people.filter((p) => p !== me.name).join(', ') || 'you'}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
+
       {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
       <Swap id={tab}>
         {tab === 'summary' ? (

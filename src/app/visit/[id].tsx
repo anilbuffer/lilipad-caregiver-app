@@ -232,7 +232,7 @@ export default function VisitScreen() {
 
   if (!visit) {
     return (
-      <Screen back eyebrow="Visit" title="Visit not found">
+      <Screen back title="Visit not found">
         <Message icon={X} tone="red" title="This visit could not be opened." line="Go back and pick it again." />
       </Screen>
     );
@@ -2863,7 +2863,10 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 13,
     borderRadius: radius.card,
-    backgroundColor: tones.amber.bg,
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderColor: '#FDEBC4',
+    boxShadow: shadow.card,
   },
   past: {
     gap: 8,

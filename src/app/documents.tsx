@@ -90,13 +90,7 @@ export default function Documents() {
   );
 
   return (
-    <Screen
-      back
-      eyebrow="My record"
-      title="Documents"
-      intro="Forms to sign, and your papers with the agency."
-      art="bloom"
-      hero={hero}>
+    <Screen back title="Documents" art="bloom" hero={hero}>
       {tab === 'todo' ? (
         <FadeIn key="todo" style={styles.stack}>
           <Lead

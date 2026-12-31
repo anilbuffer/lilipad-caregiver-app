@@ -3,16 +3,16 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { StyleSheet, Switch, TextInput, View, type TextInputProps } from 'react-native';
 
 import { CareArt } from '@/components/Art';
-import { PASTEL } from '@/components/List';
+import { Badge, PASTEL } from '@/components/List';
 import { Tap, Text } from '@/components/ui';
 import { colors, fonts, noOutline, radius, shadow, tones, type, type Tone } from '@/theme';
 
 // What sheets and detail screens are built from, so they all read the same way: a soft tinted card
 // that says what this is for, then white cards for the facts, the steps and the choices.
 
-/** The first thing on a sheet or a part of a screen: its badge, one bold line and one quiet line, on a flat tint. */
+/** The first thing on a sheet or a part of a screen: its badge, one bold line and one quiet line, on a white card edged in its colour. */
 export function Lead({
-  icon: Icon,
+  icon,
   tone = 'teal',
   title,
   line,
@@ -25,11 +25,9 @@ export function Lead({
   children?: ReactNode;
 }) {
   return (
-    <View style={[styles.lead, { backgroundColor: tones[tone].bg }]}>
+    <View style={[styles.lead, { borderColor: PASTEL[tone] }]}>
       <View style={[styles.leadRow, !line && { alignItems: 'center' }]}>
-        <View style={styles.leadIcon}>
-          <Icon size={16} color={tones[tone].fg} strokeWidth={2} />
-        </View>
+        <Badge icon={icon} tone={tone} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text weight="semibold" size={type.cardTitle} color={colors.text}>
             {title}
@@ -312,14 +310,13 @@ export function TimePill({ time, tone = 'grey' }: { time: string; tone?: Tone })
 }
 
 const styles = StyleSheet.create({
-  lead: { gap: 10, padding: 13, borderRadius: radius.card },
-  leadIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
+  lead: {
+    gap: 10,
+    padding: 13,
+    borderRadius: radius.card,
     backgroundColor: colors.white,
+    borderWidth: 1.5,
+    boxShadow: shadow.card,
   },
   leadRow: { flexDirection: 'row', gap: 10 },
   leadLine: { lineHeight: 17 },

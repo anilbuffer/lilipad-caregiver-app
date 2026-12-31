@@ -170,7 +170,7 @@ export default function Profile() {
   );
 
   return (
-    <Screen eyebrow="Profile" title="My account" art="bloom" hero={hero}>
+    <Screen title="My account" art="bloom" hero={hero}>
       <SectionLabel>About me</SectionLabel>
       <Group>
         <ListRow

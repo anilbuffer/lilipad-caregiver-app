@@ -87,6 +87,12 @@ export const cannedReply: Record<Exclude<ChatId, 'assistant'>, string> = {
   supervisor: 'Got it, thank you for telling me. I will follow up with you today.',
 };
 
+/** Words a caregiver often starts with, offered as buttons. They land in the box, to finish and send. */
+export const quickWords: Record<Exclude<ChatId, 'assistant'>, string[]> = {
+  office: ['I am running late', 'Please call me', 'I have a question about my hours'],
+  supervisor: ['Something changed with my client', 'Please call me', 'I have a question about the care plan'],
+};
+
 /** Questions the assistant offers as buttons. */
 export const assistantQuestions = [
   'How do I clock in?',

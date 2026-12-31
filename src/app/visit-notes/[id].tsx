@@ -66,7 +66,7 @@ export default function VisitNotes() {
 
   if (!visit) {
     return (
-      <Screen back eyebrow="Visit notes" title="Visit not found">
+      <Screen back title="Visit not found">
         <Message icon={X} tone="red" title="This visit could not be opened." line="Go back and pick it again." />
       </Screen>
     );
@@ -74,7 +74,7 @@ export default function VisitNotes() {
   // A service that asks for no care note has no note screen: nothing to dictate, nothing to coach.
   if (!noteRule(visit.client, visit.line)) {
     return (
-      <Screen back eyebrow="Care note" title="No note for this service">
+      <Screen back title="No note for this service">
         <Message
           icon={X}
           tone="grey"
@@ -140,7 +140,7 @@ function Form({ visit: v }: { visit: Visit }) {
           {v.client}
         </Text>
         <Text size={type.helper} color={softWhite} numberOfLines={1}>
-          {v.daily ? 'Daily log' : formatRange(v)}
+          {formatDay(v.day)} · {v.daily ? 'Daily log' : formatRange(v)}
         </Text>
       </View>
       {status ? <StatusTag label={noteStatusLabel[status]} tone={noteStatusTone[status]} /> : null}
@@ -206,7 +206,7 @@ function Form({ visit: v }: { visit: Visit }) {
   );
 
   return (
-    <Screen back art="bloom" eyebrow={formatDay(v.day)} title="Visit notes" hero={hero} footer={footer}>
+    <Screen back art="bloom" title="Visit notes" hero={hero} footer={footer}>
       {/* What the supervising nurse said, first: it is the reason to be here. */}
       {status === 'returned' && record?.feedback ? (
         <Review

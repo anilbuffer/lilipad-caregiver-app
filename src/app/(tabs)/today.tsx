@@ -200,21 +200,7 @@ export default function Today() {
   // The next visit that has not started, today or later, for the quick actions.
   const comingUp =
     todayVisits.find((v) => v.status === 'scheduled' && !v.daily) ?? (nextVisit?.daily ? undefined : nextVisit);
-
-  // One kind sentence under the greeting, about the person rather than the task.
   const first = (name: string) => name.split(' ')[0];
-  const upNext = todayVisits.find((v) => v.status === 'scheduled');
-  const warm = live
-    ? live.daily
-      ? `${first(live.client)}’s daily log is open.`
-      : `You are with ${first(live.client)} right now.`
-    : upNext
-      ? upNext.daily
-        ? `${first(upNext.client)}’s daily log is ready for you.`
-        : `${first(upNext.client)} is expecting you at ${formatTime(upNext.start)}.`
-      : count
-        ? 'All done for today. Thank you for the care you gave.'
-        : 'No visits today. Enjoy the rest.';
 
   // How today stands, as three small tiles on the dark header.
   const hero = (
@@ -238,12 +224,7 @@ export default function Today() {
   );
 
   return (
-    <Screen
-      eyebrow={formatDay(today)}
-      title={`${greeting(new Date())}, ${me.firstName}`}
-      intro={warm}
-      art="home"
-      hero={hero}>
+    <Screen title={`${greeting(new Date())}, ${me.firstName}`} art="home" hero={hero}>
       {/* Offline, or with changes still to send, this comes first. */}
       {synced ? null : <SyncPanel />}
 

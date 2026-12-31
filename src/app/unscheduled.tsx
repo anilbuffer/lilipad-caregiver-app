@@ -64,7 +64,7 @@ export default function Unscheduled() {
 
   if (!rules.allowed && !selfDirected) {
     return (
-      <Screen back eyebrow="Not on the schedule" title="Unscheduled visit">
+      <Screen back title="Unscheduled visit">
         <View style={styles.rule}>
           <Ban size={18} color={tones.red.fg} />
           <Text size={type.helper} color={colors.body} style={{ flex: 1 }}>
@@ -78,13 +78,7 @@ export default function Unscheduled() {
   return (
     <Screen
       back
-      eyebrow={selfDirected ? 'Self-directed care' : 'Not on the schedule'}
       title={selfDirected ? 'Start a visit' : 'Unscheduled visit'}
-      intro={
-        selfDirected
-          ? 'Your client decides when you come. Start the visit when you arrive.'
-          : 'Use this only for a visit your agency did not put on your schedule.'
-      }
       art="bloom"
       footer={
         // The next step stays in reach, with what is still missing written above it.

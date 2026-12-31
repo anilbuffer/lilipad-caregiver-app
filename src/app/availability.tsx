@@ -115,14 +115,7 @@ export default function AvailabilityScreen() {
     ) : undefined;
 
   return (
-    <Screen
-      back
-      eyebrow="My record"
-      title="Availability & time off"
-      intro="When you can work, and the days you need off."
-      art="bloom"
-      hero={hero}
-      footer={footer}>
+    <Screen back title="Availability & time off" art="bloom" hero={hero} footer={footer}>
       {tab === 'week' && !scope.weekly ? (
         <Lead
           key="none"

@@ -55,14 +55,14 @@ export default function ClockInFlow() {
 
   if (!visit) {
     return (
-      <Screen back eyebrow="Start visit" title="Visit not found">
+      <Screen back title="Visit not found">
         <Message icon={X} tone="red" title="This visit could not be opened." line="Go back and pick it again." />
       </Screen>
     );
   }
   if (visit.callOff) {
     return (
-      <Screen back eyebrow="Start visit" title="Visit called off">
+      <Screen back title="Visit called off">
         <Message
           icon={X}
           tone="amber"
@@ -127,13 +127,9 @@ function Flow({ visit: v }: { visit: Visit }) {
     const toggle = (name: string) =>
       setTicked((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
     return (
-      <Screen
-        back
-        eyebrow={`${formatDay(v.day)} · ${formatRange(v)}`}
-        title="Pre-visit checklist"
-        intro="Go through the checklist before you start your visit.">
+      <Screen back title="Pre-visit checklist">
         <FadeIn key="check" style={styles.stack}>
-          <ClientCard name={v.client} line={listAddress(v.client, v.address)} />
+          <ClientCard name={v.client} line={`${formatDay(v.day)} · ${formatRange(v)}`} />
 
           <View style={styles.checks}>
             {CHECKS.map(({ name, icon: Icon }) => {
@@ -195,12 +191,7 @@ function Flow({ visit: v }: { visit: Visit }) {
           ? 'You are too far from the client’s home.'
           : held;
     return (
-      <Screen
-        back
-        onBack={() => setStage('check')}
-        eyebrow="Start visit"
-        title="Clock in"
-        intro="You’re almost ready to start your visit. Check the details below.">
+      <Screen back onBack={() => setStage('check')} title="Clock in">
         <FadeIn key="start" style={styles.stack}>
           <ClientCard name={v.client} line={listAddress(v.client, v.address)} right={call} />
 
@@ -293,7 +284,7 @@ function Flow({ visit: v }: { visit: Visit }) {
   }
 
   return (
-    <Screen eyebrow="Clock-in recorded" title="Your visit has started" intro="You are now on this visit.">
+    <Screen title="Your visit has started">
       <FadeIn key="started" style={styles.stack}>
         <MapArt address={listAddress(v.client, v.address)} on />
 

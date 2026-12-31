@@ -56,7 +56,7 @@ export default function ClockOutFlow() {
 
   if (!visit || !visit.clockIn) {
     return (
-      <Screen back eyebrow="Clock out" title={visit ? 'Clock in first' : 'Visit not found'}>
+      <Screen back title={visit ? 'Clock in first' : 'Visit not found'}>
         <Message
           icon={X}
           tone="red"
@@ -189,7 +189,7 @@ function Flow({ visit: v }: { visit: Visit }) {
             {worked}
           </Text>
           <Text weight="medium" size={type.helper} color={softWhite}>
-            {v.clockIn ?? '—'} → {formatTime(now)}
+            {formatDay(v.day)} · {v.clockIn ?? '—'} → {formatTime(now)}
           </Text>
         </View>
         <View style={styles.totalWho}>
@@ -207,7 +207,6 @@ function Flow({ visit: v }: { visit: Visit }) {
       <Screen
         back
         art="bloom"
-        eyebrow={formatDay(v.day)}
         title="Clock out"
         hero={hero}
         footer={
@@ -286,7 +285,7 @@ function Flow({ visit: v }: { visit: Visit }) {
   const hasNote = !!v.note?.trim();
   const confirmed = v.confirmation;
   return (
-    <Screen title="Visit completed" intro="Your visit has been recorded." hero={<Medal />}>
+    <Screen title="Visit completed" hero={<Medal />}>
       <FadeIn key="done" style={styles.stack}>
         <Card style={styles.rows}>
           <View style={styles.doneClient}>

@@ -189,21 +189,21 @@ function NavItem({
       android_ripple={{ color: 'rgba(14,163,131,0.14)', borderless: true, radius: 36 }}
       style={({ pressed }) => [styles.item, pressed && Platform.OS === 'ios' && { opacity: 0.6 }]}>
       <Animated.View style={[styles.icon, { transform: [{ scale: pop }] }]}>
-        <Icon size={22} color={colors.secondary} strokeWidth={1.9} />
+        <Icon size={ICON} color={colors.secondary} strokeWidth={1.75} />
         {/* The white icon lies exactly over the grey one and fades in. */}
         <Animated.View style={[styles.lit, { opacity: lit }]}>
-          <Icon size={22} color={colors.white} strokeWidth={2.2} />
+          <Icon size={ICON} color={colors.white} strokeWidth={2} />
         </Animated.View>
         {badge ? (
           <View style={styles.badge}>
-            <Text weight="bold" size={10} color={colors.white}>
+            <Text weight="bold" size={10} color={colors.white} style={{ lineHeight: 12 }}>
               {badge}
             </Text>
           </View>
         ) : null}
       </Animated.View>
       <Text
-        weight={focused ? 'bold' : 'medium'}
+        weight={focused ? 'semibold' : 'medium'}
         size={11}
         color={focused ? colors.header : colors.secondary}
         numberOfLines={1}>
@@ -215,17 +215,19 @@ function NavItem({
 
 const native = Platform.OS !== 'web';
 /** How wide the pill behind the chosen icon is when it is at rest. */
-const PILL = 58;
+const PILL = 46;
+const PILL_HEIGHT = 27;
+const ICON = 18;
 
 const styles = StyleSheet.create({
   pill: {
     position: 'absolute',
-    top: 8,
-    height: 32,
-    borderRadius: 16,
+    top: 7,
+    height: PILL_HEIGHT,
+    borderRadius: PILL_HEIGHT / 2,
     backgroundColor: colors.header,
     overflow: 'hidden',
-    boxShadow: '0 6px 14px -4px rgba(11,59,60,0.5)',
+    boxShadow: '0 4px 10px -4px rgba(11,59,60,0.45)',
   },
   gloss: {
     position: 'absolute',
@@ -242,31 +244,31 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     flexDirection: 'row',
-    paddingTop: 8,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    paddingTop: 7,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
     backgroundColor: colors.white,
     boxShadow: '0 -1px 2px rgba(11,59,60,0.04), 0 -10px 28px rgba(11,59,60,0.1)',
   },
   item: {
     flex: 1,
-    height: 50,
+    height: 46,
     alignItems: 'center',
-    gap: 3,
+    gap: 2,
     ...noOutline,
     ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
   },
   // As tall as the pill, so the icon sits in the middle of it.
-  icon: { height: 32, alignItems: 'center', justifyContent: 'center' },
-  lit: { position: 'absolute', top: 5, left: 0 },
+  icon: { height: PILL_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  lit: { position: 'absolute', top: (PILL_HEIGHT - ICON) / 2, left: 0 },
   badge: {
     position: 'absolute',
-    top: -2,
-    right: -13,
-    minWidth: 17,
-    height: 17,
-    paddingHorizontal: 4,
-    borderRadius: 9,
+    top: -1,
+    right: -11,
+    minWidth: 15,
+    height: 15,
+    paddingHorizontal: 3,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.coral,

@@ -321,13 +321,12 @@ export function Text({
  * content on a rounded sheet that rises over it. The whole screen scrolls together.
  */
 export function Screen({
-  eyebrow,
   title,
-  intro,
   heroIcon,
   hero,
   art,
   back,
+  beside,
   onBack,
   scrollRef,
   footer,
@@ -338,18 +337,16 @@ export function Screen({
    * "bloom" is the same without the route, for a header with a long first line of text.
    */
   art?: "home" | "bloom" | "schedule" | "visits";
-  /** Small capital line above the headline, for example the date. */
-  eyebrow?: string;
-  /** The headline on the picture. */
+  /** The name of the screen, and the only words in the header: nothing above or below it. */
   title?: string;
-  /** One or two plain sentences under the headline. */
-  intro?: string;
   /** A large icon in a mint medal, shown to the right of the headline. */
   heroIcon?: LucideIcon;
   /** Anything else for the picture, under the headline: glass tiles, a switch, a profile. */
   hero?: ReactNode;
   /** Shows a back arrow instead of the greeting. */
   back?: boolean;
+  /** Who or what the screen is about, on the same line as the back arrow: see HeroWho. */
+  beside?: ReactNode;
   /** What the back arrow does, for a screen with its own steps. Without it, Back leaves the screen. */
   onBack?: () => void;
   /** Lets a screen scroll back to the top, for example to show a message after an action. */
@@ -428,43 +425,38 @@ export function Screen({
               >
                 <GoChevrons back color={colors.white} size={20} />
               </Pressable>
-            </View>
-          ) : null}
-
-          {eyebrow || title || intro ? (
-            <FadeIn trigger={seen} soft={!back} style={styles.heroRow}>
-              <View style={styles.heroText}>
-                {eyebrow ? (
-                  <Text weight="medium" size={type.helper} color={softWhite}>
-                    {eyebrow}
-                  </Text>
-                ) : null}
-                {title ? (
+              {beside ??
+                (title ? (
                   <Text
                     weight="bold"
-                    size={back ? 20 : 21}
+                    size={18}
                     color={colors.white}
-                    style={back ? styles.heroTitle : styles.heroLargeTitle}
+                    style={styles.heroTitle}
                     accessibilityRole="header"
                     numberOfLines={2}
                   >
                     {title}
                   </Text>
-                ) : null}
-                {intro ? (
-                  <Text
-                    size={type.helper}
-                    color={softWhite}
-                    style={styles.heroIntro}
-                    numberOfLines={2}
-                  >
-                    {intro}
-                  </Text>
-                ) : null}
+                ) : null)}
+            </View>
+          ) : null}
+
+          {title && !back ? (
+            <FadeIn trigger={seen} soft style={styles.heroRow}>
+              <View style={styles.heroText}>
+                <Text
+                  weight="bold"
+                  size={21}
+                  color={colors.white}
+                  style={styles.heroLargeTitle}
+                  accessibilityRole="header"
+                  numberOfLines={2}
+                >
+                  {title}
+                </Text>
               </View>
               {/* Alerts, one tap away from every tab screen, with how many need the caregiver. */}
-              {back ? null : (
-                <Tap
+                              <Tap
                   onPress={() => router.navigate("/messages")}
                   accessibilityLabel={
                     unreadChats.length
@@ -486,9 +478,7 @@ export function Screen({
                     </View>
                   ) : null}
                 </Tap>
-              )}
-              {back ? null : (
-                <Tap
+                              <Tap
                   onPress={() => router.navigate("/alerts")}
                   accessibilityLabel={
                     alertCount
@@ -506,7 +496,6 @@ export function Screen({
                     </View>
                   ) : null}
                 </Tap>
-              )}
             </FadeIn>
           ) : null}
           {hero ? (
@@ -1176,14 +1165,14 @@ export const styles = StyleSheet.create({
   // A full scene, like the welcome slides: strong enough to be a picture, soft enough for text.
   heroScene: { opacity: 0.8 },
   // Kept above whatever the header holds, so a picture that rises beside the arrow never covers it.
-  heroTop: { flexDirection: "row", alignItems: "center", gap: 8, zIndex: 2, alignSelf: "flex-start" },
+  heroTop: { flexDirection: "row", alignItems: "center", zIndex: 2 },
   heroRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: 10,
-    marginTop: 10,
+    minHeight: 44,
   },
-  heroText: { flex: 1, gap: 3 },
+  heroText: { flex: 1 },
   medal: {
     width: 76,
     height: 76,
@@ -1227,14 +1216,13 @@ export const styles = StyleSheet.create({
   // Drawn right to left, so the wave runs toward where "back" leads.
   chevronsBack: { flexDirection: "row-reverse", marginLeft: 0 },
   // Back is the moving arrows alone, with no circle around them. The tap area stays full size.
-  headerBack: { width: 48, height: 44, alignItems: "flex-start", justifyContent: "center" },
+  headerBack: { width: 40, height: 44, alignItems: "flex-start", justifyContent: "center" },
   buttonOutline: { borderWidth: 1, borderColor: "#D5DDDB" },
   // A tonal button: a flat tint with no edge, as the phone's own secondary buttons are.
   buttonSoft: { backgroundColor: "#DDF3EC" },
   heroCaps: { textTransform: "uppercase", letterSpacing: 1.4 },
-  heroTitle: { letterSpacing: -0.6, lineHeight: 24 },
+  heroTitle: { flex: 1, letterSpacing: -0.4, lineHeight: 23 },
   heroLargeTitle: { letterSpacing: -0.7, lineHeight: 25 },
-  heroIntro: { lineHeight: 16, marginTop: 1, opacity: 0.85 },
   glass: {
     backgroundColor: "rgba(255,255,255,0.15)",
     borderWidth: 1,

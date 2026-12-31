@@ -277,7 +277,6 @@ export default function IncidentScreen() {
     return (
       <Screen
         back
-        eyebrow={sent.id}
         title="Sent to your office"
         art="bloom"
         footer={
@@ -299,7 +298,7 @@ export default function IncidentScreen() {
               Thank you. Your office has it.
             </Text>
             <Text size={type.body} color={colors.secondary} style={styles.center}>
-              Sent at {sent.sentAt}. Your office reviews it before anything goes outside the agency.
+              Report {sent.id}, sent at {sent.sentAt}. Your office reviews it before anything goes outside the agency.
             </Text>
           </View>
         </Rise>
@@ -373,9 +372,7 @@ export default function IncidentScreen() {
       back
       onBack={step ? () => go(step - 1) : undefined}
       scrollRef={scroll}
-      eyebrow={`Step ${step + 1} of 4`}
       title="Report an incident"
-      intro={from ? `For ${from.client}. Write what you saw, in plain words.` : 'Write what you saw, in plain words.'}
       art="bloom"
       footer={footer}>
       {/* Where you are in the four steps */}
@@ -387,6 +384,11 @@ export default function IncidentScreen() {
       <Text weight="bold" size={17} color={colors.text} style={{ letterSpacing: -0.4 }}>
         {steps[step]}
       </Text>
+      {from && step === 0 ? (
+        <Text size={type.helper} color={colors.secondary}>
+          About {from.client}
+        </Text>
+      ) : null}
 
       {step === 0 ? (
         <>

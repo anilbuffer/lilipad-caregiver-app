@@ -61,12 +61,7 @@ export default function Communication() {
     .join(' and ');
 
   return (
-    <Screen
-      back
-      eyebrow="Stay in touch"
-      title="Communication"
-      intro="Chats, news and requests to your agency."
-      art="bloom">
+    <Screen back title="Communication" art="bloom">
       {/* In an emergency the phone comes first, so it sits above everything else. */}
       <Tap
         onPress={() => setPanel('emergency')}

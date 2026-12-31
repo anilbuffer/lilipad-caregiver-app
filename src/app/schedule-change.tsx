@@ -79,13 +79,7 @@ export default function ScheduleChange() {
   ) : undefined;
 
   return (
-    <Screen
-      back
-      eyebrow="Communication"
-      title="Request a schedule change"
-      intro="Ask for a visit to be moved, shortened or covered."
-      art="bloom"
-      footer={footer}>
+    <Screen back title="Request a schedule change" art="bloom" footer={footer}>
       {sent ? (
         <Lead
           icon={Check}

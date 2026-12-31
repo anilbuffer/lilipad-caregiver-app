@@ -25,12 +25,7 @@ export default function TimeCorrections() {
   const n = timesToFix.length;
 
   return (
-    <Screen
-      back
-      eyebrow="My work"
-      title="Fix my clock times"
-      intro="Send the right time. Compliance checks it and approves."
-      art="bloom">
+    <Screen back title="Fix my clock times" art="bloom">
       {n ? (
         <Lead
           icon={Clock}

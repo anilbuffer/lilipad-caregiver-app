@@ -116,13 +116,7 @@ export default function Recordings() {
   );
 
   return (
-    <Screen
-      back
-      eyebrow="My record"
-      title="Recordings"
-      intro="Meetings and trainings, with what was said and what to do next."
-      art="bloom"
-      hero={hero}>
+    <Screen back title="Recordings" art="bloom" hero={hero}>
       {/* The part chosen above: it arrives under a soft shimmer instead of snapping in. */}
       <Swap id={tab}>
         {tab === 'all' || tab === 'shared' ? (

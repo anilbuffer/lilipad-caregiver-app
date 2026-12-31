@@ -211,7 +211,7 @@ export default function Training() {
   );
 
   return (
-    <Screen back eyebrow="My record" title="Training & credentials" art="bloom" hero={hero}>
+    <Screen back title="Training & credentials" art="bloom" hero={hero}>
       {problem ? (
         <Text weight="semibold" size={type.helper} color={tones.red.fg}>
           {problem}

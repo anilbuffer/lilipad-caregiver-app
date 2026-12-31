@@ -68,13 +68,7 @@ export default function ReportIssue() {
   );
 
   return (
-    <Screen
-      back
-      eyebrow="Communication"
-      title="Report an issue"
-      intro="For anything that is wrong or not working."
-      art="bloom"
-      footer={footer}>
+    <Screen back title="Report an issue" art="bloom" footer={footer}>
       {sent ? (
         <Lead
           icon={Check}

@@ -65,20 +65,6 @@ function weekRange(monday: Date) {
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const FULL_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const FULL_MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 export default function Schedule() {
   const router = useRouter();
@@ -238,11 +224,6 @@ export default function Schedule() {
 
   return (
     <Screen
-      eyebrow={
-        view === 'open'
-          ? 'Visits that need a caregiver'
-          : `${FULL_MONTHS[pickedDay.getMonth()]} ${pickedDay.getFullYear()}`
-      }
       title={view === 'open' ? 'Open visits' : 'My schedule'}
       art={view === 'open' ? 'bloom' : 'schedule'}
       hero={hero}>
